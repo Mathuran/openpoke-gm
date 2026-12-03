@@ -1,0 +1,77 @@
+{
+  "input_schema": {
+    "properties": {
+      "draft_id": {
+        "description": "Immutable ID of the draft to delete. Must be obtained from GMAIL_LIST_DRAFTS or GMAIL_CREATE_EMAIL_DRAFT actions. Draft IDs typically have an 'r' prefix (e.g., 'r-1234567890' or 'r1234567890'). Draft IDs differ from message IDs used in GMAIL_BATCH_DELETE_MESSAGES \u2014 do not interchange. When multiple similar drafts exist, confirm the exact ID via GMAIL_LIST_DRAFTS before deleting.",
+        "examples": [
+          "r-8388446164079304564",
+          "r1234567890123456789"
+        ],
+        "human_parameter_description": "The unique identifier for the draft you wish to delete. Obtain this ID from listing drafts (GMAIL_LIST_DRAFTS) or when creating a draft (GMAIL_CREATE_EMAIL_DRAFT).",
+        "human_parameter_name": "Draft ID",
+        "title": "Draft Id",
+        "type": "string"
+      },
+      "user_id": {
+        "default": "me",
+        "description": "User's email address or 'me' for the authenticated user; 'me' is recommended.",
+        "examples": [
+          "me",
+          "user@example.com"
+        ],
+        "human_parameter_description": "The email address of the user whose drafts you want to manage. Use 'me' to refer to the authenticated user.",
+        "human_parameter_name": "User ID",
+        "title": "User Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "draft_id"
+    ],
+    "title": "DeleteDraftRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "DeleteDraftResponse": {
+        "properties": {
+          "success": {
+            "description": "Indicates whether the draft was successfully deleted.",
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "title": "DeleteDraftResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/DeleteDraftResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "DeleteDraftResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_DELETE_DRAFT",
+  "version": "20261125_00"
+}

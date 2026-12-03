@@ -1,0 +1,123 @@
+{
+  "input_schema": {
+    "properties": {
+      "draft_id": {
+        "description": "The ID of the draft to send. Draft IDs are typically alphanumeric strings (e.g., 'r99885592323229922'). Important: Do not confuse draft_id with message_id - they are different identifiers. Use GMAIL_LIST_DRAFTS to retrieve valid draft IDs, or GMAIL_CREATE_EMAIL_DRAFT to create a new draft and get its ID. IMPORTANT: The draft MUST already have recipients (To, Cc, or Bcc) set - this action cannot add or override recipients. If the draft has no recipients, first create a new draft with recipients using GMAIL_CREATE_EMAIL_DRAFT, or use GMAIL_SEND_EMAIL to send a new email directly.",
+        "examples": [
+          "r99885592323229922"
+        ],
+        "human_parameter_description": "The unique identifier of the draft you want to send. Must be a valid draft ID from an existing draft in the user's account.",
+        "human_parameter_name": "Draft ID",
+        "title": "Draft Id",
+        "type": "string"
+      },
+      "user_id": {
+        "default": "me",
+        "description": "The user's email address. The special value `me` can be used to indicate the authenticated user.",
+        "examples": [
+          "me",
+          "user@example.com"
+        ],
+        "human_parameter_description": "The email address of the user sending the draft. Use 'me' to send from your own account.",
+        "human_parameter_name": "User email address",
+        "title": "User Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "draft_id"
+    ],
+    "title": "SendDraftRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "GmailMessageResponse": {
+        "description": "Standard Gmail message response returned by Gmail API for sent messages.\nUsed by actions like send_email and send_draft.",
+        "properties": {
+          "display_url": {
+            "description": "Web UI link for this resource - set by each action's execute().",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "historyId": {
+            "description": "The ID of the last history record that modified this message.",
+            "title": "History Id",
+            "type": "string"
+          },
+          "id": {
+            "description": "The immutable ID of the sent message.",
+            "title": "Id",
+            "type": "string"
+          },
+          "internalDate": {
+            "description": "The internal timestamp of the message in milliseconds since epoch.",
+            "title": "Internal Date",
+            "type": "string"
+          },
+          "labelIds": {
+            "description": "List of IDs of labels applied to this message.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "description": "The parsed email structure, including headers and body parts.",
+            "title": "Payload",
+            "type": "object"
+          },
+          "raw": {
+            "description": "The entire email message in RFC 2822 format, base64url-encoded.",
+            "title": "Raw",
+            "type": "string"
+          },
+          "sizeEstimate": {
+            "description": "Estimated size of the message in bytes.",
+            "title": "Size Estimate",
+            "type": "integer"
+          },
+          "snippet": {
+            "description": "A short extract of the message text.",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "threadId": {
+            "description": "The ID of the thread the message belongs to.",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "title": "GmailMessageResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/GmailMessageResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "GmailMessageResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_SEND_DRAFT",
+  "version": "20261125_00"
+}

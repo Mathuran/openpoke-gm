@@ -1,0 +1,87 @@
+{
+  "input_schema": {
+    "properties": {
+      "user_id": {
+        "default": "me",
+        "description": "The email address of the Gmail user whose profile is to be retrieved, or the special value 'me' to indicate the currently authenticated user. Prefer 'me' unless explicitly targeting another account; passing a raw email address that does not match the connected account may fail or access the wrong mailbox.",
+        "examples": [
+          "user@example.com",
+          "me"
+        ],
+        "human_parameter_description": "Provide the email address of the user whose profile you want to see. Use 'me' to view your own profile.",
+        "human_parameter_name": "User ID",
+        "title": "User Id",
+        "type": "string"
+      }
+    },
+    "title": "GetProfileRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "GetProfileResponse": {
+        "description": "The user's Gmail profile information, including primary email address, total messages, total threads, and history ID.",
+        "properties": {
+          "display_url": {
+            "description": "Web UI link for this resource - set by each action's execute().",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "emailAddress": {
+            "description": "The user's primary email address.",
+            "title": "Email Address",
+            "type": "string"
+          },
+          "historyId": {
+            "description": "The ID of the mailbox's current history record.",
+            "title": "History Id",
+            "type": "string"
+          },
+          "messagesTotal": {
+            "description": "The total number of messages in the mailbox.",
+            "title": "Messages Total",
+            "type": "integer"
+          },
+          "threadsTotal": {
+            "description": "The total number of threads in the mailbox.",
+            "title": "Threads Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "emailAddress",
+          "messagesTotal",
+          "threadsTotal",
+          "historyId"
+        ],
+        "title": "GetProfileResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/GetProfileResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "GetProfileResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_GET_PROFILE",
+  "version": "20261125_00"
+}

@@ -1,0 +1,143 @@
+{
+  "input_schema": {
+    "properties": {
+      "other_contacts": {
+        "default": false,
+        "description": "If true, retrieves 'Other Contacts' (people interacted with but not explicitly saved), ignoring `resource_name` and enabling pagination/sync. If false, retrieves information for the single person specified by `resource_name`.",
+        "human_parameter_description": "Choose whether you want to get a list of people you've interacted with or just details about a specific person.",
+        "human_parameter_name": "Retrieve Other Contacts?",
+        "title": "Other Contacts",
+        "type": "boolean"
+      },
+      "page_size": {
+        "default": 10,
+        "description": "The number of 'Other Contacts' to return per page. Applicable only when `other_contacts` is true.",
+        "human_parameter_description": "Indicate how many 'Other Contacts' you want to see in each response. You can choose between 1 and 1000.",
+        "human_parameter_name": "Page Size",
+        "maximum": 1000,
+        "minimum": 1,
+        "title": "Page Size",
+        "type": "integer"
+      },
+      "page_token": {
+        "default": "",
+        "description": "An opaque token from a previous response to retrieve the next page of 'Other Contacts' results. Applicable only when `other_contacts` is true and paginating.",
+        "human_parameter_description": "Provide this token to continue fetching more contacts from where you left off.",
+        "human_parameter_name": "Page Token",
+        "title": "Page Token",
+        "type": "string"
+      },
+      "person_fields": {
+        "default": "emailAddresses,names,birthdays,genders",
+        "description": "A comma-separated field mask to restrict which fields on the person (or persons) are returned. Consult the Google People API documentation for a comprehensive list of valid fields. Omitted fields are silently absent from the response \u2014 no error is raised. When `other_contacts` is true, only a restricted subset is valid (`emailAddresses`, `names`, `phoneNumbers`, `metadata`); extended fields like `organizations` or `birthdays` may cause validation errors or silent omissions in that mode.",
+        "examples": [
+          "names,emailAddresses",
+          "emailAddresses,names,birthdays,genders",
+          "addresses,phoneNumbers,metadata"
+        ],
+        "human_parameter_description": "Specify which details about the person you want to retrieve, such as their names or email addresses.",
+        "human_parameter_name": "Person Fields",
+        "title": "Person Fields",
+        "type": "string"
+      },
+      "resource_name": {
+        "default": "people/me",
+        "description": "Resource name identifying the person for whom to retrieve information (like the authenticated user or a specific contact). Used only when `other_contacts` is false. Deleted or stale resource_names may return partial records with missing `emailAddresses`, `names`, or other fields.",
+        "examples": [
+          "people/me",
+          "people/c12345678901234567890",
+          "people/102345678901234567890"
+        ],
+        "human_parameter_description": "The identifier for the person whose information you want to retrieve. You can use 'people/me' to refer to yourself.",
+        "human_parameter_name": "Resource Name",
+        "title": "Resource Name",
+        "type": "string"
+      },
+      "sources": {
+        "default": [
+          "READ_SOURCE_TYPE_CONTACT",
+          "READ_SOURCE_TYPE_PROFILE"
+        ],
+        "description": "Source types to include when retrieving other contacts. READ_SOURCE_TYPE_CONTACT supports basic fields (emailAddresses, metadata, names, phoneNumbers, photos). READ_SOURCE_TYPE_PROFILE supports extended fields (birthdays, genders, organizations, etc.) but requires READ_SOURCE_TYPE_CONTACT to also be included. Applicable only when `other_contacts` is true.",
+        "human_parameter_description": "Choose which types of contact information to retrieve. Contact source provides basic info, while Profile source adds extended details.",
+        "human_parameter_name": "Data Sources",
+        "items": {
+          "description": "Source types for reading other contacts.",
+          "enum": [
+            "READ_SOURCE_TYPE_CONTACT",
+            "READ_SOURCE_TYPE_PROFILE"
+          ],
+          "title": "ReadSourceType",
+          "type": "string"
+        },
+        "minItems": 1,
+        "title": "Sources",
+        "type": "array"
+      },
+      "sync_token": {
+        "default": "",
+        "description": "A token from a previous 'Other Contacts' list call to retrieve only changes since the last sync; leave empty for an initial full sync. Applicable only when `other_contacts` is true.",
+        "human_parameter_description": "Use this token to get updates from your last sync, so you only see new changes.",
+        "human_parameter_name": "Sync Token",
+        "title": "Sync Token",
+        "type": "string"
+      }
+    },
+    "title": "GetPeopleRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "GetPeopleResponse": {
+        "properties": {
+          "display_url": {
+            "description": "Web UI link for this resource - clickable URL pointing to the relevant Google Contacts page.",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "other_contacts": {
+            "additionalProperties": true,
+            "default": {},
+            "description": "Contains the list of 'Other Contacts', potentially including tokens for pagination or future syncs. Populated when `other_contacts` is true.",
+            "title": "Other Contacts",
+            "type": "object"
+          },
+          "people_data": {
+            "additionalProperties": true,
+            "default": {},
+            "description": "Contains the person's data as requested, populated when `other_contacts` is false and a single person is fetched.",
+            "title": "People Data",
+            "type": "object"
+          }
+        },
+        "title": "GetPeopleResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/GetPeopleResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "GetPeopleResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_GET_PEOPLE",
+  "version": "20261125_00"
+}

@@ -302,8 +302,6 @@ async def _perform_search(
         "include_payload": True,  # REQUIRED: Need full email content for text cleaning
         "verbose": True,  # REQUIRED: Need parsed content including messageText
         "include_spam_trash": arguments.get("include_spam_trash", False),  # Default: False
-        "format": "full",  # Request full email format
-        "metadata_headers": ["From", "To", "Subject", "Date"],  # Ensure we get key headers
     }
 
     _LOG_STORE.record_action(

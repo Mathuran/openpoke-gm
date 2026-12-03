@@ -54,6 +54,11 @@ def _get_composio_client(settings: Optional[Settings] = None):
     with _CLIENT_LOCK:
         if _CLIENT is None:
             resolved_settings = settings or get_settings()
+            if resolved_settings.gmail_is_mock:
+                from .mock import FakeComposio, get_mock_gmail
+
+                _CLIENT = FakeComposio(get_mock_gmail())
+                return _CLIENT
             Composio = _gmail_import_client()
             api_key = resolved_settings.composio_api_key
             try:
@@ -65,6 +70,20 @@ def _get_composio_client(settings: Optional[Settings] = None):
                     ) from exc
                 _CLIENT = Composio()
     return _CLIENT
+
+
+MOCK_DEFAULT_USER_ID = "mock-user"
+
+
+def prepare_gmail_backend(settings: Optional[Settings] = None) -> None:
+    """Startup hook: in mock mode with auto-connect, make Gmail usable without the Settings flow."""
+
+    resolved = settings or get_settings()
+    if not resolved.gmail_is_mock:
+        return
+    _get_composio_client(resolved)  # builds the mock (and seeds it) eagerly
+    if resolved.mock_gmail_auto_connect and not get_active_gmail_user_id():
+        _set_active_gmail_user_id(MOCK_DEFAULT_USER_ID)
 
 
 def _extract_email(obj: Any) -> Optional[str]:
@@ -206,6 +225,8 @@ def _fetch_profile_from_composio(user_id: Optional[str]) -> Optional[Dict[str, A
 # Start Gmail OAuth connection process and return redirect URL
 def initiate_connect(payload: GmailConnectPayload, settings: Settings) -> JSONResponse:
     auth_config_id = payload.auth_config_id or settings.composio_gmail_auth_config_id or ""
+    if not auth_config_id and settings.gmail_is_mock:
+        auth_config_id = "mock-auth-config"
     if not auth_config_id:
         return error_response(
             "Missing auth_config_id. Set COMPOSIO_GMAIL_AUTH_CONFIG_ID or pass auth_config_id.",

@@ -1,0 +1,223 @@
+{
+  "input_schema": {
+    "properties": {
+      "max_results": {
+        "default": 1,
+        "description": "Maximum number of drafts to return per page.",
+        "examples": [
+          10,
+          100,
+          500
+        ],
+        "human_parameter_description": "Specify how many drafts you want to retrieve in one request. Choose between 1 and 500.",
+        "human_parameter_name": "Max Results",
+        "maximum": 500,
+        "minimum": 1,
+        "title": "Max Results",
+        "type": "integer"
+      },
+      "page_token": {
+        "default": "",
+        "description": "Token from a previous response to retrieve a specific page of drafts. Ordering is non-guaranteed; continue paginating until page_token is absent in the response to retrieve all drafts.",
+        "examples": [
+          "CiaKJDhWSE5UURE9PSIsImMiOiJhYmMxMjMifQ=="
+        ],
+        "human_parameter_description": "Use this token to get the next page of draft results if you have more drafts to display.",
+        "human_parameter_name": "Page Token",
+        "title": "Page Token",
+        "type": "string"
+      },
+      "user_id": {
+        "default": "me",
+        "description": "User's mailbox ID; use 'me' for the authenticated user.",
+        "examples": [
+          "me",
+          "user@example.com"
+        ],
+        "human_parameter_description": "The email address or identifier of the user whose mailbox you want to access. Use 'me' to access your own mailbox.",
+        "human_parameter_name": "User ID",
+        "title": "User Id",
+        "type": "string"
+      },
+      "verbose": {
+        "default": false,
+        "description": "If true, fetches full draft details including subject, sender, recipient, body, and timestamp. If false, returns only draft IDs (faster). Increases response payload size; tune max_results accordingly. Use verbose=true before destructive operations to confirm draft identity by subject, recipient, and timestamp.",
+        "examples": [
+          true,
+          false
+        ],
+        "human_parameter_description": "Decide if you want detailed information about each draft or just the basic IDs. More details can help you see what\u2019s inside.",
+        "human_parameter_name": "Verbose",
+        "title": "Verbose",
+        "type": "boolean"
+      }
+    },
+    "title": "ListDraftsRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "DraftEntry": {
+        "description": "A draft entry with identifier and message",
+        "properties": {
+          "id": {
+            "description": "The unique identifier for the draft",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/$defs/DraftMessage",
+            "description": "Full message data of the draft",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "id",
+          "message"
+        ],
+        "title": "DraftEntry",
+        "type": "object"
+      },
+      "DraftMessage": {
+        "description": "The full message data of the draft",
+        "properties": {
+          "attachmentList": {
+            "description": "Attachments included in the draft message",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Attachment List",
+            "type": "array"
+          },
+          "labelIds": {
+            "description": "Gmail label IDs applied to the draft",
+            "items": {
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
+          "messageId": {
+            "description": "The Gmail message ID of the draft",
+            "title": "Message Id",
+            "type": "string"
+          },
+          "messageText": {
+            "description": "The full text content of the draft",
+            "title": "Message Text",
+            "type": "string"
+          },
+          "messageTimestamp": {
+            "description": "The ISO-8601 timestamp when the draft was last modified",
+            "title": "Message Timestamp",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "description": "The MIME payload including headers and parts",
+            "title": "Payload",
+            "type": "object"
+          },
+          "preview": {
+            "$ref": "#/$defs/MessagePreview",
+            "description": "A brief preview of the draft message",
+            "title": "Preview"
+          },
+          "sender": {
+            "description": "The From: header of the draft",
+            "title": "Sender",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The Subject: header of the draft",
+            "title": "Subject",
+            "type": "string"
+          },
+          "threadId": {
+            "description": "The Gmail thread ID containing the draft",
+            "title": "Thread Id",
+            "type": "string"
+          },
+          "to": {
+            "description": "The To: header of the draft",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "title": "DraftMessage",
+        "type": "object"
+      },
+      "ListDraftsResponse": {
+        "description": "A paginated list of draft entries",
+        "properties": {
+          "display_url": {
+            "description": "Web UI link to Gmail drafts page",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "drafts": {
+            "description": "A list of draft entries",
+            "items": {
+              "$ref": "#/$defs/DraftEntry"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "next_page_token": {
+            "description": "Token to retrieve the next page of drafts; empty if there are no more pages",
+            "title": "Next Page Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "drafts"
+        ],
+        "title": "ListDraftsResponse",
+        "type": "object"
+      },
+      "MessagePreview": {
+        "description": "A brief preview of the draft message",
+        "properties": {
+          "body": {
+            "description": "The preview body text",
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The preview subject line",
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "title": "MessagePreview",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/ListDraftsResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "ListDraftsResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_LIST_DRAFTS",
+  "version": "20261125_00"
+}

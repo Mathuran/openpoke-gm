@@ -1,0 +1,226 @@
+"""Composio tool behaviour of the mock: drafts, sending, threading, replies, forwards, contacts."""
+
+from __future__ import annotations
+
+import pytest
+
+from server.services.gmail.mock import MockGmail
+from server.services.gmail.mock.models import address_of
+
+
+@pytest.fixture
+def alice(mock_gmail: MockGmail) -> str:
+    return mock_gmail.persona("Alice Chen <alice@acme.test>")
+
+
+def _ok(result: dict) -> dict:
+    assert result["successful"], result["error"]
+    return result["data"]
+
+
+def test_profile(run_tool, mock_gmail: MockGmail) -> None:
+    data = _ok(run_tool("GMAIL_GET_PROFILE"))
+    assert data["emailAddress"] == mock_gmail.user
+    assert data["messagesTotal"] == 0
+
+
+def test_not_connected_raises_like_sdk(mock_gmail: MockGmail) -> None:
+    from server.services.gmail.client import execute_gmail_tool
+
+    mock_gmail.auto_connect = False
+    with pytest.raises(RuntimeError, match="No connected account"):
+        execute_gmail_tool("GMAIL_GET_PROFILE", "someone-else", arguments={})
+
+
+def test_draft_send_delivers_to_persona_and_threads(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    inbound = mock_gmail.deliver(frm=alice, subject="Q4 invoice", text="Please pay invoice #4471", at="-1h")
+
+    draft = _ok(
+        run_tool(
+            "GMAIL_CREATE_EMAIL_DRAFT",
+            recipient_email=alice,
+            subject="Re: Q4 invoice",
+            body="Paid today.\nThanks!",
+            thread_id=inbound.thread_id,
+        )
+    )
+    assert draft["id"].startswith("r")
+    assert draft["message"]["labelIds"] == ["DRAFT"]
+    assert draft["message"]["threadId"] == inbound.thread_id
+    assert mock_gmail.wire == [] and len(mock_gmail.drafts()) == 1
+
+    listed = _ok(run_tool("GMAIL_LIST_DRAFTS", verbose=True, max_results=10))
+    assert [d["id"] for d in listed["drafts"]] == [draft["id"]]
+    assert "Paid today." in listed["drafts"][0]["message"]["messageText"]
+
+    sent = _ok(run_tool("GMAIL_SEND_DRAFT", draft_id=draft["id"]))
+    assert sent["labelIds"] == ["SENT"]
+    assert sent["threadId"] == inbound.thread_id
+    assert mock_gmail.drafts() == []
+
+    # Alice received it in her own mailbox, threaded with her original message.
+    alice_box = mock_gmail.mailbox(alice)
+    received = [m for m in alice_box.messages.values() if m.has_label("INBOX")]
+    assert len(received) == 1
+    original_in_alice = next(m for m in alice_box.messages.values() if m.rfc822_id == inbound.rfc822_id)
+    assert received[0].thread_id == original_in_alice.thread_id
+    assert received[0].in_reply_to == inbound.rfc822_id
+    assert "<br/>" in received[0].html  # plain text bodies are converted to HTML like Composio
+
+
+def test_draft_with_different_subject_starts_new_thread(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    inbound = mock_gmail.deliver(frm=alice, subject="Q4 invoice", text="Please pay", at="-1h")
+    draft = _ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, subject="Totally different", body="hi", thread_id=inbound.thread_id))
+    assert draft["message"]["threadId"] != inbound.thread_id
+
+
+def test_draft_with_unknown_thread_is_new_thread(run_tool, mock_gmail: MockGmail) -> None:
+    data = _ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email="x@ext.test", subject="Hi", body="b", thread_id="ffffffffffffffff"))
+    assert data["message"]["threadId"] == data["message"]["id"]
+    assert any("not found" in w for w in mock_gmail.calls("GMAIL_CREATE_EMAIL_DRAFT")[-1].warnings)
+
+
+def test_send_draft_errors(run_tool) -> None:
+    missing = run_tool("GMAIL_SEND_DRAFT", draft_id="r123")
+    assert not missing["successful"] and "not found" in missing["error"]
+
+    no_recipients = _ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", subject="note to self", body="x"))
+    result = run_tool("GMAIL_SEND_DRAFT", draft_id=no_recipients["id"])
+    assert not result["successful"] and "no recipients" in result["error"]
+
+
+def test_invalid_address_rejected(run_tool) -> None:
+    result = run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email="Alice Chen", subject="s", body="b")
+    assert not result["successful"] and "Invalid email address" in result["error"]
+
+
+def test_delete_draft(run_tool, mock_gmail: MockGmail) -> None:
+    draft = _ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email="a@b.test", subject="s", body="b"))
+    assert _ok(run_tool("GMAIL_DELETE_DRAFT", draft_id=draft["id"])) == {"success": True}
+    assert mock_gmail.drafts() == []
+    assert not run_tool("GMAIL_DELETE_DRAFT", draft_id=draft["id"])["successful"]
+
+
+def test_reply_to_thread_quotes_and_threads(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    first = mock_gmail.deliver(frm=alice, subject="Lunch?", text="Thursday at noon?", at="-2h")
+    follow_up = mock_gmail.reply(as_=alice, to_message=first, text="Or Friday works too", at="-1h")
+    assert follow_up.thread_id == first.thread_id
+
+    sent = _ok(run_tool("GMAIL_REPLY_TO_THREAD", thread_id=first.thread_id, recipient_email=alice, message_body="Friday it is"))
+    assert sent["threadId"] == first.thread_id
+    message = mock_gmail.mailbox().messages[sent["id"]]
+    assert message.subject == "Re: Lunch?"
+    assert message.in_reply_to == follow_up.rfc822_id  # replies to the latest delivered message
+    assert "Friday it is" in message.text and "> Or Friday works too" in message.text
+    assert len(mock_gmail.thread(first.thread_id)) == 3
+
+
+def test_reply_requires_recipient_and_thread(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    first = mock_gmail.deliver(frm=alice, subject="Hi", text="x")
+    assert "At least one" in run_tool("GMAIL_REPLY_TO_THREAD", thread_id=first.thread_id, message_body="y")["error"]
+    assert "Thread not found" in run_tool("GMAIL_REPLY_TO_THREAD", thread_id="abc123", recipient_email=alice)["error"]
+
+
+def test_forward_copies_attachments_and_leaves_system(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    invoice = mock_gmail.deliver(frm=alice, subject="Invoice", text="attached", attachments=[("inv.pdf", b"%PDF", "application/pdf")])
+    sent = _ok(run_tool("GMAIL_FORWARD_MESSAGE", message_id=invoice.id, recipients=["cfo@corp.test"], additional_text="FYI"))
+    forwarded = mock_gmail.mailbox().messages[sent["id"]]
+    assert forwarded.subject == "Fwd: Invoice"
+    assert forwarded.thread_id != invoice.thread_id
+    assert [a.filename for a in forwarded.attachments] == ["inv.pdf"]
+    assert "---------- Forwarded message ---------" in forwarded.text
+    assert [(w.recipients, w.attachment_filenames) for w in mock_gmail.wire] == [(["cfo@corp.test"], ["inv.pdf"])]
+
+
+def test_forward_with_old_argument_name_fails_schema(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    message = mock_gmail.deliver(frm=alice, subject="x", text="y")
+    result = run_tool("GMAIL_FORWARD_MESSAGE", message_id=message.id, recipient_email="cfo@corp.test")
+    assert not result["successful"]
+    assert "recipients" in result["error"]
+
+
+def test_bcc_hidden_from_recipients(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    bob = mock_gmail.persona("bob@example.test")
+    draft = _ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, bcc=[bob], subject="s", body="b"))
+    _ok(run_tool("GMAIL_SEND_DRAFT", draft_id=draft["id"]))
+    for persona in (alice, bob):
+        received = next(iter(mock_gmail.mailbox(persona).messages.values()))
+        assert received.bcc == []
+    sent = mock_gmail.messages("in:sent")[0]
+    assert [address_of(b) for b in sent.bcc] == [bob]
+
+
+def test_fetch_pagination_and_modes(run_tool, mock_gmail: MockGmail) -> None:
+    for i in range(5):
+        mock_gmail.deliver(frm="n@news.test", subject=f"Issue {i}", text="body", at=f"-{5 - i}h")
+    page1 = _ok(run_tool("GMAIL_FETCH_EMAILS", query="from:news.test", max_results=2))
+    assert [m["subject"] for m in page1["messages"]] == ["Issue 4", "Issue 3"]
+    assert page1["resultSizeEstimate"] == 5 and page1["nextPageToken"]
+    page2 = _ok(run_tool("GMAIL_FETCH_EMAILS", query="from:news.test", max_results=2, page_token=page1["nextPageToken"]))
+    assert [m["subject"] for m in page2["messages"]] == ["Issue 2", "Issue 1"]
+
+    mismatched = run_tool("GMAIL_FETCH_EMAILS", query="other", max_results=2, page_token=page1["nextPageToken"])
+    assert not mismatched["successful"] and "pageToken" in mismatched["error"]
+
+    ids = _ok(run_tool("GMAIL_FETCH_EMAILS", query="from:news.test", max_results=10, ids_only=True))
+    assert set(ids["messages"][0]) == {"messageId", "threadId"}
+    lean = _ok(run_tool("GMAIL_FETCH_EMAILS", query="from:news.test", max_results=1, verbose=False))
+    assert "payload" not in lean["messages"][0] and "messageText" not in lean["messages"][0]
+    default = _ok(run_tool("GMAIL_FETCH_EMAILS", query="from:news.test"))
+    assert len(default["messages"]) == 1  # Composio's max_results default is 1
+
+
+def test_unknown_arguments_strict_vs_lenient(run_tool, mock_gmail: MockGmail) -> None:
+    strict = run_tool("GMAIL_FETCH_EMAILS", query="x", format="full")
+    assert not strict["successful"] and "Unknown arguments: format" in strict["error"]
+    mock_gmail.strict = False
+    lenient = run_tool("GMAIL_FETCH_EMAILS", query="x", format="full")
+    assert lenient["successful"]
+    assert "format" in mock_gmail.calls()[-1].warnings[0]
+
+
+def test_contacts_and_people(run_tool, mock_gmail: MockGmail, alice: str) -> None:
+    mock_gmail.add_contact("Carol Nguyen <carol@partner.test>", phone="+1 555 0100", organization="Partner Labs")
+    mock_gmail.deliver(frm=alice, subject="hello", text="x")
+
+    contacts = _ok(run_tool("GMAIL_GET_CONTACTS", include_other_contacts=True))
+    assert contacts["regularContactsCount"] == 1 and contacts["otherContactsCount"] == 1
+    emails = {p["emailAddresses"][0]["value"] for p in contacts["connections"]}
+    assert emails == {"carol@partner.test", "alice@acme.test"}
+
+    found = _ok(run_tool("GMAIL_SEARCH_PEOPLE", query="car"))
+    assert [r["person"]["names"][0]["displayName"] for r in found["results"]] == ["Carol Nguyen"]
+    others_only = _ok(run_tool("GMAIL_SEARCH_PEOPLE", query="alice", other_contacts=True))
+    assert others_only["results"][0]["person"]["emailAddresses"][0]["value"] == "alice@acme.test"
+
+    me = _ok(run_tool("GMAIL_GET_PEOPLE"))
+    assert me["people_data"]["resourceName"] == "people/me"
+    others = _ok(run_tool("GMAIL_GET_PEOPLE", other_contacts=True))
+    assert others["other_contacts"]["totalSize"] == 1
+
+
+def test_user_actions_and_self_send(run_tool, mock_gmail: MockGmail) -> None:
+    message = mock_gmail.deliver(frm="x@ext.test", subject="s", text="t")
+    mock_gmail.mark(message, read=True, starred=True, archived=True, add_labels=["Receipts"])
+    labels = mock_gmail.mailbox().messages[message.id].label_ids
+    assert "UNREAD" not in labels and "INBOX" not in labels and "STARRED" in labels
+    assert mock_gmail.messages("label:receipts")[0].id == message.id
+
+    draft = _ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=mock_gmail.user, subject="note", body="to self"))
+    sent = _ok(run_tool("GMAIL_SEND_DRAFT", draft_id=draft["id"]))
+    assert set(sent["labelIds"]) == {"SENT", "INBOX"}
+
+
+def test_snapshot_restore_and_persistence(tmp_path, clock) -> None:
+    path = tmp_path / "mock.json"
+    first = MockGmail(clock=clock, state_path=path)
+    first.deliver(frm="a@ext.test", subject="persisted", text="x")
+    snapshot = first.store.snapshot()
+
+    second = MockGmail(clock=clock, state_path=path)
+    assert [m.subject for m in second.messages()] == ["persisted"]
+
+    second.reset()
+    assert second.messages() == []
+    second.store.restore(snapshot)
+    assert [m.subject for m in second.messages()] == ["persisted"]

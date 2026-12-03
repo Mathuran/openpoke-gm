@@ -62,6 +62,20 @@ class Settings(BaseModel):
     composio_gmail_auth_config_id: Optional[str] = Field(default=os.getenv("COMPOSIO_GMAIL_AUTH_CONFIG_ID"))
     composio_api_key: Optional[str] = Field(default=os.getenv("COMPOSIO_API_KEY"))
 
+    # Gmail backend: "composio" (real Gmail) or "mock" (local fake inbox, see docs/mock-gmail-plan.md)
+    gmail_backend: str = Field(default=os.getenv("OPENPOKE_GMAIL_BACKEND", "composio").strip().lower())
+    mock_gmail_user_email: str = Field(default=os.getenv("MOCK_GMAIL_USER_EMAIL", "me@openpoke.test"))
+    mock_gmail_user_name: str = Field(default=os.getenv("MOCK_GMAIL_USER_NAME", "OpenPoke Tester"))
+    # JSON file the mock inbox persists to; set to "memory" to keep it in memory only.
+    mock_gmail_state_path: str = Field(
+        default=os.getenv("MOCK_GMAIL_STATE_PATH", str(Path(__file__).parent / "data" / "mock_gmail.json"))
+    )
+    mock_gmail_auto_connect: bool = Field(default=os.getenv("MOCK_GMAIL_AUTO_CONNECT", "1") != "0")
+    mock_gmail_strict: bool = Field(default=os.getenv("MOCK_GMAIL_STRICT", "0") == "1")
+    # Seed to load into an empty mock inbox: "demo" or "none".
+    mock_gmail_seed: str = Field(default=os.getenv("MOCK_GMAIL_SEED", "demo").strip().lower())
+    mock_gmail_public_url: Optional[str] = Field(default=os.getenv("MOCK_GMAIL_PUBLIC_URL"))
+
     # HTTP behaviour
     cors_allow_origins_raw: str = Field(default=os.getenv("OPENPOKE_CORS_ALLOW_ORIGINS", "*"))
     enable_docs: bool = Field(default=os.getenv("OPENPOKE_ENABLE_DOCS", "1") != "0")
@@ -82,6 +96,11 @@ class Settings(BaseModel):
     def resolved_docs_url(self) -> Optional[str]:
         """Return documentation URL when docs are enabled."""
         return (self.docs_url or "/docs") if self.enable_docs else None
+
+    @property
+    def gmail_is_mock(self) -> bool:
+        """True when Gmail calls go to the local mock inbox instead of Composio."""
+        return self.gmail_backend == "mock"
 
     @property
     def summarization_enabled(self) -> bool:
