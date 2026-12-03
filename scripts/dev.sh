@@ -25,7 +25,7 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 echo "==> Backend:  http://localhost:${PORT}  (docs at /docs)"
-.venv/bin/python -m server.server --reload --port "$PORT" &
+uv run --no-sync python -m server.server --reload --port "$PORT" &
 pids+=($!)
 
 echo "==> Frontend: http://localhost:3000"

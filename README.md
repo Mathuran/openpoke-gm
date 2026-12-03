@@ -8,7 +8,7 @@ OpenPoke is a simplified, open-source take on [Interaction Company’s](https://
 - Next.js web UI that proxies everything through the shared `.env`, so plugging in API keys is the only setup.
 
 ## Requirements
-- Python 3.10+
+- [uv](https://docs.astral.sh/uv/) (auto-installed by `setup.sh`; it also provides Python 3.10+)
 - Node.js 18+
 - npm 9+
 
@@ -20,7 +20,7 @@ cd OpenPoke
 # edit .env and add your API keys (see below)
 ./scripts/dev.sh     # backend on :8001, frontend on :3000
 ```
-`setup.sh` picks the newest Python 3.10+ on your machine, uses `uv` if installed (otherwise `pip`), and pre-fills `.env` from any keys already exported in your shell. `dev.sh` runs both servers together and stops both on Ctrl+C.
+`setup.sh` uses [uv](https://docs.astral.sh/uv/) for everything Python (it installs uv if missing, and uv will fetch Python 3.10+ if you don't have it), and pre-fills `.env` from any keys already exported in your shell. `dev.sh` runs both servers together and stops both on Ctrl+C.
 
 ### API keys
 Add these to `.env`:
@@ -43,10 +43,10 @@ The web app proxies API calls to the Python server using the values in `.env`, s
 Prefer to run the steps yourself?
 ```bash
 cp .env.example .env
-python3 -m venv .venv && source .venv/bin/activate   # Python 3.10+
-pip install -r server/requirements.txt
+uv venv --python ">=3.10" .venv
+uv pip install -r server/requirements.txt
 npm install --prefix web
-python -m server.server --reload      # terminal 1
+uv run python -m server.server --reload   # terminal 1
 npm run dev --prefix web              # terminal 2
 ```
 

@@ -203,6 +203,18 @@ def _fetch_profile_from_composio(user_id: Optional[str]) -> Optional[Dict[str, A
     return None
 
 
+def _list_items(response: Any) -> Any:
+    """Return the account list from a Composio ``connected_accounts.list`` response.
+
+    Older SDKs expose the rows as ``.data``; current ones use ``.items``.
+    """
+    for name in ("items", "data"):
+        value = response.get(name) if isinstance(response, dict) else getattr(response, name, None)
+        if isinstance(value, (list, tuple)):
+            return value
+    return None
+
+
 # Start Gmail OAuth connection process and return redirect URL
 def initiate_connect(payload: GmailConnectPayload, settings: Settings) -> JSONResponse:
     auth_config_id = payload.auth_config_id or settings.composio_gmail_auth_config_id or ""
@@ -261,9 +273,7 @@ def fetch_status(payload: GmailStatusPayload) -> JSONResponse:
                 items = client.connected_accounts.list(
                     user_ids=[user_id], toolkit_slugs=["GMAIL"], statuses=["ACTIVE"]
                 )
-                data = getattr(items, "data", None)
-                if data is None and isinstance(items, dict):
-                    data = items.get("data")
+                data = _list_items(items)
                 if data:
                     account = data[0]
             except Exception:
@@ -380,9 +390,7 @@ def disconnect_account(payload: GmailDisconnectPayload) -> JSONResponse:
     else:
         try:
             items = client.connected_accounts.list(user_ids=[user_id], toolkit_slugs=["GMAIL"])
-            data = getattr(items, "data", None)
-            if data is None and isinstance(items, dict):
-                data = items.get("data")
+            data = _list_items(items)
         except Exception as exc:  # pragma: no cover - dependent on SDK
             logger.exception("Failed to list Gmail connections", extra={"user_id": user_id})
             return error_response(

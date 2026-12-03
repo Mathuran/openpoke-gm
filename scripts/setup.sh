@@ -17,28 +17,23 @@ command -v npm  >/dev/null || die "npm 9+ is required"
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge 18 ] || die "Node.js 18+ required (found $(node --version))"
 
-# Pick the newest available Python >= 3.10.
-PYTHON=""
-for candidate in python3.13 python3.12 python3.11 python3.10 python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1 \
-     && "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
-    PYTHON="$candidate"; break
-  fi
-done
-[ -n "$PYTHON" ] || die "Python 3.10+ is required (https://www.python.org/downloads/)"
+# uv manages the Python interpreter, the virtualenv and all Python packages.
+if ! command -v uv >/dev/null 2>&1; then
+  log "Installing uv (https://docs.astral.sh/uv/)"
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+  command -v uv >/dev/null 2>&1 || die "uv install failed; see https://docs.astral.sh/uv/getting-started/installation/"
+fi
 
 # --- Backend -----------------------------------------------------------------
 if [ ! -x .venv/bin/python ]; then
-  log "Creating virtualenv (.venv) with $($PYTHON --version)"
-  "$PYTHON" -m venv .venv
+  # uv finds a local Python 3.10+ or downloads one if none is available.
+  log "Creating virtualenv (.venv) with Python >=3.10"
+  uv venv --quiet --python ">=3.10" .venv
 fi
 
 log "Installing backend dependencies"
-if command -v uv >/dev/null 2>&1; then
-  uv pip install --quiet --python .venv/bin/python -r server/requirements.txt
-else
-  .venv/bin/python -m pip install --quiet --disable-pip-version-check -r server/requirements.txt
-fi
+uv pip install --quiet --python .venv/bin/python -r server/requirements.txt
 
 # --- Frontend ----------------------------------------------------------------
 log "Installing frontend dependencies"
