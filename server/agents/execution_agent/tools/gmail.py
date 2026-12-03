@@ -293,15 +293,11 @@ _SCHEMAS: List[Dict[str, Any]] = [
                     },
                     "page_size": {
                         "type": "integer",
-                        "description": "Maximum number of people records to return.",
+                        "description": "Maximum number of people records to return (max 30).",
                     },
                     "other_contacts": {
                         "type": "boolean",
                         "description": "Include other contacts results when true.",
-                    },
-                    "page_token": {
-                        "type": "string",
-                        "description": "Pagination token to continue a previous search.",
                     },
                 },
                 "required": ["query"],
@@ -389,9 +385,10 @@ def gmail_forward_email(
     recipient_email: str,
     additional_text: Optional[str] = None,
 ) -> Dict[str, Any]:
+    # Composio's GMAIL_FORWARD_MESSAGE takes a `recipients` list (not `recipient_email`).
     arguments = {
         "message_id": message_id,
-        "recipient_email": recipient_email,
+        "recipients": [recipient_email],
         "additional_text": additional_text,
     }
     composio_user_id = get_active_gmail_user_id()
@@ -499,17 +496,14 @@ def gmail_search_people(
     person_fields: Optional[str] = None,
     page_size: Optional[int] = None,
     other_contacts: Optional[bool] = None,
-    page_token: Optional[str] = None,
 ) -> Dict[str, Any]:
+    # Composio's GMAIL_SEARCH_PEOPLE takes snake_case `page_size` and has no page token.
     arguments: Dict[str, Any] = {
         "query": query,
         "person_fields": person_fields,
         "other_contacts": other_contacts,
+        "page_size": page_size,
     }
-    if page_size is not None:
-        arguments["pageSize"] = page_size
-    if page_token is not None:
-        arguments["pageToken"] = page_token
     composio_user_id = get_active_gmail_user_id()
     if not composio_user_id:
         return {"error": "Gmail not connected. Please connect Gmail in settings first."}

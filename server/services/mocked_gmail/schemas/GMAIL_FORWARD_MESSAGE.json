@@ -1,0 +1,192 @@
+{
+  "input_schema": {
+    "properties": {
+      "additional_text": {
+        "description": "Optional additional text to include before the forwarded content.",
+        "examples": [
+          "Please see the forwarded message below."
+        ],
+        "human_parameter_description": "Any extra message you want to include before the forwarded email content. This is optional.",
+        "human_parameter_name": "Additional Text",
+        "title": "Additional Text",
+        "type": "string"
+      },
+      "bcc": {
+        "description": "List of email addresses to BCC.",
+        "examples": [
+          [
+            "bcc1@example.com",
+            "bcc2@example.com"
+          ]
+        ],
+        "human_parameter_description": "Email addresses to include in the BCC (blind carbon copy) field. This is optional.",
+        "human_parameter_name": "BCC",
+        "items": {
+          "type": "string"
+        },
+        "title": "Bcc",
+        "type": "array"
+      },
+      "cc": {
+        "description": "List of email addresses to CC.",
+        "examples": [
+          [
+            "cc1@example.com",
+            "cc2@example.com"
+          ]
+        ],
+        "human_parameter_description": "Email addresses to include in the CC (carbon copy) field. This is optional.",
+        "human_parameter_name": "CC",
+        "items": {
+          "type": "string"
+        },
+        "title": "Cc",
+        "type": "array"
+      },
+      "include_signature": {
+        "default": true,
+        "description": "Append the sender's Gmail signature (the 'Send mail as' signature configured in Gmail settings) to the message body, ahead of any quoted or forwarded content. Skipped when the body already ends with that signature, when no signature is configured, or when the connection lacks permission to read Gmail settings. Set to false to send the body exactly as provided.",
+        "human_parameter_description": "Append the sender's configured Gmail signature to the message.",
+        "human_parameter_name": "Include Gmail signature?",
+        "title": "Include Signature",
+        "type": "boolean"
+      },
+      "message_id": {
+        "description": "Gmail message ID (hexadecimal string, e.g., '17f45ec49a9c3f1b'). Must contain only hex characters [0-9a-fA-F]. Obtain this from actions like 'List Messages' or 'Fetch Emails'.",
+        "examples": [
+          "17f45ec49a9c3f1b"
+        ],
+        "human_parameter_description": "The unique identifier of the email message you want to forward. You can get this from a previous message search or list operation.",
+        "human_parameter_name": "Message ID",
+        "pattern": "^[0-9a-fA-F]+$",
+        "title": "Message Id",
+        "type": "string"
+      },
+      "recipients": {
+        "description": "List of email addresses to forward the message to.",
+        "examples": [
+          [
+            "john.doe@example.com",
+            "jane.smith@example.com"
+          ]
+        ],
+        "human_parameter_description": "The email addresses of the people you want to send the forwarded message to. Provide at least one email address.",
+        "human_parameter_name": "Recipients",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "title": "Recipients",
+        "type": "array"
+      },
+      "user_id": {
+        "default": "me",
+        "description": "User's email address or 'me' for the authenticated user.",
+        "examples": [
+          "me",
+          "user@example.com"
+        ],
+        "human_parameter_description": "The email address or identifier of the user whose mailbox you want to access. Use 'me' to access your own mailbox.",
+        "human_parameter_name": "User ID",
+        "title": "User Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "message_id",
+      "recipients"
+    ],
+    "title": "ForwardMessageRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "GmailMessageResponse": {
+        "description": "Standard Gmail message response returned by Gmail API for sent messages.\nUsed by actions like send_email and send_draft.",
+        "properties": {
+          "display_url": {
+            "description": "Web UI link for this resource - set by each action's execute().",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "historyId": {
+            "description": "The ID of the last history record that modified this message.",
+            "title": "History Id",
+            "type": "string"
+          },
+          "id": {
+            "description": "The immutable ID of the sent message.",
+            "title": "Id",
+            "type": "string"
+          },
+          "internalDate": {
+            "description": "The internal timestamp of the message in milliseconds since epoch.",
+            "title": "Internal Date",
+            "type": "string"
+          },
+          "labelIds": {
+            "description": "List of IDs of labels applied to this message.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "description": "The parsed email structure, including headers and body parts.",
+            "title": "Payload",
+            "type": "object"
+          },
+          "raw": {
+            "description": "The entire email message in RFC 2822 format, base64url-encoded.",
+            "title": "Raw",
+            "type": "string"
+          },
+          "sizeEstimate": {
+            "description": "Estimated size of the message in bytes.",
+            "title": "Size Estimate",
+            "type": "integer"
+          },
+          "snippet": {
+            "description": "A short extract of the message text.",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "threadId": {
+            "description": "The ID of the thread the message belongs to.",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "title": "GmailMessageResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/GmailMessageResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "GmailMessageResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_FORWARD_MESSAGE",
+  "version": "20261125_00"
+}

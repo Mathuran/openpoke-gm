@@ -1,0 +1,343 @@
+{
+  "input_schema": {
+    "properties": {
+      "attachment": {
+        "anyOf": [
+          {
+            "file_uploadable": true,
+            "properties": {
+              "mimetype": {
+                "description": "The MIME type of the file",
+                "examples": [
+                  "application/pdf",
+                  "image/jpeg",
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                ],
+                "title": "Mimetype",
+                "type": "string"
+              },
+              "name": {
+                "description": "The filename that will be used when uploading the file to the destination service",
+                "examples": [
+                  "document.pdf",
+                  "image.jpg",
+                  "report.docx"
+                ],
+                "title": "Name",
+                "type": "string"
+              },
+              "s3key": {
+                "description": "The S3 key of a publicly accessible file, typically returned from a previous download action that stored the file in S3. This key references an existing file that can be uploaded to another service.",
+                "examples": [
+                  "47563/gmail/GET_ATTACHMENT/response/12345"
+                ],
+                "title": "S3Key",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "mimetype",
+              "s3key"
+            ],
+            "title": "FileUploadable",
+            "type": "object"
+          },
+          {
+            "items": {
+              "file_uploadable": true,
+              "properties": {
+                "mimetype": {
+                  "description": "The MIME type of the file",
+                  "examples": [
+                    "application/pdf",
+                    "image/jpeg",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  ],
+                  "title": "Mimetype",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The filename that will be used when uploading the file to the destination service",
+                  "examples": [
+                    "document.pdf",
+                    "image.jpg",
+                    "report.docx"
+                  ],
+                  "title": "Name",
+                  "type": "string"
+                },
+                "s3key": {
+                  "description": "The S3 key of a publicly accessible file, typically returned from a previous download action that stored the file in S3. This key references an existing file that can be uploaded to another service.",
+                  "examples": [
+                    "47563/gmail/GET_ATTACHMENT/response/12345"
+                  ],
+                  "title": "S3Key",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "mimetype",
+                "s3key"
+              ],
+              "title": "FileUploadable",
+              "type": "object"
+            },
+            "type": "array"
+          }
+        ],
+        "description": "File(s) to attach to the email. Accepts a single file or a list of files. Total message size including base64-encoded attachments must be under 25 MB; use shareable links (e.g., Google Drive) for larger files.",
+        "human_parameter_description": "Upload file(s) you want to include with the email. Can be a single file or multiple files.",
+        "human_parameter_name": "Attachment(s)",
+        "title": "Attachment"
+      },
+      "bcc": {
+        "default": [],
+        "description": "Blind Carbon Copy (BCC) recipients' email addresses. Each must be a valid email address (e.g., 'user@example.com') or display name format (e.g., 'Bob Jones <user@example.com>'). Plain names without email addresses are NOT valid. Optional for drafts (recipients can be added later before sending).",
+        "examples": [
+          [
+            "bcc.recipient@example.com",
+            "BCC User <bcc.user@example.com>"
+          ]
+        ],
+        "items": {
+          "type": "string"
+        },
+        "title": "Bcc",
+        "type": "array"
+      },
+      "body": {
+        "description": "Email body content (plain text or HTML); `is_html` must be True if HTML. Optional - drafts can be created without a body and edited later before sending. Can also be provided as 'message_body'.",
+        "examples": [
+          "Hello Team,\n\nPlease find the attached report for your review.\n\nBest regards,\nYour Name",
+          "<h1>Meeting Confirmation</h1><p>This email confirms our meeting scheduled for next Tuesday.</p>"
+        ],
+        "human_parameter_description": "Write the main content of your email here. This can be plain text or HTML, depending on your preference.",
+        "human_parameter_name": "Email Body",
+        "title": "Body",
+        "type": "string"
+      },
+      "cc": {
+        "default": [],
+        "description": "Carbon Copy (CC) recipients' email addresses. Each must be a valid email address (e.g., 'user@example.com') or display name format (e.g., 'John Doe <user@example.com>'). Plain names without email addresses are NOT valid. Optional for drafts (recipients can be added later before sending).",
+        "examples": [
+          [
+            "cc.recipient1@example.com",
+            "CC User <cc.recipient2@example.com>"
+          ]
+        ],
+        "items": {
+          "type": "string"
+        },
+        "title": "Cc",
+        "type": "array"
+      },
+      "extra_recipients": {
+        "default": [],
+        "description": "Additional 'To' recipients' email addresses (not Cc or Bcc). Each must be a valid email address (e.g., 'user@example.com'), display name format (e.g., 'Jane Doe <user@example.com>'), or 'me' for the authenticated user. Plain names without email addresses are NOT valid. Should only be used if recipient_email is also provided.",
+        "examples": [
+          [
+            "jane.doe@example.com",
+            "Jane Doe <jane.doe@example.com>"
+          ]
+        ],
+        "items": {
+          "type": "string"
+        },
+        "title": "Extra Recipients",
+        "type": "array"
+      },
+      "include_signature": {
+        "default": true,
+        "description": "Append the sender's Gmail signature (the 'Send mail as' signature configured in Gmail settings) to the message body, ahead of any quoted or forwarded content. Skipped when the body already ends with that signature, when no signature is configured, or when the connection lacks permission to read Gmail settings. Set to false to send the body exactly as provided.",
+        "human_parameter_description": "Append the sender's configured Gmail signature to the message.",
+        "human_parameter_name": "Include Gmail signature?",
+        "title": "Include Signature",
+        "type": "boolean"
+      },
+      "is_html": {
+        "default": false,
+        "description": "Set to True if `body` is already formatted HTML. When False, plain text newlines are auto-converted to <br/> tags. Both modes result in HTML email; this flag controls whether the body content is treated as raw HTML or plain text that gets HTML formatting applied.",
+        "examples": [
+          true,
+          false
+        ],
+        "human_parameter_description": "Set to True if your email body is already HTML. When False, plain text formatting (newlines, tabs) will be automatically converted to HTML for proper display.",
+        "human_parameter_name": "Is HTML?",
+        "title": "Is Html",
+        "type": "boolean"
+      },
+      "recipient_email": {
+        "description": "Primary recipient's email address. Must be a valid email address (e.g., 'user@example.com') or display name format (e.g., 'John Doe <user@example.com>'). A plain name without an email address (e.g., 'John Doe') is NOT valid - the '@' symbol and domain are required. Optional for drafts (recipients can be added later before sending). Use extra_recipients if you want to send to multiple recipients.",
+        "examples": [
+          "john.doe@example.com",
+          "John Doe <john.doe@example.com>"
+        ],
+        "title": "Recipient Email",
+        "type": "string"
+      },
+      "subject": {
+        "description": "Email subject line. Optional - drafts can be created without a subject and edited later before sending. When creating a draft reply to an existing thread (thread_id provided), leave this empty to stay in the same thread. Setting a subject will create a NEW thread instead.",
+        "examples": [
+          "Project Update Q3",
+          "Meeting Reminder"
+        ],
+        "human_parameter_description": "Enter the subject of your email. This helps the recipient understand what the email is about.",
+        "human_parameter_name": "Subject",
+        "title": "Subject",
+        "type": "string"
+      },
+      "thread_id": {
+        "description": "ID of an existing Gmail thread to reply to; omit for new thread. If the thread ID is invalid or inaccessible, the draft will be created as a new thread instead of failing.",
+        "examples": [
+          "17f45ec49a9c3f1b"
+        ],
+        "human_parameter_description": "If you want to reply to an ongoing conversation, provide the thread ID here. Leave it blank for a new message.",
+        "human_parameter_name": "Thread ID",
+        "title": "Thread Id",
+        "type": "string"
+      },
+      "timezone": {
+        "description": "IANA timezone (e.g., 'America/Toronto') for the date in the quoted 'On <date>, <sender> wrote:' line. Pass the user's local timezone so the quoted date matches what they see in Gmail. If omitted, the date is shown in UTC and labelled 'UTC'. Only used when thread_id is set.",
+        "examples": [
+          "America/New_York",
+          "Asia/Kolkata"
+        ],
+        "human_parameter_description": "Your timezone, used for the date shown above the quoted message when replying in a thread. Defaults to UTC.",
+        "human_parameter_name": "Timezone",
+        "title": "Timezone",
+        "type": "string"
+      },
+      "user_id": {
+        "default": "me",
+        "description": "User's email address or 'me' for the authenticated user.",
+        "examples": [
+          "me",
+          "user@example.com"
+        ],
+        "human_parameter_description": "Provide the user ID or the email address of the user. Use 'me' to refer to the currently authenticated user.",
+        "human_parameter_name": "User ID",
+        "title": "User Id",
+        "type": "string"
+      }
+    },
+    "title": "CreateEmailDraftRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "CreateEmailDraftResponse": {
+        "properties": {
+          "display_url": {
+            "description": "URL to view the draft in Gmail.",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "id": {
+            "description": "Immutable ID of the draft.",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/$defs/GmailMessageResponse",
+            "description": "The created draft message resource.",
+            "title": "Message"
+          }
+        },
+        "required": [
+          "id",
+          "message"
+        ],
+        "title": "CreateEmailDraftResponse",
+        "type": "object"
+      },
+      "GmailMessageResponse": {
+        "description": "Standard Gmail message response returned by Gmail API for sent messages.\nUsed by actions like send_email and send_draft.",
+        "properties": {
+          "display_url": {
+            "description": "Web UI link for this resource - set by each action's execute().",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "historyId": {
+            "description": "The ID of the last history record that modified this message.",
+            "title": "History Id",
+            "type": "string"
+          },
+          "id": {
+            "description": "The immutable ID of the sent message.",
+            "title": "Id",
+            "type": "string"
+          },
+          "internalDate": {
+            "description": "The internal timestamp of the message in milliseconds since epoch.",
+            "title": "Internal Date",
+            "type": "string"
+          },
+          "labelIds": {
+            "description": "List of IDs of labels applied to this message.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Label Ids",
+            "type": "array"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "description": "The parsed email structure, including headers and body parts.",
+            "title": "Payload",
+            "type": "object"
+          },
+          "raw": {
+            "description": "The entire email message in RFC 2822 format, base64url-encoded.",
+            "title": "Raw",
+            "type": "string"
+          },
+          "sizeEstimate": {
+            "description": "Estimated size of the message in bytes.",
+            "title": "Size Estimate",
+            "type": "integer"
+          },
+          "snippet": {
+            "description": "A short extract of the message text.",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "threadId": {
+            "description": "The ID of the thread the message belongs to.",
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "title": "GmailMessageResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/CreateEmailDraftResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "CreateEmailDraftResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_CREATE_EMAIL_DRAFT",
+  "version": "20261125_00"
+}
