@@ -1,12 +1,14 @@
-# Mock Gmail Backend — Implementation Plan
+# Mocked Gmail — Implementation Plan
 
-**Goal:** let OpenPoke run end to end (chat → execution agent → Gmail tools → important-email watcher) against a local fake inbox, without a real Gmail account or Composio. The fake must be good enough that tests and manual sessions show the same behaviour as production. It must also let us script the other side of a conversation: mail arriving, people replying, forwarding, CC'ing, sending spam, and so on.
+**Status:** Phases 0–1 are done (commit `0f78941`), and all five §8 bugs are fixed (bug 4 was confirmed against the schema snapshot). The code lives in `server/services/mocked_gmail/`, a Gmail clone that runs as its own service and is not only a test fixture. Phases 2–5 are still open.
+
+**Goal:** let OpenPoke run end to end (chat → execution agent → Gmail tools → important-email watcher) against a local Gmail clone, without a real Gmail account or Composio. The fake must be good enough that tests and manual sessions show the same behaviour as production. It must also let us script the other side of a conversation: mail arriving, people replying, forwarding, CC'ing, sending spam, and so on.
 
 ---
 
 ## 1. Where to swap it in
 
-All of OpenPoke's Gmail traffic goes through two functions in [server/services/gmail/client.py](../server/services/gmail/client.py):
+All of OpenPoke's Gmail traffic goes through two functions in [server/services/gmail/client.py](../../server/services/gmail/client.py):
 
 | Seam | What uses it |
 |---|---|
@@ -55,7 +57,7 @@ Every response uses the Composio envelope `{"data": …, "error": null|str, "suc
 
 ---
 
-## 3. The generic inbox model (`server/services/gmail/mock/`)
+## 3. The generic inbox model (`server/services/mocked_gmail/`)
 
 ### 3.1 Entities (pydantic, matching Gmail's own semantics)
 - **Account**: `email`, `display_name`, `signature`, `history_id` counter, user labels, contacts, `connected` state.
@@ -71,7 +73,7 @@ Every response uses the Composio envelope `{"data": …, "error": null|str, "suc
 - A **`Clock`** is injected (real, frozen or offset). Every timestamp and every relative query (`newer_than:`) reads it. This matters for the watcher's cutoff logic.
 
 ### 3.3 Rendering (`mime.py`)
-Use the stdlib **`email`** package (`EmailMessage`, `email.policy.default`, `email.utils`) to build real RFC 5322 messages. A `multipart/alternative` carries `text/plain` and `text/html`, and attachments are added as `multipart/mixed`. From that, derive the Gmail `payload` tree (base64url parts), `raw`, `snippet` and `sizeEstimate`. Real MIME means [processing.py](../server/services/gmail/processing.py) parses exactly what it would in production. That includes its gaps (§8).
+Use the stdlib **`email`** package (`EmailMessage`, `email.policy.default`, `email.utils`) to build real RFC 5322 messages. A `multipart/alternative` carries `text/plain` and `text/html`, and attachments are added as `multipart/mixed`. From that, derive the Gmail `payload` tree (base64url parts), `raw`, `snippet` and `sizeEstimate`. Real MIME means [processing.py](../../server/services/gmail/processing.py) parses exactly what it would in production. That includes its gaps (§8).
 
 ### 3.4 Delivery pipeline (`send → deliver`)
 On a send, reply or forward: (1) write the copy to the sender's mailbox with `SENT`; (2) for each To/Cc/Bcc address that is a mock account, write an inbound copy with `INBOX`, `UNREAD` and a category, using threading from §3.1; (3) send everything else to the wire log; (4) run **persona rules** (§5.2), which may schedule replies.
@@ -110,7 +112,7 @@ sim.wire.sent_to("alice@acme.test")                                     # what l
 ### 5.2 Persona rules (auto-responders)
 A persona can declare rules such as `on_receive(match="subject:invoice", reply="Thanks, paid!", delay="3m")`, `on_receive(forward_to="cfo@acme.test")` or `never_reply`. Templates are the default so tests stay deterministic. An optional **`llm` mode** generates in-character replies through the existing OpenRouter client, for long manual demo sessions.
 
-### 5.3 Scenario files (`mock/scenarios/*.yaml`)
+### 5.3 Scenario files (`mocked_gmail/scenarios/*.yaml`)
 A scenario is a seed inbox (personas, threads, labels, contacts) plus a timeline of events. Ship a few: `empty`, `busy_professional` (about 200 messages made with Faker over 30 days: newsletters, receipts, threads, spam), `invoice_followup`, `meeting_reschedule`, `watcher_burst`. Load one with `MOCK_GMAIL_SCENARIO=busy_professional`.
 
 ### 5.4 Fault injection
@@ -122,7 +124,7 @@ Every `tools.execute` call is recorded with slug, arguments, validation result, 
 ### 5.6 Ways to drive it
 1. **pytest fixture** `mock_gmail` (in-process, reset for each test).
 2. **HTTP control API**, mounted only when the backend is mock: `/api/v1/mock-gmail/{state,reset,scenario,deliver,reply,forward,action,clock,faults,audit,wire,oauth/consent}`.
-3. **CLI**: `python -m server.services.gmail.mock deliver --from alice@acme.test --subject "…" --body "…"`, which calls the HTTP API so it works against a running server.
+3. **CLI**: `python -m server.services.mocked_gmail deliver --from alice@acme.test --subject "…" --body "…"`, which calls the HTTP API so it works against a running server.
 4. **Dev inbox UI** (Phase 4): a `/mock-inbox` page in the Next.js app. It shows a three-pane Gmail-like view of any mock account, with *compose as persona*, reply and forward buttons, the wire log and the audit log side by side with the chat. This is the "play Alice while chatting with OpenPoke" workflow.
 
 ---
@@ -130,8 +132,8 @@ Every `tools.execute` call is recorded with slug, arguments, validation result, 
 ## 6. Phases
 
 **Phase 0: contract capture and test setup (about half a day)**
-- `scripts/snapshot_composio_schemas.py` saves the input and output schemas for every Tier 1 and Tier 2 slug to `mock/schemas/*.json`. Rerun it to detect drift.
-- Optionally capture 3–5 golden real responses from a throwaway Gmail account, scrub them, and save them to `mock/fixtures/golden/`.
+- `scripts/snapshot_composio_schemas.py` saves the input and output schemas for every Tier 1 and Tier 2 slug to `mocked_gmail/schemas/*.json`. Rerun it to detect drift.
+- Optionally capture 3–5 golden real responses from a throwaway Gmail account, scrub them, and save them to `mocked_gmail/fixtures/golden/`.
 - Add `pytest`, `pytest-asyncio`, `jsonschema`, `time-machine` and `Faker` as dev dependencies (`server/requirements-dev.txt`). The repo has no tests yet.
 
 **Phase 1: core fake (exit: the agent can search, draft, send, reply and forward against the mock)**
@@ -175,10 +177,10 @@ Every `tools.execute` call is recorded with slug, arguments, validation result, 
 
 ---
 
-## 8. Bugs already found while mapping the integration (fix in Phase 1)
+## 8. Bugs found while mapping the integration (fixed in Phase 1)
 
-1. **Forwarding probably fails today.** Composio's current `GMAIL_FORWARD_MESSAGE` schema requires `recipients: string[]` (and accepts `cc`/`bcc`). [tools/gmail.py](../server/agents/execution_agent/tools/gmail.py) sends `recipient_email: string`. The schema also requires a hexadecimal `message_id`. Strict schema validation in the mock will catch this kind of drift from now on.
-2. **The watcher's query means 10 months, not 10 minutes.** `newer_than:10m` in [importance_watcher.py](../server/services/gmail/importance_watcher.py): Gmail documents `d`/`m`/`y` units, and `m` is months. It only works because of the cutoff and seen-store filtering, but every poll fetches the 50 newest messages from the last 10 months. Use `after:<epoch seconds>` from the last poll instead.
+1. **Forwarding probably fails today.** Composio's current `GMAIL_FORWARD_MESSAGE` schema requires `recipients: string[]` (and accepts `cc`/`bcc`). [tools/gmail.py](../../server/agents/execution_agent/tools/gmail.py) sends `recipient_email: string`. The schema also requires a hexadecimal `message_id`. Strict schema validation in the mock will catch this kind of drift from now on.
+2. **The watcher's query means 10 months, not 10 minutes.** `newer_than:10m` in [importance_watcher.py](../../server/services/gmail/importance_watcher.py): Gmail documents `d`/`m`/`y` units, and `m` is months. It only works because of the cutoff and seen-store filtering, but every poll fetches the 50 newest messages from the last 10 months. Use `after:<epoch seconds>` from the last poll instead.
 3. **Plain-text bodies get dropped.** `EmailTextCleaner._extract_plain_body` only reads the top-level `payload.body.data`. It never looks at `text/plain` parts inside multipart messages, and it ignores Composio's `messageText`. Multipart mail without an HTML part comes out empty. The mock's real MIME output will show this in tests.
 4. **Unconfirmed:** `gmail_search_people` sends camelCase `pageSize`/`pageToken` while the other tools use snake_case. Check it against the schema snapshot.
 5. `format` and `metadata_headers` are sent to `GMAIL_FETCH_EMAILS` but aren't in its schema. They're harmless but should be removed (lenient mode will flag them).
@@ -208,7 +210,7 @@ Every `tools.execute` call is recorded with slug, arguments, validation result, 
 ## 10. File layout
 
 ```
-server/services/gmail/mock/
+server/services/mocked_gmail/
   __init__.py          # MockGmail.current(), install/uninstall
   fake_composio.py     # FakeComposio, FakeConnectedAccounts, FakeTools.execute
   models.py            # Account, Message, Thread, Draft, Label, Contact, Attachment
@@ -225,7 +227,7 @@ server/services/gmail/mock/
   __main__.py          # CLI
 server/tests/
   conftest.py          # mock_gmail, frozen_clock, stub_llm fixtures
-  mock_gmail/          # unit + contract tests for the fake
+  mocked_gmail/          # unit + contract tests for the fake
   flows/               # OpenPoke integration tests (§7)
 web/app/mock-inbox/    # Phase 4 dev UI
 scripts/snapshot_composio_schemas.py

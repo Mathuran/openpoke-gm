@@ -62,7 +62,7 @@ class Settings(BaseModel):
     composio_gmail_auth_config_id: Optional[str] = Field(default=os.getenv("COMPOSIO_GMAIL_AUTH_CONFIG_ID"))
     composio_api_key: Optional[str] = Field(default=os.getenv("COMPOSIO_API_KEY"))
 
-    # Gmail backend: "composio" (real Gmail) or "mock" (local fake inbox, see docs/mock-gmail-plan.md)
+    # Gmail backend: "composio" (real Gmail) or "mock" (local Gmail clone in server/services/mocked_gmail)
     gmail_backend: str = Field(default=os.getenv("OPENPOKE_GMAIL_BACKEND", "composio").strip().lower())
     mock_gmail_user_email: str = Field(default=os.getenv("MOCK_GMAIL_USER_EMAIL", "me@openpoke.test"))
     mock_gmail_user_name: str = Field(default=os.getenv("MOCK_GMAIL_USER_NAME", "OpenPoke Tester"))

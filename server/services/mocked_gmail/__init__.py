@@ -1,6 +1,8 @@
-"""Mock Gmail backend: a local, multi-account Gmail that speaks Composio's tool protocol.
+"""Mocked Gmail: a local, multi-account Gmail clone that speaks Composio's tool protocol.
 
-Enable with OPENPOKE_GMAIL_BACKEND=mock. See docs/mock-gmail-plan.md.
+It runs as a service beside OpenPoke: mailboxes, threads, labels, drafts, search
+and delivery between accounts. Select it with OPENPOKE_GMAIL_BACKEND=mock.
+Design notes and roadmap: .claude/plans/mocked-gmail-plan.md.
 """
 
 from __future__ import annotations
@@ -9,8 +11,8 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from ....config import Settings, get_settings
-from ....logging_config import logger
+from ...config import Settings, get_settings
+from ...logging_config import logger
 from .clock import Clock, FrozenClock, SystemClock, parse_duration
 from .fake_composio import FakeComposio
 from .simulator import AuditEntry, MockGmail, MockGmailNotConnected

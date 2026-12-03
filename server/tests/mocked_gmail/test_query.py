@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from server.services.gmail.mock import MockGmail
+from server.services.mocked_gmail import MockGmail
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def inbox(mock_gmail: MockGmail) -> dict:
 
 
 def _search(mock: MockGmail, query: str, **kwargs) -> set:
-    from server.services.gmail.mock.query import search
+    from server.services.mocked_gmail.query import search
 
     return {m.id for m in search(mock.mailbox(), query, now=mock.clock.now(), **kwargs)}
 
@@ -103,7 +103,7 @@ def test_label_ids_filter_is_and(mock_gmail: MockGmail, inbox: dict) -> None:
 
 
 def test_results_are_newest_first(mock_gmail: MockGmail, inbox: dict) -> None:
-    from server.services.gmail.mock.query import search
+    from server.services.mocked_gmail.query import search
 
     dates = [m.internal_date for m in search(mock_gmail.mailbox(), "", now=mock_gmail.clock.now())]
     assert dates == sorted(dates, reverse=True)

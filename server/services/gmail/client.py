@@ -55,7 +55,7 @@ def _get_composio_client(settings: Optional[Settings] = None):
         if _CLIENT is None:
             resolved_settings = settings or get_settings()
             if resolved_settings.gmail_is_mock:
-                from .mock import FakeComposio, get_mock_gmail
+                from ..mocked_gmail import FakeComposio, get_mock_gmail
 
                 _CLIENT = FakeComposio(get_mock_gmail())
                 return _CLIENT

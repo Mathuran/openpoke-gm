@@ -11,7 +11,7 @@ from email.utils import parseaddr
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
 
-from ....logging_config import logger
+from ...logging_config import logger
 from .clock import Clock, DurationLike, SystemClock, parse_duration
 from .mime import join_html, join_text, quote_block, text_to_html
 from .models import CATEGORY_ALIASES, Attachment, Connection, Mailbox, Message, WireRecord, address_of

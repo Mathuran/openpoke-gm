@@ -1,6 +1,6 @@
-"""Snapshot Composio Gmail tool schemas for the mock Gmail backend.
+"""Snapshot Composio Gmail tool schemas for the mocked Gmail service.
 
-The mock validates every call OpenPoke makes against these snapshots, so drift
+Mocked Gmail validates every call OpenPoke makes against these snapshots, so drift
 between OpenPoke's tool arguments and Composio's real contract shows up in tests.
 
 Usage (needs COMPOSIO_API_KEY in the environment or .env):
@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from server.config import get_settings  # noqa: E402  (loads .env)
 
-SCHEMA_DIR = ROOT / "server" / "services" / "gmail" / "mock" / "schemas"
+SCHEMA_DIR = ROOT / "server" / "services" / "mocked_gmail" / "schemas"
 
 # Slugs OpenPoke calls today (Tier 1). Add Tier 2 slugs here as the mock grows.
 SLUGS = [

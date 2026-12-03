@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from server.models import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
 from server.services.gmail import client as gmail_client
-from server.services.gmail.mock import MockGmail
+from server.services.mocked_gmail import MockGmail
 
 
 def _body(response) -> dict:
@@ -17,7 +17,7 @@ def _body(response) -> dict:
 
 def test_connect_consent_status_disconnect(mock_gmail: MockGmail) -> None:
     from server.config import get_settings
-    from server.services.gmail.mock.routes import router
+    from server.services.mocked_gmail.routes import router
 
     mock_gmail.auto_connect = False
     settings = get_settings()

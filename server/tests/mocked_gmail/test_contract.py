@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from jsonschema import validators
 
-from server.services.gmail.mock import MockGmail
-from server.services.gmail.mock.tools import HANDLERS, load_schema
+from server.services.mocked_gmail import MockGmail
+from server.services.mocked_gmail.tools import HANDLERS, load_schema
 
 
 def _assert_matches_output_schema(slug: str, envelope: dict) -> None:

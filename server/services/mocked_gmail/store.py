@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Sequence
 
-from ....logging_config import logger
+from ...logging_config import logger
 from .clock import Clock, SystemClock
 from .models import (
     SYSTEM_LABELS,

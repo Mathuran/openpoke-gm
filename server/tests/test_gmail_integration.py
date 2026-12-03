@@ -11,7 +11,7 @@ from server.agents.execution_agent.tasks.search_email import tool as search_tool
 from server.agents.execution_agent.tools import gmail as gmail_tools
 from server.services.gmail import importance_watcher
 from server.services.gmail.client import get_active_gmail_user_id
-from server.services.gmail.mock import MockGmail
+from server.services.mocked_gmail import MockGmail
 from server.services.gmail.seen_store import GmailSeenStore
 
 

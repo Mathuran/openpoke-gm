@@ -66,7 +66,7 @@ register_exception_handlers(app)
 app.include_router(api_router)
 
 if _settings.gmail_is_mock:
-    from .services.gmail.mock.routes import router as mock_gmail_router
+    from .services.mocked_gmail.routes import router as mock_gmail_router
 
     app.include_router(mock_gmail_router, prefix="/api/v1")
 

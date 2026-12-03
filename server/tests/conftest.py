@@ -8,7 +8,7 @@ from typing import Iterator
 import pytest
 
 from server.services.gmail import client as gmail_client
-from server.services.gmail.mock import FakeComposio, FrozenClock, MockGmail, set_mock_gmail
+from server.services.mocked_gmail import FakeComposio, FrozenClock, MockGmail, set_mock_gmail
 
 TEST_NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 TEST_USER_ID = "test-user"

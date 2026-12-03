@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from server.services.gmail.mock import MockGmail
-from server.services.gmail.mock.models import address_of
+from server.services.mocked_gmail import MockGmail
+from server.services.mocked_gmail.models import address_of
 
 
 @pytest.fixture
