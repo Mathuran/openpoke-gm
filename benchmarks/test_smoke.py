@@ -165,3 +165,4 @@ def test_canned_reports_are_relevant_and_stop_instructions_do_not_look_like_draf
     assert "Bob" in canned_response("Email to Alice", "check whether bob replied about lunch")
     assert "Sent" in canned_response("x", "send the draft to alice")
     assert "nothing sent" in canned_response("x", "draft a reply for the user to review, do not send")
+    assert "Bob" in canned_response("x", "check whether bob replied about lunch. do not send or draft anything.")

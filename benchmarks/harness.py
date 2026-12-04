@@ -46,15 +46,14 @@ def canned_response(agent_name: str, instructions: str) -> str:
 
     Keyed on the instructions only (agent names are reused across requests), most specific topic first."""
 
-    text = instructions.lower()
+    # Drop negated actions ("do not send or draft anything") so they don't read as requests to send or draft.
+    text = re.sub(r"(do not|don't|never|without)\s+(send|sending|draft|drafting|reply|replying|forward|forwarding)\b[^.\n]*", "", instructions.lower())
     draft = "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
     if re.search(r"\bstop\b", text):
         return "Understood. Stopped; nothing was sent or changed."
-    if re.search(r"(do not|don't|not) send|without sending|for the user to review", text):
-        return draft
     if re.search(r"\bsend\b", text):
         return "Sent the reply to alice@acme.test."
-    if "draft" in text:
+    if "draft" in text or "for the user to review" in text:
         return draft
     if "bob" in text or "lunch" in text:
         return "Bob Martinez hasn't replied since his lunch invite (Thursday 12:30, the ramen place on King). Nothing new from him."
