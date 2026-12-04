@@ -1,10 +1,12 @@
 """Interaction Agent Runtime - handles LLM calls for user and agent turns."""
 
+import inspect
 import json
 from dataclasses import dataclass, field
 from html import escape
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set
 
+from . import agent as _agent
 from .agent import build_system_prompt, prepare_message_with_history
 from .tools import ToolResult, get_tool_schemas, handle_tool_call
 from ...config import get_settings
@@ -16,6 +18,51 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...services.conversation.inbox import InboundEvent
 
 _SOURCE_LABELS = {"agent": "agent", "trigger": "trigger", "watcher": "watcher", "heartbeat": "heartbeat"}
+
+
+def _accepts(fn: Any, param: str) -> bool:
+    try:
+        return param in inspect.signature(fn).parameters
+    except (TypeError, ValueError):  # pragma: no cover
+        return False
+
+
+def jev_hooks_available() -> bool:
+    """True once agent.py exposes the hooks the async Jev working set needs."""
+
+    return (
+        hasattr(_agent, "working_set_inputs")
+        and _accepts(_agent.render_working_set, "ranked")
+        and _accepts(prepare_message_with_history, "active_agents")
+    )
+
+
+async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> Optional[str]:
+    """Rank the working set with BM25 + Jev before the turn; return the rendered block.
+
+    Ranking is async (Jev is a network call) while agent.py's render is sync, so
+    the runtime ranks here and passes the order in. Jev returning None (error,
+    timeout, ``OPENPOKE_JEV=off``) falls back to stage 1's order inside
+    ``rank_agents``. Returns None when agent.py lacks the hooks; the caller then
+    uses agent.py's own synchronous render.
+    """
+
+    if not jev_hooks_available():
+        return None
+    from ...services.execution.ranker import LIKELY_MATCH_P, rank_agents
+
+    active, query, now, pinned = _agent.working_set_inputs(latest_text)
+    if not active:
+        return "None"
+    if not query.strip():
+        return _agent.render_working_set(active, query, now, pinned)
+    ranking = await rank_agents(active, query, now, k=len(active), use_jev=use_jev)
+    likely = None
+    if ranking.used_jev and ranking and ranking[0][1] >= LIKELY_MATCH_P:
+        likely = ranking[0][0].name
+    return _agent.render_working_set(
+        active, query, now, pinned, likely=likely, p_new=ranking.p_new, ranked=list(ranking)
+    )
 
 
 def render_event_blocks(events: List["InboundEvent"]) -> str:
@@ -93,12 +140,24 @@ class InteractionAgentRuntime:
                 self._record_inbound(event)
 
             system_prompt = build_system_prompt()
-            messages = prepare_message_with_history("", transcript_before, message_type="user")
+            grouped = render_event_blocks(events)
+            try:
+                working_set = await render_jev_working_set(
+                    "\n".join(e.text for e in events)
+                )
+            except Exception as exc:  # never block a turn on ranking
+                logger.warning("jev working set failed", extra={"error": str(exc)})
+                working_set = None
+            if working_set is not None:
+                messages = prepare_message_with_history(
+                    "", transcript_before, message_type="user", active_agents=working_set
+                )
+            else:
+                messages = prepare_message_with_history("", transcript_before, message_type="user")
             # agent.py wraps the latest text in one tag; replace that empty tag
             # with the grouped blocks so every event keeps its own source tag.
             content = messages[-1]["content"]
             empty_tag = "<new_user_message>\n\n</new_user_message>"
-            grouped = render_event_blocks(events)
             if content.endswith(empty_tag):
                 content = content[: -len(empty_tag)] + grouped
             else:  # pragma: no cover - defensive if agent.py rendering changes
