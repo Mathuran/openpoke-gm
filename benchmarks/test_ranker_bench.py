@@ -1,4 +1,5 @@
 from benchmarks import ranker_bench as rb
+from server.services.execution.ranker import tokenize
 
 
 def test_roster_and_queries_are_deterministic_and_labelled():
@@ -10,12 +11,44 @@ def test_roster_and_queries_are_deterministic_and_labelled():
     assert len({r.name for r in r1}) == 50
 
 
-def test_aliases_help_paraphrase_recall():
-    records, queries = rb.build_roster(200)
+def test_paraphrases_share_no_card_or_alias_tokens():
+    # Same-author paraphrases must not be solvable by word overlap: apart from the person's
+    # name, no token may appear in any card (aliases included). Before this, every paraphrase
+    # carried a nickname that was also an alias, so bm25+aliases scored 1.00 by construction.
+    records, queries = rb.build_roster(1000)
+    card_tokens = set()
+    for r in records:
+        card_tokens.update(tokenize(r.card_text()))
+    for q in queries:
+        if q["kind"] != "paraphrase":
+            continue
+        person = q["key"].split("|")[1].lower()
+        assert set(tokenize(q["text"])) & card_tokens <= {person}, q["text"]
+
+
+def test_aliases_help_only_when_the_user_says_an_alias_word():
+    records, _ = rb.build_roster(200)
+    target = records[0]
+    alias_word = target.aliases[0]
+    person = target.name.split()[1]
+    queries = [{"text": f"how is the {alias_word} for {person} going?", "expected": target.name, "kind": "exact"},
+               {"text": "unrelated tattoo booking", "expected": None, "kind": "new"}]
     plain = rb.evaluate(rb.strip_aliases(records), queries)
     aliased = rb.evaluate(records, queries)
-    assert aliased["recall@8 paraphrase"] > plain["recall@8 paraphrase"]
-    assert aliased["recall@8"] >= 0.9
+    assert aliased["hits"]["@8"] == [True]
+    assert aliased["recall@8"] >= plain["recall@8"]
+
+
+def test_new_queries_include_near_misses_that_share_card_words():
+    records, queries = rb.build_roster(200)
+    card_tokens = set()
+    for r in records:
+        card_tokens.update(tokenize(r.card_text()))
+    near = [q for q in queries if q["kind"] == "new" and q["near_miss"]]
+    assert len(near) == 10
+    assert all(set(tokenize(q["text"])) & card_tokens for q in near)
+    m = rb.evaluate(records, queries)
+    assert 0.0 <= m["NEW false-match near-miss"] <= 1.0 and len(m["new_false"]) == 20
 
 
 def test_recall_at_50_is_the_stage1_ceiling():

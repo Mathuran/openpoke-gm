@@ -30,59 +30,101 @@ SIZES = (50, 200, 1000)
 # A top score below this means "nothing matches", so the ranker would hand the talker a NEW.
 NEW_SCORE_THRESHOLD = 2.5
 
-# (topic words, a paraphrase sharing no words with the card, aliases the agent would write)
+# (topic word, same-author paraphrase, aliases the agent would write from the user's instructions)
+# The paraphrase shares no token with the card *or* its aliases (test_paraphrases_share_no_card_tokens),
+# so aliases cannot score on it by construction; they only help when a user happens to say an alias
+# word, which is what the blind (other-model) paraphrase set measures.
 TOPICS: List[Tuple[str, str, List[str]]] = [
-    ("invoice", "bill that is overdue", ["bill", "payment", "receipt"]),
-    ("budget", "spending plan for the quarter", ["spending", "finance", "forecast"]),
-    ("flight", "plane tickets", ["airline", "plane", "ticket"]),
-    ("restaurant", "place to eat dinner", ["dinner", "eatery", "reservation"]),
-    ("contract", "legal agreement to sign", ["agreement", "legal", "signature"]),
-    ("hiring", "recruiting a new teammate", ["recruiting", "candidate", "interview"]),
-    ("offsite", "team retreat trip", ["retreat", "getaway", "team trip"]),
-    ("onboarding", "first week for the new starter", ["new hire", "starter", "welcome"]),
-    ("lease", "apartment rental paperwork", ["rental", "landlord", "apartment"]),
-    ("webinar", "online presentation event", ["presentation", "livestream", "talk"]),
+    ("invoice", "money they still owe us", ["bill", "payment", "receipt"]),
+    ("budget", "cost plan for next quarter", ["spending", "finance", "forecast"]),
+    ("flight", "seats to fly out", ["airline", "plane", "ticket"]),
+    ("restaurant", "somewhere to eat tonight", ["dinner", "eatery", "reservation"]),
+    ("contract", "paperwork the lawyers sent", ["agreement", "legal", "signature"]),
+    ("hiring", "search for someone else to bring on", ["recruiting", "candidate", "interview"]),
+    ("offsite", "few days away with colleagues", ["retreat", "getaway", "team trip"]),
+    ("onboarding", "person joining us monday", ["new hire", "starter", "welcome"]),
+    ("lease", "flat we are moving into", ["rental", "landlord", "apartment"]),
+    ("webinar", "online session for customers", ["presentation", "livestream", "talk"]),
 ]
+# The task's intent in words that avoid the card's topic word and aliases; this is all the
+# blind-paraphrase generator sees (make_blind_paraphrases.py), never the card text.
+INTENTS: Dict[str, str] = {
+    "invoice": "getting a client to pay what they owe for work already done",
+    "budget": "planning how much money the group can use over the next three months",
+    "flight": "getting seats to fly somewhere",
+    "restaurant": "finding somewhere to eat out in the evening",
+    "contract": "getting a formal deal reviewed and put in writing",
+    "hiring": "finding and bringing on a new person for the group",
+    "offsite": "organising a few days away with colleagues",
+    "onboarding": "getting a newly joined colleague set up in their first days",
+    "lease": "sorting out the paperwork for a flat to live in",
+    "webinar": "running an online session for an audience",
+}
 PEOPLE = ["Alice", "Bruno", "Chen", "Dara", "Elif", "Farid", "Gita", "Hugo", "Iris", "Jonas",
           "Kira", "Liam", "Mina", "Noor", "Omar", "Priya", "Quinn", "Rosa", "Sven", "Tara"]
-_SYL = ["ba", "ko", "zu", "mi", "ra", "te", "lo", "vu", "xi", "sa"]
 CITIES = ["Tokyo", "Lisbon", "Austin", "Nairobi", "Oslo", "Lima", "Seoul", "Perth"]
+# Near-miss NEW requests: a known contact with a task no card covers, or a known task word
+# with a contact nobody has. They share card words, so a score threshold can mistake them.
+OTHER_TASKS = ["dentist appointment", "car repair", "birthday gift", "gym membership", "moving van"]
+STRANGERS = [("Zoe", "Cairo"), ("Yusuf", "Quito"), ("Wren", "Dublin"), ("Viktor", "Hanoi"), ("Uma", "Accra")]
 
 
-def build_roster(n: int, seed: int = 11) -> Tuple[List[AgentRecord], List[Dict]]:
-    """n cards plus labelled queries (about 80): exact, paraphrase, NEW."""
+def task_key(t: int, p: int, c: int) -> str:
+    """Stable id of one synthetic task, used as the blind-paraphrase fixture key."""
+    return f"{TOPICS[t][0]}|{PEOPLE[p]}|{CITIES[c]}"
+
+
+def build_roster(n: int, seed: int = 11, paraphrases: Optional[Dict[str, str]] = None
+                 ) -> Tuple[List[AgentRecord], List[Dict]]:
+    """n cards plus 80 labelled queries: 30 exact, 30 paraphrase, 20 NEW (10 unrelated, 10 near-miss).
+
+    ``paraphrases`` (task key to text, see load_paraphrases) replaces the same-author paraphrase
+    text; which queries are paraphrases does not change, so both sets are paired.
+    """
     rng = random.Random(seed)
     combos = [(t, p, c) for t in range(len(TOPICS)) for p in range(len(PEOPLE)) for c in range(len(CITIES))]
     rng.shuffle(combos)
     records: List[AgentRecord] = []
-    meta: List[Tuple[int, int, int, str]] = []
-    for i, (t, p, c) in enumerate(combos[:n]):
+    meta: List[Tuple[int, int, int]] = []
+    for t, p, c in combos[:n]:
         word, _, aliases = TOPICS[t]
         age = rng.randint(0, 90)
-        nick = f"{rng.choice(_SYL)}{rng.choice(_SYL)}{rng.choice(_SYL)}{i}"  # how the user thinks of it; not in the card
         records.append(AgentRecord(
             name=f"{word.title()} {PEOPLE[p]} {CITIES[c]}",
             description=f"handle the {word} for {PEOPLE[p]} in {CITIES[c]}",
             summary=f"Finished the {word} task for {PEOPLE[p]} ({CITIES[c]}).",
             entities=[f"{PEOPLE[p].lower()}@{CITIES[c].lower()}.test"],
-            aliases=list(aliases) + [nick],
+            aliases=list(aliases),
             created_at=NOW - timedelta(days=age + 1),
             last_used_at=NOW - timedelta(days=age),
         ))
-        meta.append((t, p, c, nick))
+        meta.append((t, p, c))
     queries: List[Dict] = []
     pick = random.Random(seed + 1)
     for idx in pick.sample(range(len(records)), min(30, len(records))):
-        t, p, c, _ = meta[idx]
+        t, p, c = meta[idx]
         queries.append({"text": f"any update on the {TOPICS[t][0]} with {PEOPLE[p]} in {CITIES[c]}?",
                         "expected": records[idx].name, "kind": "exact"})
     for idx in pick.sample(range(len(records)), min(30, len(records))):
-        t, p, c, nick = meta[idx]
-        queries.append({"text": f"what happened with the {TOPICS[t][1]}, the {nick} one?",  # no word of the card
-                        "expected": records[idx].name, "kind": "paraphrase"})
-    for k in range(20):  # nothing in the roster covers these
+        t, p, c = meta[idx]
+        key = task_key(t, p, c)
+        if paraphrases is not None:
+            if key not in paraphrases:
+                raise ValueError(f"paraphrase fixture has no entry for {key!r}; re-run make_blind_paraphrases")
+            text = paraphrases[key]
+        else:  # names the person, as a user would, but no topic word, alias or city
+            text = f"what happened with the {TOPICS[t][1]} for {PEOPLE[p]}?"
+        queries.append({"text": text, "expected": records[idx].name, "kind": "paraphrase", "key": key})
+    for k in range(10):  # nothing in the roster covers these
         queries.append({"text": f"book a tattoo appointment with studio {k} and plan the {k + 2}th garden party",
-                        "expected": None, "kind": "new"})
+                        "expected": None, "kind": "new", "near_miss": False})
+    for k, idx in enumerate(pick.sample(range(len(records)), min(5, len(records)))):
+        _, p, c = meta[idx]  # a known contact, but a task no card covers
+        queries.append({"text": f"can you sort out a {OTHER_TASKS[k]} with {PEOPLE[p]} in {CITIES[c]}?",
+                        "expected": None, "kind": "new", "near_miss": True})
+    for k, (who, where) in enumerate(STRANGERS):  # a known task word, but a contact nobody has
+        queries.append({"text": f"we need the {TOPICS[k * 2][0]} done for {who} in {where}",
+                        "expected": None, "kind": "new", "near_miss": True})
     return records, queries
 
 
@@ -93,14 +135,18 @@ def strip_aliases(records: List[AgentRecord]) -> List[AgentRecord]:
 def evaluate(records: List[AgentRecord], queries: List[Dict]) -> Dict:
     """Metrics plus the per-query hit lists (``hits``), so rankers can be compared paired."""
     hits: Dict[str, List[bool]] = {f"{m}{s}": [] for m in ("@8", "@50") for s in ("", " paraphrase")}
-    new_false = []
+    new_false: List[bool] = []
+    near_miss_false: List[bool] = []
     times = []
     for q in queries:
         t0 = time.perf_counter()
         ranked = stage1(records, q["text"], NOW, k=STAGE1_K)  # the top 8 is a prefix of the same sort
         times.append((time.perf_counter() - t0) * 1000)
         if q["kind"] == "new":
-            new_false.append(bool(ranked) and ranked[0][1] >= NEW_SCORE_THRESHOLD)
+            matched = bool(ranked) and ranked[0][1] >= NEW_SCORE_THRESHOLD
+            new_false.append(matched)
+            if q.get("near_miss"):
+                near_miss_false.append(matched)
             continue
         names = [r.name for r, _ in ranked]
         for m, depth in (("@8", K), ("@50", STAGE1_K)):
@@ -108,10 +154,12 @@ def evaluate(records: List[AgentRecord], queries: List[Dict]) -> Dict:
             hits[m].append(hit)
             if q["kind"] == "paraphrase":
                 hits[f"{m} paraphrase"].append(hit)
-    out: Dict = {f"recall{key}": sum(v) / len(v) for key, v in hits.items()}
+    out: Dict = {f"recall{key}": sum(v) / len(v) if v else 0.0 for key, v in hits.items()}
     out["NEW false-match"] = sum(new_false) / len(new_false)
+    out["NEW false-match near-miss"] = sum(near_miss_false) / len(near_miss_false) if near_miss_false else 0.0
     out["p50 ms"] = statistics.median(times)
     out["hits"] = hits
+    out["new_false"] = new_false
     return out
 
 
@@ -142,14 +190,15 @@ def run() -> Dict[int, Dict]:
 
 def markdown(results: Dict[int, Dict]) -> str:
     lines = ["| N | ranker | recall@8 | recall@50 (stage-1 ceiling) | recall@8 paraphrase | recall@50 paraphrase "
-             "| NEW false-match | p50 ms | roster tokens old to new |",
+             "| NEW false-match (all / near-miss) | p50 ms | roster tokens old to new |",
              "|---|---|---|---|---|---|---|---|---|"]
     for n, res in results.items():
         old, new = res["tokens"]
         for name in ("bm25", "bm25+aliases"):
             m = res[name]
             lines.append(f"| {n} | {name} | {m['recall@8']:.2f} | {m['recall@50']:.2f} | {m['recall@8 paraphrase']:.2f} | "
-                         f"{m['recall@50 paraphrase']:.2f} | {m['NEW false-match']:.2f} | {m['p50 ms']:.1f} | {old} to {new} |")
+                         f"{m['recall@50 paraphrase']:.2f} | {m['NEW false-match']:.2f} / {m['NEW false-match near-miss']:.2f} | "
+                         f"{m['p50 ms']:.1f} | {old} to {new} |")
     return "\n".join(lines)
 
 
