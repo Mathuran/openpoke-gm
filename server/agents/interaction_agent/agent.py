@@ -4,12 +4,12 @@ import re
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Dict, Iterable, List, Optional, Sequence, Union
 
 from ...logging_config import logger
 from ...services.execution import get_agent_directory
 from ...services.execution.directory import AgentRecord
-from ...services.execution.ranker import stage1
+from ...services.execution.ranker import NEW, likely_matches, stage1
 
 WORKING_SET_K = 8
 WORKING_SET_CAP = 12
@@ -97,15 +97,25 @@ def render_working_set(
     query: str,
     now: datetime,
     pinned: Iterable[str] = (),
-    likely: Optional[str] = None,
+    likely: Union[str, Iterable[str], None] = None,
     p_new: Optional[float] = None,
     ranked: Optional[Sequence[tuple[AgentRecord, float]]] = None,
 ) -> str:
     """Pinned first, then top K by rank, capped; footer with the hidden count.
 
     ``ranked``, when given (e.g. from ``rank_agents(use_jev=True)``), replaces the
-    internal stage-1 / recency order.
+    internal stage-1 / recency order. ``likely`` is one name or several. When
+    ``p_new`` is given, ``ranked`` scores are Jev probabilities, and the likely
+    set and the new-agent hint are (re)derived from the gap between the top
+    probabilities (``ranker.likely_matches``), merged with any ``likely`` given.
     """
+    likely_set = {likely} if isinstance(likely, str) else set(likely or ())
+    likely_new = False
+    if p_new is not None:
+        probs = {rec.name: float(score) for rec, score in (ranked or ())}
+        probs[NEW] = float(p_new)
+        names, likely_new = likely_matches(probs)
+        likely_set.update(names)
     by_name = {r.name: r for r in active}
     chosen: List[AgentRecord] = [by_name[n] for n in sorted(set(pinned)) if n in by_name][:WORKING_SET_CAP]
     if ranked is None:
@@ -126,11 +136,11 @@ def render_working_set(
         attrs = [f'name="{escape(rec.name, quote=True)}"', f'last_active="{_ago(rec.last_used_at, now)}"']
         if rec.name in pinned_set:
             attrs.append('pinned="true"')
-        if likely and rec.name == likely:
+        if rec.name in likely_set:
             attrs.append('likely_match="true"')
         card = escape(rec.one_line() or rec.description, quote=False)
         lines.append(f"<agent {' '.join(attrs)}>{card}</agent>" if card else f"<agent {' '.join(attrs)} />")
-    if p_new is not None and p_new >= 0.8:
+    if likely_new:
         lines.append("<likely_new_agent>None of these agents looks like the right one; a new agent is likely needed.</likely_new_agent>")
     hidden = len(active) - len(chosen)
     if hidden > 0:

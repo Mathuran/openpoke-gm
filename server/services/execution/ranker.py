@@ -18,8 +18,29 @@ from ..models import jev
 from .directory import AgentRecord
 
 STAGE1_K = 50
-LIKELY_MATCH_P = 0.8
 NEW = "NEW"
+
+# "Likely match" is decided by the gap between Jev's top probabilities, not a
+# fixed bar. With ~51 options Jev spreads mass across near-duplicate cards (two
+# agents about the same person, say 0.41 / 0.37), so p >= 0.8 almost never fires
+# exactly when the talker most needs the hint.
+#   LIKELY_MARGIN 0.15: options within 0.15 of the leader are ones Jev can't
+#     really tell apart (near-duplicates split mass roughly evenly), so all of
+#     them are marked and the talker decides from the text; a lead of 0.15+ (e.g.
+#     0.45 vs 0.28) is a real preference, so only the leader is marked.
+#   LIKELY_FLOOR 0.2: ten times uniform over 51 options; below it every option is
+#     noise and nothing is marked.
+#   LIKELY_MAX 3: four or more options inside the margin is no signal at all.
+#   LIKELY_NEW_FLOOR 0.4: a wrong "make a new agent" hint creates the duplicate
+#     agents this design exists to prevent, so NEW must also be a plurality-ish
+#     answer, not just lead a flat field.
+LIKELY_MARGIN = 0.15
+LIKELY_FLOOR = 0.2
+LIKELY_MAX = 3
+LIKELY_NEW_FLOOR = 0.4
+# Legacy fixed bar, still imported by interaction_agent/runtime.py. Any p1 >= 0.8
+# leads by >= 0.6, so it is a subset of what likely_matches marks.
+LIKELY_MATCH_P = 0.8
 _BM25_K1 = 1.5
 _BM25_B = 0.75
 _RECENCY_WEIGHT = 0.3
@@ -46,10 +67,37 @@ def tokenize(text: str) -> list[str]:
 
 
 class Ranking(list):
-    """List of (record, score) with the Jev probability of NEW, if asked."""
+    """List of (record, score) with the Jev probability of NEW, if asked.
+
+    ``likely`` / ``likely_new`` are the gap-based hints (see ``likely_matches``);
+    only set when Jev ran.
+    """
 
     p_new: Optional[float] = None
     used_jev: bool = False
+    likely: list[str] = []
+    likely_new: bool = False
+
+
+def likely_matches(probs: dict[str, float]) -> tuple[list[str], bool]:
+    """(agent names to mark likely, whether NEW is the likely answer).
+
+    The leader and everything within ``LIKELY_MARGIN`` of it (and above
+    ``LIKELY_FLOOR``) form the likely cluster; more than ``LIKELY_MAX`` close
+    options, or a weak leader, marks nothing. NEW is reported only when it leads
+    alone by the margin; when NEW is in a close cluster its agent rivals are
+    marked instead, so the talker checks them before creating a new agent.
+    """
+    ordered = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
+    if not ordered or ordered[0][1] < LIKELY_FLOOR:
+        return [], False
+    p1 = ordered[0][1]
+    cluster = [name for name, p in ordered if p >= LIKELY_FLOOR and p1 - p < LIKELY_MARGIN]
+    if len(cluster) > LIKELY_MAX:
+        return [], False
+    if cluster == [NEW]:
+        return [], p1 >= LIKELY_NEW_FLOOR
+    return [n for n in cluster if n != NEW], False
 
 
 def _recency(rec: AgentRecord, now: datetime) -> float:
@@ -124,6 +172,9 @@ async def rank_agents(
     out = Ranking(rescored[:k])
     out.p_new = float(probs.get(NEW, 0.0))
     out.used_jev = True
+    full = {rec.name: p for rec, p in rescored}
+    full[NEW] = out.p_new
+    out.likely, out.likely_new = likely_matches(full)
     return out
 
 

@@ -90,3 +90,31 @@ async def test_guard_jev_confirms(monkeypatch):
 
     monkeypatch.setattr(ranker.jev, "yes_no", no)
     assert await ranker.find_similar(ROSTER, "Email to Alice", "x") is None
+
+
+@pytest.mark.parametrize(
+    "probs, likely, new",
+    [
+        ({"A": 0.85, "B": 0.05, "NEW": 0.1}, ["A"], False),  # clear leader (old p>=0.8 case)
+        ({"A": 0.45, "B": 0.28, "NEW": 0.1}, ["A"], False),  # leads by >= margin
+        ({"A": 0.36, "B": 0.33, "C": 0.25, "NEW": 0.06}, ["A", "B", "C"], False),  # close top 3
+        ({"A": 0.24, "B": 0.23, "C": 0.22, "D": 0.21, "NEW": 0.1}, [], False),  # 4 close: no signal
+        ({"A": 0.15, "B": 0.12, "NEW": 0.1}, [], False),  # all low
+        ({"A": 0.15, "NEW": 0.6}, [], True),  # NEW leads by the margin
+        ({"A": 0.3, "NEW": 0.35}, ["A"], False),  # NEW close to an agent: show the agent
+        ({"A": 0.1, "B": 0.1, "NEW": 0.3}, [], False),  # NEW leads but too weak to claim
+    ],
+)
+def test_likely_matches_by_gap(probs, likely, new):
+    assert ranker.likely_matches(probs) == (likely, new)
+
+
+async def test_rank_agents_sets_gap_likely(monkeypatch):
+    monkeypatch.setattr(ranker.jev, "available", lambda: True)
+
+    async def choose(state, instructions, options):
+        return {"Email Alice": 0.4, "Flight to NYC": 0.35, "NEW": 0.05}
+
+    monkeypatch.setattr(ranker.jev, "choose", choose)
+    top = await ranker.rank_agents(ROSTER, "that thing", NOW)
+    assert top.likely == ["Email Alice", "Flight to NYC"] and top.likely_new is False

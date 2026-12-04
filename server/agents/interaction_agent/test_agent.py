@@ -39,6 +39,25 @@ def test_small_roster_no_footer_and_likely():
     assert "<likely_new_agent>" in out
 
 
+def test_likely_from_probability_gap_marks_close_cluster():
+    recs = roster(30)
+    by = {r.name: r for r in recs}
+    probs = [("Agent 3", 0.36), ("Agent 7", 0.33), ("Agent 9", 0.25), ("Agent 1", 0.02)]
+    ranked = [(by[n], p) for n, p in probs]
+    out = agent.render_working_set(recs, "x", NOW, ranked=ranked, p_new=0.04)
+    marked = " ".join(l for l in out.splitlines() if 'likely_match="true"' in l)
+    assert all(f'"{n}"' in marked for n in ("Agent 3", "Agent 7", "Agent 9")) and '"Agent 1"' not in marked
+    assert "<likely_new_agent>" not in out
+    # Clear leader: only it is marked. NEW leading alone: hint, no agent marked.
+    out = agent.render_working_set(recs, "x", NOW, ranked=[(by["Agent 3"], 0.6), (by["Agent 7"], 0.2)], p_new=0.1)
+    assert sum('likely_match="true"' in l for l in out.splitlines()) == 1
+    out = agent.render_working_set(recs, "x", NOW, ranked=[(by["Agent 3"], 0.1)], p_new=0.7)
+    assert 'likely_match="true"' not in out and "<likely_new_agent>" in out
+    # Several names can be passed explicitly.
+    out = agent.render_working_set(recs, "x", NOW, ranked=ranked, likely=["Agent 1", "Agent 3"])
+    assert sum('likely_match="true"' in l for l in out.splitlines()) == 2
+
+
 def test_named_in_batch():
     recs = roster(3)
     assert agent._named_in(["[SUCCESS] Email Alice: done"], recs) == {"Email Alice"}
