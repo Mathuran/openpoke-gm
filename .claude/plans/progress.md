@@ -26,3 +26,4 @@
 - Setup/CI: the environment runs `./scripts/setup.sh` (`.venv` on PATH; composio is optional). Gate: `./scripts/check.sh` (about 1 min), `--full` before a paid run. Never pip install into the system Python.
 
 - Policy update: Haiku and stub benchmark runs are allowed on request or during builds; always stub first, no spamming. Sonnet only for the final run.
+RUNNING since 18:07 UTC 2026-12-04
