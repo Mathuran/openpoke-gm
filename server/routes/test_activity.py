@@ -30,7 +30,7 @@ async def test_feed_cursor_and_detail(client, env):  # noqa: F811
     await run_stub_turns(env)
 
     feed = client.get("/api/v1/activity").json()
-    assert set(feed) == {"rows", "turns", "cursor", "has_more"}
+    assert set(feed) == {"rows", "turns", "cursor", "has_more", "background"}
     verbs = [(r["source"], r["actor"], r["verb"]) for r in feed["rows"]]
     assert ("gmail", AGENT, "GMAIL_REPLY_TO_THREAD") in verbs and ("chat", "user", "USER_MESSAGE") in verbs
     assert len(feed["turns"]) == 2 and all(t["llm_calls"] >= 1 for t in feed["turns"])
@@ -50,6 +50,11 @@ async def test_feed_cursor_and_detail(client, env):  # noqa: F811
     assert detail["row"] == llm_row
     assert detail["detail"]["prompt"]["id"] == llm_row["id"]
     assert detail["turn"]["turn"] == llm_row["turn"]
+
+    env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": "label:INBOX"})  # a watcher poll
+    assert all(not r["background"] for r in client.get("/api/v1/activity").json()["rows"])
+    polls = [r for r in client.get("/api/v1/activity", params={"background": 1}).json()["rows"] if r["background"]]
+    assert [r["verb"] for r in polls] == ["GMAIL_FETCH_EMAILS"]
 
     assert client.get("/api/v1/activity/missing").status_code == 404
     assert client.get("/api/v1/activity", params={"after": "%%%"}).status_code == 400

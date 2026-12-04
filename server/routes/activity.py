@@ -15,9 +15,10 @@ router = APIRouter(prefix="/activity", tags=["activity"])
 def activity_feed(
     after: Optional[str] = Query(None, description="Cursor from the previous response; omit for the latest rows"),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    background: bool = Query(False, description="Include the importance watcher's inbox polls and classifier calls"),
 ) -> Dict[str, Any]:
     try:
-        return build_feed(after=after, limit=limit)
+        return build_feed(after=after, limit=limit, background=background)
     except CursorError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

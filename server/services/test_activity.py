@@ -150,7 +150,7 @@ async def test_stub_turn_with_one_agent_produces_rows_tied_by_turn(env):
     # Rows are time-ordered, ids unique, every field present.
     assert [r["ts"] for r in rows] == sorted(r["ts"] for r in rows)
     assert len({r["id"] for r in rows}) == len(rows)
-    assert all(set(r) == {"id", "ts", "turn", "source", "actor", "verb", "object", "status", "summary"} for r in rows)
+    assert all(set(r) == {"id", "ts", "turn", "source", "actor", "verb", "object", "status", "summary", "background"} for r in rows)
     assert rows[0]["verb"] == "USER_MESSAGE"
 
     rollups = {t["turn"]: t for t in feed["turns"]}
@@ -169,8 +169,12 @@ async def test_cursor_returns_only_new_rows(env):
     env.conv.record_user_message("thanks!")
     env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": "from:alice"})  # e.g. the watcher, no agent
     newer = build_feed(env.sources, after=again["cursor"])
-    assert [(r["source"], r["verb"]) for r in newer["rows"]] == [("chat", "USER_MESSAGE"), ("gmail", "GMAIL_FETCH_EMAILS")]
-    assert newer["rows"][1]["actor"] == "gmail" and newer["rows"][1]["object"] == "from:alice"
+    assert [(r["source"], r["verb"]) for r in newer["rows"]] == [("chat", "USER_MESSAGE")]
+    assert newer["background"]["rows"] == 1  # the watcher-style poll is hidden, but counted
+    with_bg = build_feed(env.sources, after=again["cursor"], background=True)
+    assert [(r["source"], r["verb"]) for r in with_bg["rows"]] == [("chat", "USER_MESSAGE"), ("gmail", "GMAIL_FETCH_EMAILS")]
+    assert with_bg["rows"][1]["actor"] == "gmail" and with_bg["rows"][1]["object"] == "from:alice"
+    assert with_bg["rows"][1]["background"] is True
 
     # Paging: a small limit never skips rows; following has_more reaches the same set.
     seen, cursor = [], build_feed(env.sources, limit=1)["cursor"]
@@ -281,6 +285,114 @@ def test_new_lines_outside_a_turn_keep_no_turn(env):
         llm(env.meter, "server.agents.interaction_agent.runtime")
     env.conv.record_agent_message("Important email from Bob", source="watcher")  # same second, no turn
     llm(env.meter, "server.services.gmail.importance_watcher")
-    rows = build_feed(env.sources)["rows"]
+    rows = build_feed(env.sources, background=True)["rows"]
     assert {(r["actor"], r["turn"]) for r in rows} == {
         ("user", "t_busy"), ("interaction", "t_busy"), ("watcher", None), ("classifier", None)}
+    # The watcher's alert is shown; its classifier call is background.
+    assert {r["actor"] for r in build_feed(env.sources)["rows"]} == {"user", "interaction", "watcher"}
+
+
+# ---- Gmail calls made by agents: one row each, under the agent ---------------------------
+@pytest.fixture
+def real_tools(env, monkeypatch):
+    """The production Gmail tool and its journal, wired to the test's mock and logs."""
+
+    from server.agents.execution_agent.tools import gmail as gmail_tools
+    from server.services.gmail import client as gmail_client
+    from server.services.mocked_gmail import FakeComposio
+
+    monkeypatch.setattr(gmail_tools, "_LOG_STORE", env.logs)
+    monkeypatch.setattr(gmail_client, "_CLIENT", FakeComposio(env.mock))
+    previous = gmail_client.get_active_gmail_user_id()
+    gmail_client._set_active_gmail_user_id("u1")
+    gmail_client._clear_cached_profile()
+    yield gmail_tools
+    gmail_client._set_active_gmail_user_id(previous)
+    gmail_client._clear_cached_profile()
+
+
+def agent_tool_call(env, agent, tool, args, run):
+    """What ExecutionAgentRuntime does: run the tool, then journal 'Calling … with: …'."""
+
+    result = run()
+    env.logs.record_action(agent, f"Calling {tool} with: {json.dumps(args)[:200]}")
+    env.logs.record_tool_response(agent, tool, json.dumps(result))
+    return result
+
+
+def test_one_reply_is_one_row_whose_actor_is_the_agent(env, real_tools):
+    from server.utils.turn_context import turn_scope
+
+    agent = "Acme Q4 Wire Approval"
+    args = {"thread_id": env.thread_id, "recipient_email": "alice@acme.test", "message_body": "Approved."}
+    with turn_scope("t_reply"):
+        env.logs.record_request(agent, "Reply to Alice approving the wire")
+        llm(env.meter, "server.agents.execution_agent.runtime", tools=["gmail_reply_to_thread"])
+        agent_tool_call(env, agent, "gmail_reply_to_thread", args, lambda: real_tools.gmail_reply_to_thread(**args))
+        env.logs.record_agent_response(agent, "Replied.")
+    env.sources.agent_names = lambda: [agent]
+
+    feed = build_feed(env.sources, background=True)  # nothing may hide behind the filter either
+    replies = [r for r in feed["rows"] if "reply" in r["verb"].lower()]
+    assert len(replies) == 1, replies
+    (reply,) = replies
+    assert (reply["source"], reply["actor"], reply["verb"], reply["status"]) == ("gmail", agent, "GMAIL_REPLY_TO_THREAD", "ok")
+    assert reply["object"] == '"Q4 invoice"' and reply["turn"] == "t_reply" and reply["background"] is False
+    assert all(r["actor"] != "gmail-execution-agent" for r in feed["rows"])
+    detail = get_detail(reply["id"], env.sources)["detail"]
+    assert detail["gmail"]["arguments"]["message_body"] == "Approved."
+    assert any("GMAIL_REPLY_TO_THREAD succeeded" in line for line in detail["journal"])
+
+
+def test_a_failed_gmail_call_makes_the_agent_row_an_error(env, real_tools):
+    from server.utils.turn_context import turn_scope
+
+    agent = "Acme Q4 Wire Approval"
+    args = {"thread_id": "no-such-thread", "recipient_email": "alice@acme.test", "message_body": "x"}
+    with turn_scope("t_fail"):
+        env.logs.record_request(agent, "Reply")
+        agent_tool_call(env, agent, "gmail_reply_to_thread", args, lambda: real_tools.gmail_reply_to_thread(**args))
+    env.sources.agent_names = lambda: [agent]
+    rows = [r for r in build_feed(env.sources, background=True)["rows"] if "REPLY" in r["verb"].upper()]
+    assert [(r["actor"], r["status"]) for r in rows] == [(agent, "error")]
+
+
+def test_search_task_fetches_nest_under_it(env):
+    from server.utils.turn_context import turn_scope
+
+    agent = "Invoice finder"
+    with turn_scope("t_search"):
+        env.logs.record_request(agent, "Find Alice's invoices")
+        # What task_email_search does: journal its queries and fetch, possibly several times.
+        for query in ("from:alice invoice", "subject:Q4"):
+            env.logs.record_action("task_email_search", f"task_email_search search | query={query} | max_results=10")
+            env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": query})
+        env.logs.record_action("task_email_search", "task_email_search completed | queries=2 | emails=1")
+        env.logs.record_action(agent, 'Calling task_email_search with: {"search_query": "Alice invoices"}')
+        env.logs.record_tool_response(agent, "task_email_search", '{"emails": []}')
+    env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": "label:INBOX"})  # the watcher, after the turn
+    env.sources.agent_names = lambda: [agent]
+
+    feed = build_feed(env.sources)
+    gmail = [r for r in feed["rows"] if r["source"] == "gmail"]
+    assert [(r["actor"], r["verb"]) for r in gmail] == [(agent, "task_email_search")]
+    assert gmail[0]["turn"] == "t_search" and "2 Gmail call(s)" in gmail[0]["summary"]
+    detail = get_detail(gmail[0]["id"], env.sources)["detail"]
+    assert [c["arguments"]["query"] for c in detail["gmail_calls"]] == ["from:alice invoice", "subject:Q4"]
+    assert len(detail["journal"]) == 3
+    assert feed["background"]["gmail_calls"] == 1  # the watcher poll, hidden
+    shown = build_feed(env.sources, background=True)["rows"]
+    assert [r["object"] for r in shown if r["background"]] == ["label:INBOX"]
+
+
+def test_trigger_tool_journal_folds_into_the_agents_call(env):
+    from server.utils.turn_context import turn_scope
+
+    agent = "Standup reminder"
+    with turn_scope("t_trig"):
+        env.logs.record_request(agent, "Remind me daily at 9")
+        env.logs.record_action(agent, "createTrigger succeeded | trigger_id=3")  # written by the tool
+        env.logs.record_action(agent, 'Calling createTrigger with: {"payload": "standup"}')
+    env.sources.agent_names = lambda: [agent]
+    rows = [r for r in build_feed(env.sources)["rows"] if "trigger" in r["verb"].lower()]
+    assert [(r["actor"], r["verb"], r["source"]) for r in rows] == [(agent, "createTrigger", "trigger")]
