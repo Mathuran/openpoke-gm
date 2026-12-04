@@ -7,7 +7,8 @@ from typing import Any, Optional
 
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
-from ...services.execution import get_agent_roster, get_execution_agent_logs
+from ...services.execution import get_agent_directory, get_execution_agent_logs
+from ...services.execution.ranker import find_similar_code
 from ..execution_agent.batch_manager import ExecutionBatchManager
 
 
@@ -35,6 +36,7 @@ TOOL_SCHEMAS = [
                         "description": "Human-readable agent name describing its purpose (e.g., 'Vercel Job Offer', 'Email to Sharanjeet'). This name will be used to identify and potentially reuse the agent."
                     },
                     "instructions": {"type": "string", "description": "Instructions for the agent to execute."},
+                    "force_new": {"type": "boolean", "description": "Create a new agent even if a similar one exists. Only after a 'similar agent exists' reply when the task really is different."},
                 },
                 "required": ["agent_name", "instructions"],
                 "additionalProperties": False,
@@ -109,16 +111,24 @@ _EXECUTION_BATCH_MANAGER = ExecutionBatchManager()
 
 
 # Create or reuse execution agent and dispatch instructions asynchronously
-def send_message_to_agent(agent_name: str, instructions: str) -> ToolResult:
+def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = False) -> ToolResult:
     """Send instructions to an execution agent."""
-    roster = get_agent_roster()
-    roster.load()
-    existing_agents = set(roster.get_agents())
-    is_new = agent_name not in existing_agents
+    directory = get_agent_directory()
+    is_new = directory.get(agent_name) is None
 
-    if is_new:
-        roster.add_agent(agent_name)
+    if is_new and not force_new:
+        similar = find_similar_code(directory.all(), agent_name, instructions)
+        if similar is not None:
+            return ToolResult(
+                success=False,
+                payload={
+                    "error": f"similar agent exists: {similar.name}",
+                    "similar_agent": similar.name,
+                    "hint": "Retry with that agent_name, or pass force_new=true if this is a different task.",
+                },
+            )
 
+    directory.touch_request(agent_name, instructions)
     get_execution_agent_logs().record_request(agent_name, instructions)
 
     action = "Created" if is_new else "Reused"
@@ -129,6 +139,8 @@ def send_message_to_agent(agent_name: str, instructions: str) -> ToolResult:
             result = await _EXECUTION_BATCH_MANAGER.execute_agent(agent_name, instructions)
             status = "SUCCESS" if result.success else "FAILED"
             logger.info(f"Agent '{agent_name}' completed: {status}")
+            if result.success:
+                directory.record_result(agent_name, result.response or "", list(result.tools_executed or []))
         except Exception as exc:  # pragma: no cover - defensive
             logger.error(f"Agent '{agent_name}' failed: {str(exc)}")
 

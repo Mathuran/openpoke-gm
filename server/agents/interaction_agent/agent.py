@@ -4,7 +4,9 @@ from html import escape
 from pathlib import Path
 from typing import Dict, List
 
-from ...services.execution import get_agent_roster
+from datetime import datetime, timezone
+
+from ...services.execution import get_agent_directory
 
 _prompt_path = Path(__file__).parent / "system_prompt.md"
 SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
@@ -43,9 +45,13 @@ def _render_conversation_history(transcript: str) -> str:
 
 # Format currently active execution agents into XML tags for LLM awareness
 def _render_active_agents() -> str:
-    roster = get_agent_roster()
-    roster.load()
-    agents = roster.get_agents()
+    directory = get_agent_directory()
+    # Lazy archive sweep: idle 14 days, no active trigger.
+    try:
+        directory.archive_idle(datetime.now(timezone.utc), idle_days=14, keep=_agents_with_triggers())
+    except Exception:  # pragma: no cover - defensive
+        pass
+    agents = directory.names()
 
     if not agents:
         return "None"
@@ -56,6 +62,17 @@ def _render_active_agents() -> str:
         rendered.append(f'<agent name="{name}" />')
 
     return "\n".join(rendered)
+
+
+def _agents_with_triggers() -> set[str]:
+    from ...services.triggers import get_trigger_service
+
+    service = get_trigger_service()
+    keep: set[str] = set()
+    for rec in get_agent_directory().all(include_archived=False):
+        if any(t.status == "active" for t in service.list_triggers(agent_name=rec.name)):
+            keep.add(rec.name)
+    return keep
 
 
 # Wrap the current message in appropriate XML tags based on sender type
