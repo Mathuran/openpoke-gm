@@ -32,10 +32,31 @@ def _headers(*, api_key: Optional[str] = None) -> Dict[str, str]:
     return headers
 
 
-def _build_messages(messages: List[Dict[str, str]], system: Optional[str]) -> List[Dict[str, str]]:
-    if system:
-        return [{"role": "system", "content": system}, *messages]
-    return messages
+_EPHEMERAL = {"type": "ephemeral"}
+
+
+def prompt_cache_enabled(model: str) -> bool:
+    """Anthropic models need caching turned on per request; others cache implicitly.
+
+    Off with ``OPENPOKE_PROMPT_CACHE=off``.
+    """
+
+    flag = os.getenv("OPENPOKE_PROMPT_CACHE", "on").strip().lower()
+    return model.startswith("anthropic/") and flag not in {"0", "off", "false", "no"}
+
+
+def _build_messages(
+    messages: List[Dict[str, Any]], system: Optional[str], cache: bool = False
+) -> List[Dict[str, Any]]:
+    if not system:
+        return messages
+    if cache:
+        # Explicit breakpoint after the system prompt (fixed prompt + core
+        # memory): the most stable prefix, reused across turns.
+        content: Any = [{"type": "text", "text": system, "cache_control": dict(_EPHEMERAL)}]
+    else:
+        content = system
+    return [{"role": "system", "content": content}, *messages]
 
 
 def _handle_response_error(exc: httpx.HTTPStatusError) -> None:
@@ -83,13 +104,23 @@ async def request_chat_completion(
     """Request a chat completion and return the raw JSON payload.
 
     The base URL can be redirected with OPENROUTER_BASE_URL (the benchmarks point it at a stub).
+
+    Prompt caching (Anthropic via OpenRouter): one explicit breakpoint after the
+    system prompt, plus top-level automatic caching, which puts a breakpoint on
+    the last block and moves it forward as the ReAct loop appends tool results.
+    Each loop iteration then re-reads the previous one's prefix at about 10% of
+    the input price instead of paying for it again. Callers keep prompts ordered
+    stable -> volatile (system, core memory, history, working set, new events).
     """
 
+    cache = prompt_cache_enabled(model)
     payload: Dict[str, object] = {
         "model": model,
-        "messages": _build_messages(messages, system),
+        "messages": _build_messages(messages, system, cache=cache),
         "stream": False,
     }
+    if cache:
+        payload["cache_control"] = dict(_EPHEMERAL)
     if tools:
         payload["tools"] = tools
     if METER.enabled:

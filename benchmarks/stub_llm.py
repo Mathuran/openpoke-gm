@@ -106,6 +106,8 @@ def search_reply(request: Dict[str, Any]) -> Dict[str, Any]:
 def respond(request: Dict[str, Any]) -> Dict[str, Any]:
     tools = _tool_names(request)
     system = next((m["content"] for m in request["messages"] if m.get("role") == "system"), "")
+    if isinstance(system, list):  # cache-control content blocks
+        system = "".join(part.get("text", "") for part in system if isinstance(part, dict))
     if "persona consistency" in system:  # the benchmark's LLM judge
         scores = {k: 3 for k in ("voice", "wit", "warmth", "concision", "adaptiveness")}
         message = {"content": json.dumps({"scores": scores, "breaks": [], "summary": "stub verdict"}), "tool_calls": []}

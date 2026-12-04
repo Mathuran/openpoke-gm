@@ -98,3 +98,104 @@ async def test_drain_outside_a_turn_returns_nothing():
     inbox, _ = make(settle=10.0)
     inbox._pending.append(InboundEvent(kind="user", text="x"))
     assert inbox.drain_user_events() == []
+
+
+# ---- R4: exactly-once handling ------------------------------------------
+
+
+async def test_message_arriving_as_turn_ends_starts_next_turn():
+    """A user message submitted after the turn's last steering drain is not lost."""
+
+    inbox, rec = make(settle=0.0)
+    release = asyncio.Event()
+
+    async def runner(events):
+        rec.turns.append([e.text for e in events])
+        if len(rec.turns) == 1:
+            assert inbox.drain_user_events() == []  # the turn's last drain
+            # The message lands after that drain but before the turn ends.
+            await inbox.submit(InboundEvent(kind="user", text="late"))
+            await release.wait()
+
+    inbox._runner = runner
+    await inbox.submit(InboundEvent(kind="user", text="first"))
+    await asyncio.sleep(0.02)
+    release.set()
+    await asyncio.sleep(0.05)
+    assert rec.turns == [["first"], ["late"]]
+    await inbox.close()
+
+
+async def test_event_goes_to_exactly_one_place():
+    """Drained by steering → never also in the next batch; and vice versa."""
+
+    inbox, rec = make(settle=0.0, hold=0.05)
+    await inbox.submit(InboundEvent(kind="agent", text="result"))
+    await asyncio.sleep(0.01)
+    await inbox.submit(InboundEvent(kind="user", text="steer me"))
+    await asyncio.sleep(0.15)
+    assert rec.steered == ["steer me"]
+    flat = [t for turn in rec.turns for _, t in turn]
+    assert flat.count("steer me") == 0
+    assert not inbox.turn_running
+    await inbox.close()
+
+
+async def test_drain_outside_a_turn_takes_nothing():
+    inbox, _ = make(settle=10.0)
+    inbox._pending.append(InboundEvent(kind="user", text="queued"))
+    assert inbox.drain_user_events() == []
+    assert [e.text for e in inbox.pending()] == ["queued"]
+
+
+async def test_requeue_puts_events_back_once():
+    inbox, rec = make(settle=0.0)
+    event = InboundEvent(kind="user", text="retry me")
+    assert await inbox.requeue([event]) == []
+    await asyncio.sleep(0.05)
+    assert rec.turns == [[("user", "retry me")]]
+    # A second failure drops it instead of looping forever.
+    assert await inbox.requeue([event]) == [event]
+    await asyncio.sleep(0.05)
+    assert len(rec.turns) == 1
+    await inbox.close()
+
+
+# ---- R10: adaptive settle window -----------------------------------------
+
+
+async def test_lone_result_waits_only_the_quiet_gap():
+    turns = []
+    started = []
+
+    async def runner(events):
+        started.append(asyncio.get_running_loop().time())
+        turns.append(events)
+
+    inbox = Inbox(runner=runner, settle_seconds=1.5, quiet_seconds=0.05)
+    t0 = asyncio.get_running_loop().time()
+    await inbox.submit(InboundEvent(kind="agent", text="lone"))
+    await asyncio.sleep(0.3)
+    assert len(turns) == 1
+    assert started[0] - t0 < 0.3  # far below the 1.5 s cap
+    await inbox.close()
+
+
+async def test_steady_burst_is_capped_by_settle_window():
+    turns = []
+
+    async def runner(events):
+        turns.append([e.text for e in events])
+
+    inbox = Inbox(runner=runner, settle_seconds=0.2, quiet_seconds=0.05)
+    for i in range(12):  # one event every 30 ms, never a 50 ms gap, for 360 ms
+        await inbox.submit(InboundEvent(kind="agent", text=f"r{i}"))
+        await asyncio.sleep(0.03)
+    await asyncio.sleep(0.3)
+    assert len(turns) >= 2  # the cap closed the window mid-burst
+    assert [t for turn in turns for t in turn] == [f"r{i}" for i in range(12)]
+    await inbox.close()
+
+
+def test_quiet_gap_never_exceeds_settle_window():
+    assert Inbox(settle_seconds=0.1, quiet_seconds=0.3).quiet_seconds == 0.1

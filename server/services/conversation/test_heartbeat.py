@@ -64,3 +64,84 @@ async def test_held_alert_rides_along_with_heartbeat():
 async def test_pending_work_alone_needs_quiet_user():
     assert Signals(pending_work=2, user_quiet=False).reasons() == []
     assert Signals(pending_work=2, user_quiet=True).reasons()
+
+
+# ---- R2: fire only on new reasons; R11: don't interrupt a live conversation
+
+
+class MutableSignals:
+    def __init__(self, **kw):
+        self.sig = Signals(**kw)
+
+    def __call__(self, _inbox):
+        return self.sig
+
+
+def make_mutable(p=0.9, **kw):
+    hb, inbox, turns, calls = make(Signals(), p=p)
+    sig = MutableSignals(**kw)
+    hb._signals = sig
+    return hb, inbox, turns, calls, sig
+
+
+async def test_standing_condition_fires_once():
+    hb, inbox, turns, calls, _ = make_mutable(held_alerts=["fyi"])
+    assert await hb.tick() is True
+    for _ in range(11):
+        assert await hb.tick() is False
+    assert len(calls) == 1
+    assert hb.stats["skipped_seen"] == 11
+    await inbox.close()
+
+
+async def test_shrinking_state_does_not_refire_but_new_reason_does():
+    hb, inbox, turns, calls, sig = make_mutable(held_alerts=["a", "b"])
+    assert await hb.tick() is True
+    sig.sig = Signals(held_alerts=["a"])  # one alert cleared: nothing new
+    assert await hb.tick() is False
+    sig.sig = Signals(held_alerts=["a"], stalled_agents=["Email Alice"])
+    assert await hb.tick() is True
+    assert len(calls) == 2
+    await inbox.close()
+
+
+async def test_reason_that_clears_and_returns_is_new_again():
+    hb, inbox, turns, calls, sig = make_mutable(stalled_agents=["X"])
+    assert await hb.tick() is True
+    sig.sig = Signals()
+    assert await hb.tick() is False
+    sig.sig = Signals(stalled_agents=["X"])
+    assert await hb.tick() is True
+    await inbox.close()
+
+
+async def test_pending_count_change_is_not_new():
+    hb, inbox, turns, calls, sig = make_mutable(pending_work=2, user_quiet=True)
+    assert await hb.tick() is True
+    sig.sig = Signals(pending_work=3, user_quiet=True)
+    assert await hb.tick() is False
+    await inbox.close()
+
+
+async def test_recent_user_message_suppresses_heartbeat():
+    from datetime import datetime, timedelta, timezone
+
+    hb, inbox, turns, calls, _ = make_mutable(held_alerts=["fyi"])
+    inbox.last_user_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    assert await hb.tick() is False
+    assert calls == [] and hb.stats["skipped_live"] == 1
+    inbox.last_user_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+    assert await hb.tick() is True
+    await inbox.close()
+
+
+async def test_jev_gate_times_out_to_none(monkeypatch):
+    from server.services.conversation import heartbeat as hbmod
+    from server.services.models import jev
+
+    async def slow(*_a, **_k):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(jev, "yes_no", slow)
+    monkeypatch.setattr(hbmod, "JEV_GATE_TIMEOUT", 0.05)
+    assert await hbmod._jev_gate("state") is None
