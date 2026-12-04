@@ -1,4 +1,3 @@
-import asyncio
 from typing import Optional, Union
 
 from fastapi import status
@@ -8,6 +7,7 @@ from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 from ...logging_config import logger
 from ...models import ChatMessage, ChatRequest
 from ...utils import error_response
+from .inbox import InboundEvent, submit
 
 
 # Extract the most recent user message from the chat request payload
@@ -32,18 +32,12 @@ async def handle_chat_request(payload: ChatRequest) -> Union[PlainTextResponse, 
     logger.info("chat request", extra={"message_length": len(user_content)})
 
     try:
-        runtime = InteractionAgentRuntime()
+        # Fail fast on configuration errors (missing API key) before queueing.
+        InteractionAgentRuntime()
     except ValueError as ve:
-        # Missing API key error
         logger.error("configuration error", extra={"error": str(ve)})
         return error_response(str(ve), status_code=status.HTTP_400_BAD_REQUEST)
 
-    async def _run_interaction() -> None:
-        try:
-            await runtime.execute(user_message=user_content)
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.error("chat task failed", extra={"error": str(exc)})
-
-    asyncio.create_task(_run_interaction())
+    await submit(InboundEvent(kind="user", text=user_content))
 
     return PlainTextResponse("", status_code=status.HTTP_202_ACCEPTED)
