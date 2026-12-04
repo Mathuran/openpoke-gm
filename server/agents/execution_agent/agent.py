@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 
-from ...services.execution import get_execution_agent_logs
+from ...services.execution import get_execution_agent_logs, split_aliases
 from ...logging_config import logger
 
 
@@ -27,6 +27,15 @@ You have access to Gmail tools to help complete your tasks. When given instructi
 3. Provide clear status updates on your actions
 
 Be thorough, accurate, and efficient in your execution."""
+
+
+ALIASES_INSTRUCTION = """
+
+# Aliases
+End your final response with one last line of the form
+`ALIASES: word, word, word` giving 3-8 short words or phrases someone might use to refer
+to this task later (people, companies, topics, synonyms). This line is removed before
+anyone sees your response."""
 
 
 class ExecutionAgent:
@@ -57,7 +66,7 @@ class ExecutionAgent:
         return SYSTEM_PROMPT_TEMPLATE.format(
             agent_name=self.name,
             agent_purpose=agent_purpose
-        )
+        ) + ALIASES_INSTRUCTION
 
     # Combine base system prompt with conversation history, applying conversation limits
     def build_system_prompt_with_history(self) -> str:
@@ -113,7 +122,8 @@ class ExecutionAgent:
     # Log the agent's final response to the execution log store
     def record_response(self, response: str) -> None:
         """Record agent's response to the log."""
-        self._log_store.record_agent_response(self.name, response)
+        clean, _ = split_aliases(response)
+        self._log_store.record_agent_response(self.name, clean)
 
     # Log tool invocation and results with truncated content for readability
     def record_tool_execution(self, tool_name: str, arguments: str, result: str) -> None:
