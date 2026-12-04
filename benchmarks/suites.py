@@ -61,7 +61,7 @@ def turn_row(turn: Turn) -> Dict[str, Any]:
     first = next((c for c in turn.calls if c.purpose == "interaction"), None)
     return {
         "errors": [c.error for c in turn.calls if c.error], "bad_tool_args": bad_tool_args(turn),
-        "user": turn.user, "replies": turn.replies, "ttfr": turn.ttfr, "ttd": turn.ttd, "timed_out": turn.timed_out,
+        "user": turn.user, "replies": turn.replies, "ttfr": turn.ttfr, "ttd": turn.ttd, "timed_out": turn.timed_out, "runaway": turn.runaway,
         "llm_calls": turn.llm_calls, "prompt_tokens": prompt, "completion_tokens": completion, "cost": turn.cost,
         "first_prompt_tokens": (first.prompt_tokens or first.prompt_chars // 4) if first else 0,
         "by_purpose": turn.by_purpose,

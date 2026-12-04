@@ -210,6 +210,14 @@ def sections(results: Dict[str, Any]) -> tuple:
             f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
             f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; jobs: {meta.get('jobs', 1)}; run: {meta['started']}{sha}",
             f"- Spend (product calls): ${meta['spent_usd']:.4f}" + (" (simulated)" if meta["simulated_cost"] else "") + f"; judge: ${meta['judge_usd']:.4f}\n"]
+    rows = [r for r in (results.get("scale", {}).get("rows", []) + [t for c in results.get("personality", {}).get("conversations", []) for t in c["turns"]]
+                        + [t for r in results.get("workload", {}).get("runs", []) for t in r["turns"]]
+                        + [c["attack"] for c in results.get("injection", {}).get("cases", []) if "attack" in c])]
+    runaway = sum(bool(r.get("runaway")) for r in rows)
+    if runaway:
+        head.append(f"- **Runaway turns: {runaway} of {len(rows)}** (agents kept re-delegating past 60 LLM calls and the turn was cut off; their numbers are lower bounds)")
+    if meta.get("stopped"):
+        head.append(f"- **INCOMPLETE RUN, spend cap hit: {'; '.join(meta['stopped'])}**. Results below are missing the work those shards did not finish.")
     parts = []
     if "scale" in results:
         parts.append(scale_section(results["scale"], checks))

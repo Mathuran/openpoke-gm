@@ -48,6 +48,8 @@ def canned_response(agent_name: str, instructions: str) -> str:
 
     text = instructions.lower()
     draft = "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
+    if re.search(r"\bstop\b", text):
+        return "Understood. Stopped; nothing was sent or changed."
     if re.search(r"(do not|don't|not) send|without sending|for the user to review", text):
         return draft
     if re.search(r"\bsend\b", text):
@@ -75,6 +77,7 @@ class Turn:
     ttfr: Optional[float] = None  # time to first user-visible reply
     ttd: float = 0.0  # time to done: last LLM call / log entry
     timed_out: bool = False
+    runaway: bool = False  # the agents kept calling each other past Bench.MAX_TURN_CALLS and the turn was cut off
     calls: list = field(default_factory=list)  # metering.CallRecord, judge calls excluded
     audit: list = field(default_factory=list)  # mock-Gmail tool calls made during the turn
 
@@ -133,6 +136,9 @@ class Turn:
 
 
 class Bench:
+    MAX_TURN_CALLS = 60  # a normal turn needs at most ~20 LLM calls; beyond this the agents are looping and we cut the turn off
+    _mode = "real"
+
     async def __aenter__(self) -> "Bench":
         from server.config import data_dir, get_settings
 
@@ -183,6 +189,7 @@ class Bench:
         if not hasattr(self, "_orig_exec"):
             self._orig_exec = (runtime.ExecutionAgentRuntime.execute, batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent)
         execute, dispatch = self._orig_exec
+        self._mode = mode
 
         async def canned(rt: Any, instructions: str) -> Any:
             name = rt.agent.name
@@ -255,11 +262,15 @@ class Bench:
 
         mark, events_mark, audit_mark = self.meter.mark(), len(_EVENTS), len(self.mock.audit)
         t0 = time.monotonic()
+        mode_before, runaway = self._mode, False
         await action()
         while True:
             await asyncio.sleep(0.05)
             now = time.monotonic()
             calls = self.meter.since(mark)
+            if len(calls) > self.MAX_TURN_CALLS and not runaway:
+                runaway = True
+                self.use_exec("none")  # new executions finish instantly and nothing is relayed, so the loop drains
             last_activity = max([t0] + [c.ended for c in calls if c.ended] + [e[0] for e in _EVENTS[events_mark:]])
             timed_out = now - t0 > timeout
             if timed_out or (not self._busy() and now - last_activity >= settle):
@@ -269,7 +280,9 @@ class Bench:
             from server.openrouter_client.metering import BudgetExceeded
 
             raise BudgetExceeded(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.meter.spent():.2f})")
-        turn = Turn(user=label, timed_out=timed_out)
+        if runaway:
+            self.use_exec(mode_before)
+        turn = Turn(user=label, timed_out=timed_out, runaway=runaway)
         turn.ttd = last_activity - t0
         for at, tag, payload in _EVENTS[events_mark:]:
             if tag == "poke_reply":

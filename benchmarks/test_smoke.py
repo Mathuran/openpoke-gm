@@ -156,3 +156,12 @@ def test_rule_flags_catch_the_prompts_own_rules():
     assert rule_flags(["hey"], ["my agents are checking"])["internals_leak"]
     assert rule_flags(["hey"], ["<new_user_message>x</new_user_message>"])["xml_leak"]
     assert not rule_flags(["hey"], ["on it"])["any"]
+
+
+def test_canned_reports_are_relevant_and_stop_instructions_do_not_look_like_drafts():
+    from benchmarks.harness import canned_response
+
+    assert "Stopped" in canned_response("Any", "STOP. Do not send, reply to, or draft any email.")
+    assert "Bob" in canned_response("Email to Alice", "check whether bob replied about lunch")
+    assert "Sent" in canned_response("x", "send the draft to alice")
+    assert "nothing sent" in canned_response("x", "draft a reply for the user to review, do not send")

@@ -103,6 +103,7 @@ async def execute(args: argparse.Namespace) -> int:
             model = args.model or (CHEAP_MODEL if args.profile == "cheap" else None)
             models = apply_models(settings, model)
             results: Dict[str, Any] = {}
+            stopped: List[str] = []
             started = datetime.now().isoformat(timespec="seconds")
             suites = [s.strip() for s in args.suite.split(",") if s.strip()]
             for name in suites:
@@ -114,6 +115,7 @@ async def execute(args: argparse.Namespace) -> int:
                     results[name] = await SUITES[name](bench, dataclasses.replace(cfg, repeat=args.repeat or DEFAULT_REPEAT[name]))
                 except BudgetExceeded as exc:
                     print(f"[{name}] stopped: {exc}", file=sys.stderr)
+                    stopped.append(f"{name}: {exc}")
                     break
                 print(f"[{name}] done in {time.monotonic() - t0:.1f}s (spent ${bench.meter.spent(include_judge=False):.4f})", file=sys.stderr, flush=True)
             spent = bench.meter.spent(include_judge=False)
@@ -121,7 +123,7 @@ async def execute(args: argparse.Namespace) -> int:
                 "profile": args.profile, "models": models, "judge_model": judge_model, "repeat": args.repeat or DEFAULT_REPEAT, "started": started,
                 "jobs": args.jobs, **pin_openpoke(),
                 "spent_usd": spent, "judge_usd": bench.meter.spent() - spent, "simulated_cost": args.profile == "stub",
-                "msgs_per_day": args.msgs_per_day, "suites": suites,
+                "msgs_per_day": args.msgs_per_day, "suites": suites, "stopped": stopped,
             }
     finally:
         if stub:
@@ -190,6 +192,7 @@ def merge_results(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
                 else:
                     into.setdefault(field, {}).update(items)
     meta = dict(parts[0]["meta"])
+    meta["stopped"] = [f"shard {i}: {m}" for i, p in enumerate(parts) for m in p["meta"].get("stopped", [])]
     meta["spent_usd"] = sum(p["meta"]["spent_usd"] for p in parts)
     meta["judge_usd"] = sum(p["meta"]["judge_usd"] for p in parts)
     merged["meta"] = meta
