@@ -37,12 +37,18 @@ def prepare_message_with_history(
     latest_text: str,
     transcript: str,
     message_type: str = "user",
+    active_agents: Optional[str] = None,
 ) -> List[Dict[str, str]]:
-    """Compose a message that bundles history, roster, and the latest turn."""
+    """Compose a message that bundles history, roster, and the latest turn.
+
+    ``active_agents``, when given, is used verbatim inside ``<active_agents>``
+    (the async Jev path renders it itself).
+    """
     sections: List[str] = []
 
     sections.append(_render_conversation_history(transcript))
-    sections.append(f"<active_agents>\n{_render_active_agents(latest_text)}\n</active_agents>")
+    roster = active_agents if active_agents is not None else _render_active_agents(latest_text)
+    sections.append(f"<active_agents>\n{roster}\n</active_agents>")
     sections.append(_render_current_turn(latest_text, message_type))
 
     content = "\n\n".join(sections)
@@ -59,6 +65,14 @@ def _render_conversation_history(transcript: str) -> str:
 
 # Render the per-turn working set: pinned agents plus the top-ranked ones
 def _render_active_agents(latest_text: str = "") -> str:
+    active, query, now, pinned = working_set_inputs(latest_text)
+    if not active:
+        return "None"
+    return render_working_set(active, query, now, pinned)
+
+
+def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, datetime, set[str]]:
+    """(active, query, now, pinned) for this turn; runs the lazy archive sweep."""
     directory = get_agent_directory()
     now = datetime.now(timezone.utc)
     try:
@@ -72,11 +86,10 @@ def _render_active_agents(latest_text: str = "") -> str:
 
     active = directory.all(include_archived=False)
     if not active:
-        return "None"
-
+        return [], "", now, set()
     query, batch_texts = _turn_context(latest_text)
     pinned = (triggered | _pending_agents() | _named_in(batch_texts, active)) & {r.name for r in active}
-    return render_working_set(active, query, now, pinned)
+    return active, query, now, pinned
 
 
 def render_working_set(
@@ -86,18 +99,24 @@ def render_working_set(
     pinned: Iterable[str] = (),
     likely: Optional[str] = None,
     p_new: Optional[float] = None,
+    ranked: Optional[Sequence[tuple[AgentRecord, float]]] = None,
 ) -> str:
-    """Pinned first, then top K by rank, capped; footer with the hidden count."""
+    """Pinned first, then top K by rank, capped; footer with the hidden count.
+
+    ``ranked``, when given (e.g. from ``rank_agents(use_jev=True)``), replaces the
+    internal stage-1 / recency order.
+    """
     by_name = {r.name: r for r in active}
     chosen: List[AgentRecord] = [by_name[n] for n in sorted(set(pinned)) if n in by_name][:WORKING_SET_CAP]
-    ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
-        ((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True
-    )
+    if ranked is None:
+            ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
+            ((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True
+        )
     extra = 0
     for rec, _ in ranked:
         if len(chosen) >= WORKING_SET_CAP or extra >= WORKING_SET_K:
             break
-        if rec not in chosen:
+        if rec.name in by_name and rec not in chosen:
             chosen.append(rec)
             extra += 1
 

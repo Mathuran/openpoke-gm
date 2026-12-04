@@ -56,3 +56,51 @@ def test_system_prompt_includes_core_memory(monkeypatch, tmp_path):
     prompt = agent.build_system_prompt()
     assert "<core_memory>" in prompt and "## About the user" in prompt
     assert "Straight Talk" in prompt and "Grouped Turns" in prompt
+
+
+def test_ranked_overrides_order_pins_still_first():
+    recs = roster(30)
+    ranked = [(agent_by(recs, "Agent 29"), 0.9), (agent_by(recs, "Agent 28"), 0.5)]
+    out = agent.render_working_set(recs, "alice invoice", NOW, pinned={"Agent 5"}, ranked=ranked, likely="Agent 29")
+    lines = [l for l in out.splitlines() if l.startswith("<agent ")]
+    assert ['Agent 5' in lines[0], 'Agent 29' in lines[1], 'Agent 28' in lines[2]] == [True] * 3
+    assert len(lines) == 3 and 'likely_match="true"' in lines[1]
+    assert "28 other agents not shown" in out
+
+
+def test_ranked_respects_k():
+    recs = roster(30)
+    out = agent.render_working_set(recs, "", NOW, ranked=[(r, 0.1) for r in recs])
+    assert sum(l.startswith("<agent ") for l in out.splitlines()) == agent.WORKING_SET_K
+
+
+def test_prepare_uses_given_active_agents(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("should not render")
+
+    monkeypatch.setattr(agent, "_render_active_agents", boom)
+    msg = agent.prepare_message_with_history("", "", active_agents="<agent name=\"X\" />")
+    assert "<active_agents>\n<agent name=\"X\" />\n</active_agents>" in msg[0]["content"]
+    assert msg[0]["content"].endswith("<new_user_message>\n\n</new_user_message>")
+
+
+def test_working_set_inputs_and_default_render(monkeypatch, tmp_path):
+    from server.services.execution.directory import AgentDirectory
+
+    d = AgentDirectory(tmp_path / "a.db")
+    d.touch_request("Old", "x", now=NOW - timedelta(days=400))
+    d.touch_request("Email Alice", "reply to alice@acme.test")
+    monkeypatch.setattr(agent, "get_agent_directory", lambda: d)
+    monkeypatch.setattr(agent, "_agents_with_triggers", lambda: set())
+    monkeypatch.setattr(agent, "_pending_agents", lambda: {"Email Alice"})
+    monkeypatch.setattr(agent, "_turn_context", lambda t: ("alice " + t, [t]))
+    active, query, now, pinned = agent.working_set_inputs("hi")
+    assert [r.name for r in active] == ["Email Alice"]  # Old archived by the sweep
+    assert query == "alice hi" and pinned == {"Email Alice"}
+    assert agent._render_active_agents("hi") == agent.render_working_set(active, query, now, pinned)
+    d.clear()
+    assert agent._render_active_agents("hi") == "None"
+
+
+def agent_by(recs, name):
+    return next(r for r in recs if r.name == name)
