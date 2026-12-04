@@ -44,7 +44,7 @@ Prefer to run the steps yourself?
 ```bash
 cp .env.example .env
 uv venv --python ">=3.10" .venv
-uv pip install -r server/requirements.txt
+uv pip install -r server/requirements-dev.txt -r server/requirements-composio.txt
 npm install --prefix web
 uv run python -m server.server --reload   # terminal 1
 npm run dev --prefix web              # terminal 2
@@ -100,3 +100,7 @@ LLM calls are metered in one place (`server/openrouter_client/metering.py`), a n
 
 ## License
 MIT — see [LICENSE](LICENSE).
+
+## Dev environment for agents and CI
+
+`./scripts/setup.sh` creates `.venv` (via uv), installs `server/requirements-dev.txt` (app, pytest, jsonschema) and then tries the optional `server/requirements-composio.txt` without failing the setup if it cannot build. Then use `.venv/bin/python` for everything: `.venv/bin/python -m pytest -q`, `.venv/bin/python -m benchmarks.run --profile stub`, `./scripts/dev.sh`. Do not use a bare `pip`, which may belong to a different interpreter than `python`.
