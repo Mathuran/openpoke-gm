@@ -103,3 +103,33 @@ MIT — see [LICENSE](LICENSE).
 ## Dev environment for agents and CI
 
 `./scripts/setup.sh` creates `.venv` (via uv), installs `server/requirements-dev.txt` (app, pytest, pytest-xdist, jsonschema) and then tries the optional `server/requirements-composio.txt` without failing the setup if it cannot build. In cloud and CI shells it also puts `.venv/bin` on `PATH`, so plain `python`, `pytest` and `python -m benchmarks.run ...` use the venv; elsewhere run `source .venv/bin/activate` or use `.venv/bin/python`. It ends by checking that the tests collect and the benchmark CLI starts, so a broken setup fails at once. The usual loop is `./scripts/check.sh`. Do not use a bare `pip` or install into the system Python; if `python -c "import fastapi"` fails, re-run `./scripts/setup.sh` (about 15 s).
+
+## OpenPoke upgrades (DRAFT, pending approval)
+
+Problem: **agent overload**. As the number of execution agents grows, the talker gets slower, routes worse, and talks over itself. The upgrades attack three layers, plus the talker itself.
+
+| Layer | Change |
+|---|---|
+| **A. Routing** | An agent directory (cards with description, summary, entities, aliases; SQLite-backed, in-memory BM25 index) replaces the name-only roster. Two-stage ranker: BM25 over cards for recall, then a Jev choice (OpenRouter Decisions API, falls back to BM25 order on error or timeout). Per turn the talker sees a small working set (pinned agents plus top 8) and can call `find_agents`. Duplicate guard and idle-agent archiving. |
+| **B. Fan-in** | One inbound queue per conversation with a single consumer: bursts of agent results become one talker turn, user messages are never delayed, and a user message sent mid-turn steers the running turn. |
+| **C. Context** | Execution agents see their card plus recent log, and can search their own history. |
+| **O. Orchestrator** | Gated heartbeat (code gate first, Jev gate second, so idle cost is zero), self-edited core memory and identity with an audit log, anti-sycophancy prompt rules. |
+
+### Numbers
+
+Offline ranker benchmark (`benchmarks/reports/ranker-offline-2026-12-04.md`):
+
+| N | ranker | recall@8 | recall@8 paraphrase | NEW false-match | p50 ms | roster tokens old to new |
+|---|---|---|---|---|---|---|
+| 200 | bm25 | 0.52 | 0.03 | 0.00 | 1.4 | 989 to 271 |
+| 200 | bm25+aliases | 1.00 | 1.00 | 0.00 | 1.7 | 989 to 271 |
+| 1000 | bm25 | 0.50 | 0.00 | 0.00 | 9.8 | 4948 to 271 |
+| 1000 | bm25+aliases | 1.00 | 1.00 | 0.00 | 9.3 | 4948 to 271 |
+
+Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 34 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0.
+
+Still to fill in: burst turns and LLM calls before vs after, idle heartbeat calls, sycophancy pass rate old vs new, and the final Sonnet comparison against the baseline in `benchmarks/reports/`.
+
+### Trade-offs and next steps
+
+BM25 plus aliases plus a typed Jev choice, rather than embeddings or a router LLM; hiding agents risks a miss (covered by pins, `find_agents` and a hidden-count footer); the queue is in-memory, so a crash drops queued events (next: a durable event log). At Poke scale: per-user directories and queues, a vector index as a third ranking stage.
