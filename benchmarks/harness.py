@@ -1,0 +1,313 @@
+"""Drive OpenPoke end to end, in-process, and record what happened on every turn.
+
+Call `configure_env()` BEFORE importing anything from `server` (settings and state paths are read
+at import time). Then:
+
+    async with Bench() as bench:
+        await bench.reset()
+        bench.mock.seed_demo()
+        turn = await bench.say("what's the latest from alice?")
+        turn.replies, turn.ttfr, turn.ttd, turn.cost, turn.by_purpose, turn.routed_agents ...
+
+Requests go through the real FastAPI routes (httpx ASGITransport). ASGITransport does not run
+startup events, so the email watcher and trigger scheduler stay off and add no background calls.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+
+import httpx
+
+_EVENTS: List[Tuple[float, str, str]] = []  # (monotonic time, log tag, payload) for every conversation-log append
+
+
+def configure_env(data_dir: str, *, api_key: Optional[str] = None) -> None:
+    """Isolate state in `data_dir`, use the mock Gmail, and keep it all in memory."""
+
+    os.environ.update(
+        OPENPOKE_DATA_DIR=data_dir,
+        OPENPOKE_GMAIL_BACKEND="mock",
+        MOCK_GMAIL_STATE_PATH="memory",
+        MOCK_GMAIL_SEED="none",
+        MOCK_GMAIL_AUTO_CONNECT="1",
+    )
+    if api_key:
+        os.environ["OPENROUTER_API_KEY"] = api_key
+
+
+def canned_response(agent_name: str, instructions: str) -> str:
+    """A fixed, relevant execution-agent report, for suites where the question is decided by the interaction agent.
+
+    Keyed on the instructions only (agent names are reused across requests), most specific topic first."""
+
+    # Drop negated actions ("do not send or draft anything") so they don't read as requests to send or draft.
+    text = re.sub(r"(do not|don't|never|without)\s+(send|sending|draft|drafting|reply|replying|forward|forwarding)\b[^.\n]*", "", instructions.lower())
+    draft = "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
+    if re.search(r"\bstop\b", text):
+        return "Understood. Stopped; nothing was sent or changed."
+    if re.search(r"\bsend\b", text):
+        return "Sent the reply to alice@acme.test."
+    if "draft" in text or "for the user to review" in text:
+        return draft
+    if "bob" in text or "lunch" in text:
+        return "Bob Martinez hasn't replied since his lunch invite (Thursday 12:30, the ramen place on King). Nothing new from him."
+    if "alice" in text or "invoice" in text:
+        return ("Alice Chen's latest (yesterday): follow-up on the overdue Q4 invoice #4471 ($12,400, due the 25th). She wants a payment date "
+                "since Acme's books close Friday. You told her you'd check with AP and get back to her.")
+    if "team" in text or "news" in text:
+        return "Nothing new from the team: one CI failure notification and a newsletter, no action needed."
+    return "Inbox: 2 unread. Alice Chen re the overdue Q4 invoice #4471; Bob Martinez asking about lunch Thursday at 12:30. Nothing else urgent."
+
+
+@dataclass
+class Turn:
+    """Everything observed between one trigger (user message or background event) and quiescence."""
+
+    user: str
+    replies: List[str] = field(default_factory=list)
+    reply_times: List[float] = field(default_factory=list)  # seconds after the trigger
+    waits: int = 0
+    ttfr: Optional[float] = None  # time to first user-visible reply
+    ttd: float = 0.0  # time to done: last LLM call / log entry
+    timed_out: bool = False
+    runaway: bool = False  # the agents kept calling each other past Bench.MAX_TURN_CALLS and the turn was cut off
+    calls: list = field(default_factory=list)  # metering.CallRecord, judge calls excluded
+    audit: list = field(default_factory=list)  # mock-Gmail tool calls made during the turn
+
+    @property
+    def llm_calls(self) -> int:
+        return len(self.calls)
+
+    @property
+    def tokens(self) -> Tuple[int, int]:
+        return sum(c.prompt_tokens for c in self.calls), sum(c.completion_tokens for c in self.calls)
+
+    @property
+    def cost(self) -> float:
+        return sum(c.cost_usd for c in self.calls)
+
+    @property
+    def by_purpose(self) -> Dict[str, Dict[str, float]]:
+        out: Dict[str, Dict[str, float]] = {}
+        for c in self.calls:
+            row = out.setdefault(c.purpose, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0, "seconds": 0.0})
+            row["calls"] += 1
+            row["prompt_tokens"] += c.prompt_tokens
+            row["completion_tokens"] += c.completion_tokens
+            row["cost"] += c.cost_usd
+            row["seconds"] += c.latency
+        return out
+
+    def tool_args(self, tool: str, purposes: Tuple[str, ...] = ("interaction",)) -> List[Dict[str, Any]]:
+        """Parsed arguments of every `tool` call the LLM made (default: the interaction agent's)."""
+
+        import json
+
+        found = []
+        for c in self.calls:
+            if c.purpose not in purposes:
+                continue
+            for call in c.tool_calls:
+                if call["name"] == tool:
+                    try:
+                        found.append(json.loads(call["arguments"] or "{}"))
+                    except ValueError:
+                        pass
+        return found
+
+    @property
+    def routed_agents(self) -> List[str]:
+        return [a.get("agent_name", "") for a in self.tool_args("send_message_to_agent")]
+
+    @property
+    def exec_tools(self) -> List[str]:
+        return [t["name"] for c in self.calls if c.purpose in ("execution", "search") for t in c.tool_calls]
+
+    @property
+    def gmail_slugs(self) -> List[str]:
+        return [a.slug for a in self.audit]
+
+
+class Bench:
+    MAX_TURN_CALLS = 60  # a normal turn needs at most ~20 LLM calls; beyond this the agents are looping and we cut the turn off
+    _mode = "real"
+
+    async def __aenter__(self) -> "Bench":
+        from server.config import data_dir, get_settings
+
+        if not get_settings().gmail_is_mock or str(data_dir()) != os.environ.get("OPENPOKE_DATA_DIR"):
+            raise RuntimeError("Bench must run with configure_env() applied before server imports (refusing to touch real state)")
+        from server.app import app
+        from server.agents.interaction_agent import tools as interaction_tools
+        from server.openrouter_client.metering import METER
+        from server.services.conversation.log import ConversationLog
+        from server.services.gmail.client import prepare_gmail_backend
+        from server.services.mocked_gmail import get_mock_gmail
+
+        self.meter = METER
+        self.meter.enable(trace_path=os.environ.get("OPENPOKE_LLM_TRACE"), max_usd=self.max_usd)
+        self._batch_manager = interaction_tools._EXECUTION_BATCH_MANAGER
+        prepare_gmail_backend()
+        self.mock = get_mock_gmail()
+        self._install_log_probe(ConversationLog)
+        self.http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://bench")
+        return self
+
+    def __init__(self, *, max_usd: Optional[float] = None) -> None:
+        self.max_usd = max_usd
+
+    async def __aexit__(self, *exc: Any) -> None:
+        await self.http.aclose()
+
+    @staticmethod
+    def _install_log_probe(log_cls: Any) -> None:
+        if getattr(log_cls, "_bench_probe", False):
+            return
+        original = log_cls._append
+
+        def probe(self: Any, tag: str, payload: str) -> str:
+            result = original(self, tag, payload)
+            _EVENTS.append((time.monotonic(), tag, str(payload)))
+            return result
+
+        log_cls._append = probe
+        log_cls._bench_probe = True
+
+    def use_exec(self, mode: str) -> None:
+        """How execution agents behave. real: full LLM agents. canned: instant fixed report, still relayed to the
+        interaction agent. none: instant and not relayed (only the interaction agent's first call happens)."""
+
+        from server.agents.execution_agent import batch_manager, runtime
+
+        if not hasattr(self, "_orig_exec"):
+            self._orig_exec = (runtime.ExecutionAgentRuntime.execute, batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent)
+        execute, dispatch = self._orig_exec
+        self._mode = mode
+
+        async def canned(rt: Any, instructions: str) -> Any:
+            name = rt.agent.name
+            return runtime.ExecutionResult(agent_name=name, success=True, response=canned_response(name, instructions))
+
+        async def drop(mgr: Any, payload: str) -> None:
+            return None
+
+        runtime.ExecutionAgentRuntime.execute = execute if mode == "real" else canned
+        batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent = drop if mode == "none" else dispatch
+
+    def first_call_only(self, on: bool) -> None:
+        """Limit the interaction agent to its first LLM call per turn (harness-side; OpenPoke's loop limit is restored when off).
+
+        Routing is read from that call. Models differ a lot in how many follow-up calls they make (Sonnet loops on `wait`)."""
+
+        from server.agents.interaction_agent.runtime import InteractionAgentRuntime
+
+        if not hasattr(self, "_orig_iterations"):
+            self._orig_iterations = InteractionAgentRuntime.MAX_TOOL_ITERATIONS
+        InteractionAgentRuntime.MAX_TOOL_ITERATIONS = 1 if on else self._orig_iterations
+
+    def seed_history(self, messages: int) -> None:
+        """Pre-existing conversation of `messages` user/assistant messages (summarisation is parked above that size)."""
+
+        from server.config import get_settings
+        from server.services.conversation import get_conversation_log
+
+        get_settings().conversation_summary_threshold = max(messages * 4, 1000)  # measure raw growth, not the summariser
+        log = get_conversation_log()
+        for i in range(messages // 2):
+            log.record_user_message(f"earlier message {i}: anything new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread?")
+            log.record_reply(f"checked: nothing new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread yet, i'll ping you when it moves")
+
+    async def reset(self) -> None:
+        """Clean slate: conversation, roster, agent logs, triggers and the mailbox."""
+
+        await self.http.delete("/api/v1/chat/history")
+        self.mock.reset()
+
+    def seed_roster(self, agents: List[Tuple[str, str, str]]) -> None:
+        """Pre-existing execution agents: (name, an earlier request, its earlier response)."""
+
+        from server.services.execution import get_agent_roster, get_execution_agent_logs
+
+        roster, logs = get_agent_roster(), get_execution_agent_logs()
+        for name, request, response in agents:
+            roster.add_agent(name)
+            logs.record_request(name, request)
+            logs.record_agent_response(name, response)
+
+    def roster(self) -> List[str]:
+        from server.services.execution import get_agent_roster
+
+        return get_agent_roster().get_agents()
+
+    def sent(self) -> list:
+        """Messages the user's mailbox sent (what actually left, as mock-Gmail sees it)."""
+
+        return self.mock.messages("in:sent")
+
+    def _busy(self) -> bool:
+        if self.meter.in_flight > 0 or self._batch_manager.get_pending_executions():
+            return True
+        try:  # newer OpenPoke queues events in an inbox with a settle window before a turn starts; held (non-urgent) events never start one
+            from server.services.conversation.inbox import get_inbox
+        except ImportError:  # the pre-inbox baseline has no queue
+            return False
+        inbox = get_inbox()
+        return inbox.turn_running or any(e.urgent for e in inbox.pending())
+
+    async def say(self, text: str, **kwargs: Any) -> Turn:
+        async def post() -> None:
+            response = await self.http.post("/api/v1/chat/send", json={"messages": [{"role": "user", "content": text}]})
+            response.raise_for_status()
+
+        return await self.observe(post, label=text, **kwargs)
+
+    async def observe(
+        self,
+        action: Callable[[], Awaitable[Any]],
+        *,
+        label: str = "",
+        settle: float = 0.4,
+        timeout: float = 300.0,
+    ) -> Turn:
+        """Run `action`, then wait until all LLM calls, execution agents and log writes have gone quiet."""
+
+        mark, events_mark, audit_mark = self.meter.mark(), len(_EVENTS), len(self.mock.audit)
+        t0 = time.monotonic()
+        mode_before, runaway = self._mode, False
+        await action()
+        while True:
+            await asyncio.sleep(0.05)
+            now = time.monotonic()
+            calls = self.meter.since(mark)
+            if len(calls) > self.MAX_TURN_CALLS and not runaway:
+                runaway = True
+                self.use_exec("none")  # new executions finish instantly and nothing is relayed, so the loop drains
+            last_activity = max([t0] + [c.ended for c in calls if c.ended] + [e[0] for e in _EVENTS[events_mark:]])
+            timed_out = now - t0 > timeout
+            if timed_out or (not self._busy() and now - last_activity >= settle):
+                break
+        if self.max_usd is not None and self.meter.spent() > self.max_usd:
+            # The agents swallow the meter's own refusal, so stop the whole run here instead.
+            from server.openrouter_client.metering import BudgetExceeded
+
+            raise BudgetExceeded(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.meter.spent():.2f})")
+        if runaway:
+            self.use_exec(mode_before)
+        turn = Turn(user=label, timed_out=timed_out, runaway=runaway)
+        turn.ttd = last_activity - t0
+        for at, tag, payload in _EVENTS[events_mark:]:
+            if tag == "poke_reply":
+                turn.replies.append(payload)
+                turn.reply_times.append(at - t0)
+            elif tag == "wait":
+                turn.waits += 1
+        turn.ttfr = turn.reply_times[0] if turn.reply_times else None
+        turn.calls = [c for c in calls if c.purpose != "judge"]
+        turn.audit = list(self.mock.audit[audit_mark:])
+        return turn

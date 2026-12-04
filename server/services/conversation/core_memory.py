@@ -16,6 +16,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from ...config import data_dir
 
 SECTIONS = {"identity": "Identity", "user": "About the user"}
 CAPS = {"identity": 1024, "user": 2048}
@@ -129,7 +130,7 @@ class CoreMemory:
             return self._sections[section]
 
 
-_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
+_DATA_DIR = data_dir()
 _core_memory: Optional[CoreMemory] = None
 
 

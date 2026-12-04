@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from ...logging_config import logger
+from ...config import data_dir
 
 DESCRIPTION_CHARS = 240
 SUMMARY_CHARS = 200
@@ -251,7 +252,7 @@ class AgentDirectory:
                     conn.execute("DELETE FROM agents")
 
 
-_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
+_DATA_DIR = data_dir()
 _directory: Optional[AgentDirectory] = None
 
 
