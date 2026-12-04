@@ -20,3 +20,4 @@
 ## Notes
 - openpoke-upgrades retired; plan read from main.
 - CI note: composio can't build in cloud (pysher); tests need `pip install pytest pytest-asyncio jsonschema` plus requirements minus composio.
+RUNNING since 2026-12-04T08:08:06Z
