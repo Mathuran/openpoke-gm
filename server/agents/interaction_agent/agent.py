@@ -1,12 +1,19 @@
 """Interaction agent helpers for prompt construction."""
 
+import re
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, Iterable, List, Optional, Sequence
 
-from datetime import datetime, timezone
-
+from ...logging_config import logger
 from ...services.execution import get_agent_directory
+from ...services.execution.directory import AgentRecord
+from ...services.execution.ranker import stage1
+
+WORKING_SET_K = 8
+WORKING_SET_CAP = 12
+ARCHIVE_IDLE_DAYS = 14
 
 _prompt_path = Path(__file__).parent / "system_prompt.md"
 SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
@@ -14,8 +21,15 @@ SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
 
 # Load and return the pre-defined system prompt from markdown file
 def build_system_prompt() -> str:
-    """Return the static system prompt for the interaction agent."""
-    return SYSTEM_PROMPT
+    """Fixed system prompt plus the talker's own core memory."""
+    try:
+        from ...services.conversation.core_memory import get_core_memory
+
+        memory = get_core_memory().render()
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning(f"core memory unavailable: {exc}")
+        return SYSTEM_PROMPT
+    return f"{SYSTEM_PROMPT}\n\n<core_memory>\n{memory}\n</core_memory>"
 
 
 # Build structured message with conversation history, active agents, and current turn
@@ -28,7 +42,7 @@ def prepare_message_with_history(
     sections: List[str] = []
 
     sections.append(_render_conversation_history(transcript))
-    sections.append(f"<active_agents>\n{_render_active_agents()}\n</active_agents>")
+    sections.append(f"<active_agents>\n{_render_active_agents(latest_text)}\n</active_agents>")
     sections.append(_render_current_turn(latest_text, message_type))
 
     content = "\n\n".join(sections)
@@ -43,25 +57,116 @@ def _render_conversation_history(transcript: str) -> str:
     return f"<conversation_history>\n{history}\n</conversation_history>"
 
 
-# Format currently active execution agents into XML tags for LLM awareness
-def _render_active_agents() -> str:
+# Render the per-turn working set: pinned agents plus the top-ranked ones
+def _render_active_agents(latest_text: str = "") -> str:
     directory = get_agent_directory()
-    # Lazy archive sweep: idle 14 days, no active trigger.
+    now = datetime.now(timezone.utc)
     try:
-        directory.archive_idle(datetime.now(timezone.utc), idle_days=14, keep=_agents_with_triggers())
+        triggered = _agents_with_triggers()
+    except Exception:  # pragma: no cover - defensive
+        triggered = set()
+    try:
+        directory.archive_idle(now, idle_days=ARCHIVE_IDLE_DAYS, keep=triggered | _pending_agents())
     except Exception:  # pragma: no cover - defensive
         pass
-    agents = directory.names()
 
-    if not agents:
+    active = directory.all(include_archived=False)
+    if not active:
         return "None"
 
-    rendered: List[str] = []
-    for agent_name in agents:
-        name = escape(agent_name or "agent", quote=True)
-        rendered.append(f'<agent name="{name}" />')
+    query, batch_texts = _turn_context(latest_text)
+    pinned = (triggered | _pending_agents() | _named_in(batch_texts, active)) & {r.name for r in active}
+    return render_working_set(active, query, now, pinned)
 
-    return "\n".join(rendered)
+
+def render_working_set(
+    active: Sequence[AgentRecord],
+    query: str,
+    now: datetime,
+    pinned: Iterable[str] = (),
+    likely: Optional[str] = None,
+    p_new: Optional[float] = None,
+) -> str:
+    """Pinned first, then top K by rank, capped; footer with the hidden count."""
+    by_name = {r.name: r for r in active}
+    chosen: List[AgentRecord] = [by_name[n] for n in sorted(set(pinned)) if n in by_name][:WORKING_SET_CAP]
+    ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
+        ((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True
+    )
+    extra = 0
+    for rec, _ in ranked:
+        if len(chosen) >= WORKING_SET_CAP or extra >= WORKING_SET_K:
+            break
+        if rec not in chosen:
+            chosen.append(rec)
+            extra += 1
+
+    lines: List[str] = []
+    pinned_set = set(pinned)
+    for rec in chosen:
+        attrs = [f'name="{escape(rec.name, quote=True)}"', f'last_active="{_ago(rec.last_used_at, now)}"']
+        if rec.name in pinned_set:
+            attrs.append('pinned="true"')
+        if likely and rec.name == likely:
+            attrs.append('likely_match="true"')
+        card = escape(rec.one_line() or rec.description, quote=False)
+        lines.append(f"<agent {' '.join(attrs)}>{card}</agent>" if card else f"<agent {' '.join(attrs)} />")
+    if p_new is not None and p_new >= 0.8:
+        lines.append("<likely_new_agent>None of these agents looks like the right one; a new agent is likely needed.</likely_new_agent>")
+    hidden = len(active) - len(chosen)
+    if hidden > 0:
+        lines.append(f"<!-- {hidden} other agents not shown; use find_agents to search them (archived ones too). -->")
+    return "\n".join(lines)
+
+
+def _ago(when: datetime, now: datetime) -> str:
+    secs = max(0, int((now - when).total_seconds()))
+    if secs < 3600:
+        return f"{secs // 60}m ago"
+    if secs < 86400:
+        return f"{secs // 3600}h ago"
+    return f"{secs // 86400}d ago"
+
+
+def _turn_context(latest_text: str) -> tuple[str, List[str]]:
+    """Query = this turn's events + last 2 user messages; batch = agent messages since our last reply."""
+    from ...services.conversation import get_conversation_log
+
+    try:
+        entries = list(get_conversation_log().iter_entries())
+    except Exception:  # pragma: no cover - defensive
+        entries = []
+    batch: List[str] = []
+    for tag, _, payload in reversed(entries):
+        if tag in ("poke_reply", "wait"):
+            break
+        if tag == "agent_message":
+            batch.append(payload)
+    users = [payload for tag, _, payload in entries if tag == "user_message"][-2:]
+    pending_users: List[str] = []
+    for tag, _, payload in reversed(entries):
+        if tag in ("poke_reply", "wait"):
+            break
+        if tag == "user_message":
+            pending_users.append(payload)
+    query = " ".join([latest_text, *batch, *users, *pending_users])
+    return query, [latest_text, *batch]
+
+
+def _named_in(texts: Iterable[str], records: Sequence[AgentRecord]) -> set[str]:
+    blob = "\n".join(t for t in texts if t)
+    if not blob:
+        return set()
+    return {r.name for r in records if re.search(rf"\]\s*{re.escape(r.name)}:", blob)}
+
+
+def _pending_agents() -> set[str]:
+    try:
+        from .tools import _EXECUTION_BATCH_MANAGER
+
+        return {p["agent_name"] for p in _EXECUTION_BATCH_MANAGER.get_pending_executions()}
+    except Exception:  # pragma: no cover - defensive
+        return set()
 
 
 def _agents_with_triggers() -> set[str]:

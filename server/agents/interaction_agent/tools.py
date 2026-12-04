@@ -8,7 +8,7 @@ from typing import Any, Optional
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
 from ...services.execution import get_agent_directory, get_execution_agent_logs
-from ...services.execution.ranker import find_similar_code
+from ...services.execution.ranker import find_similar_code, stage1
 from ..execution_agent.batch_manager import ExecutionBatchManager
 
 
@@ -107,7 +107,74 @@ TOOL_SCHEMAS = [
     },
 ]
 
+TOOL_SCHEMAS += [
+    {
+        "type": "function",
+        "function": {
+            "name": "find_agents",
+            "description": "Search every execution agent, including ones not shown in <active_agents> and archived ones, by your own words (people, companies, topics). Returns the top 5 cards. Use before creating an agent when the right one might exist but isn't listed.",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "What the agent would be about."}},
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_memory",
+            "description": "Edit your own core memory. section 'user' holds durable facts, preferences and standing instructions about the user (2 KB cap). section 'identity' holds your own voice, values and what you push back on (1 KB cap). op 'add' appends a line, 'replace' takes 'old text => new text', 'remove' deletes the given text. Every edit needs a reason and is audited.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "section": {"type": "string", "enum": ["identity", "user"]},
+                    "op": {"type": "string", "enum": ["add", "replace", "remove"]},
+                    "text": {"type": "string"},
+                    "reason": {"type": "string", "description": "Why this belongs in long-term memory."},
+                },
+                "required": ["section", "op", "text", "reason"],
+                "additionalProperties": False,
+            },
+        },
+    },
+]
+
 _EXECUTION_BATCH_MANAGER = ExecutionBatchManager()
+
+
+def _card(rec, score: float) -> dict:
+    return {
+        "agent_name": rec.name,
+        "status": rec.status,
+        "summary": rec.summary or rec.description,
+        "aliases": rec.aliases,
+        "last_used_at": rec.last_used_at.isoformat(),
+        "score": round(score, 3),
+    }
+
+
+def find_agents(query: str) -> ToolResult:
+    """Rank every agent, archived ones included, and return the top 5 cards."""
+    from datetime import datetime, timezone
+
+    records = get_agent_directory().all(include_archived=True)
+    if not records:
+        return ToolResult(success=True, payload={"agents": [], "note": "No agents exist yet."})
+    top = stage1(records, query, datetime.now(timezone.utc), k=5)
+    return ToolResult(success=True, payload={"agents": [_card(r, s) for r, s in top]})
+
+
+def update_memory(section: str, op: str, text: str, reason: str) -> ToolResult:
+    """Apply one audited edit to the talker's core memory."""
+    from ...services.conversation.core_memory import MemoryError, get_core_memory
+
+    try:
+        content = get_core_memory().update(section, op, text, reason)
+    except MemoryError as exc:
+        return ToolResult(success=False, payload={"error": str(exc)})
+    return ToolResult(success=True, payload={"section": section, "content": content})
 
 
 # Create or reuse execution agent and dispatch instructions asynchronously
@@ -245,6 +312,10 @@ def handle_tool_call(name: str, arguments: Any) -> ToolResult:
             return send_draft(**args)
         if name == "wait":
             return wait(**args)
+        if name == "find_agents":
+            return find_agents(**args)
+        if name == "update_memory":
+            return update_memory(**args)
 
         logger.warning("unexpected tool", extra={"tool": name})
         return ToolResult(success=False, payload={"error": f"Unknown tool: {name}"})
