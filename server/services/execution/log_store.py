@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from html import escape, unescape
 from pathlib import Path
-from typing import Dict, Iterator, List, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from ...config import data_dir
 from ...logging_config import logger
 from ...utils.timezones import now_in_user_timezone
+from ...utils.turn_context import current_turn
 
 
 _DATA_DIR = data_dir()
@@ -71,7 +73,12 @@ class ExecutionAgentLogStore:
         """Append an entry with the given tag."""
         encoded = _encode_payload(str(payload))
         timestamp = now_in_user_timezone("%Y-%m-%d %H:%M:%S")
-        entry = f"<{tag} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+        # The talker turn that dispatched this agent (activity feed); prompts
+        # re-render lines from (tag, timestamp, payload), so they never see it.
+        turn = current_turn()
+        turn_attr = f' turn="{escape(turn, quote=True)}"' if turn else ""
+        at_attr = f' at="{time.time():.6f}"'  # sub-second order for the activity feed
+        entry = f"<{tag}{turn_attr}{at_attr} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
 
         with self._lock_for(agent_name):
             try:
@@ -82,6 +89,14 @@ class ExecutionAgentLogStore:
 
     def _parse_line(self, line: str) -> Optional[Tuple[str, str, str]]:
         """Parse a single log line."""
+        parsed = self._parse_line_attrs(line)
+        if parsed is None:
+            return None
+        tag, attributes, payload = parsed
+        return tag, attributes.get("timestamp", ""), payload
+
+    def _parse_line_attrs(self, line: str) -> Optional[Tuple[str, Dict[str, str], str]]:
+        """Parse a single log line, keeping every attribute."""
         stripped = line.strip()
         if not (stripped.startswith("<") and "</" in stripped):
             return None
@@ -104,11 +119,10 @@ class ExecutionAgentLogStore:
             return None
 
         attributes: Dict[str, str] = {
-            match.group(1): match.group(2) for match in _ATTR_PATTERN.finditer(attr_string)
+            match.group(1): unescape(match.group(2)) for match in _ATTR_PATTERN.finditer(attr_string)
         }
-        timestamp = attributes.get("timestamp", "")
         payload = _decode_payload(stripped[open_end + 1 : close_start])
-        return tag, timestamp, payload
+        return tag, attributes, payload
 
     def record_request(self, agent_name: str, instructions: str) -> None:
         """Record an incoming request from the interaction agent."""
@@ -128,6 +142,19 @@ class ExecutionAgentLogStore:
 
     def iter_entries(self, agent_name: str) -> Iterator[Tuple[str, str, str]]:
         """Iterate over all log entries for an agent."""
+        for line in self._read_lines(agent_name):
+            parsed = self._parse_line(line)
+            if parsed is not None:
+                yield parsed
+
+    def iter_records(self, agent_name: str) -> Iterator[Tuple[str, Dict[str, str], str]]:
+        """Like ``iter_entries`` but with every attribute (timestamp, turn)."""
+        for line in self._read_lines(agent_name):
+            parsed = self._parse_line_attrs(line)
+            if parsed is not None:
+                yield parsed
+
+    def _read_lines(self, agent_name: str) -> List[str]:
         path = self._log_path(agent_name)
         with self._lock_for(agent_name):
             try:
@@ -137,11 +164,7 @@ class ExecutionAgentLogStore:
             except Exception as exc:
                 logger.error(f"Failed to read log: {exc}")
                 lines = []
-
-        for line in lines:
-            parsed = self._parse_line(line)
-            if parsed is not None:
-                yield parsed
+        return lines
 
     def load_transcript(self, agent_name: str) -> str:
         """Load the full transcript for inclusion in system prompt."""

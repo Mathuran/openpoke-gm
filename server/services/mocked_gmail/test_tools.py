@@ -219,3 +219,55 @@ def test_snapshot_restore_and_persistence(tmp_path, clock) -> None:
     assert second.messages() == []
     second.store.restore(snapshot)
     assert [m.subject for m in second.messages()] == ["persisted"]
+
+
+def _wait_for(predicate, timeout: float = 3.0) -> bool:
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return predicate()
+
+
+def test_audit_survives_a_restart(tmp_path, clock) -> None:
+    import json
+
+    from server.utils.turn_context import turn_scope
+
+    path = tmp_path / "mock.json"
+    first = MockGmail(clock=clock, state_path=path)
+    first.deliver(frm="Alice <alice@acme.test>", subject="Q4 invoice", text="x")
+    with turn_scope("t_1"):
+        first.execute("GMAIL_FETCH_EMAILS", "u1", {"query": "subject:invoice"})  # read-only: throttled save
+    first.execute("GMAIL_NOT_A_TOOL", "u1", {})
+    live = first.calls()
+    assert [e.slug for e in live] == ["GMAIL_FETCH_EMAILS", "GMAIL_NOT_A_TOOL"]
+    assert live[0].turn == "t_1" and live[0].data is not None
+    assert _wait_for(lambda: len(json.loads(path.read_text()).get("audit", [])) == 2)
+
+    second = MockGmail(clock=clock, state_path=path)
+    restored = second.calls()
+    assert [(e.id, e.slug, e.arguments, e.successful, e.turn) for e in restored] == [
+        (e.id, e.slug, e.arguments, e.successful, e.turn) for e in live
+    ]
+    assert restored[1].error and "not implemented" in restored[1].error
+    assert second.calls("GMAIL_FETCH_EMAILS")[0].data is None  # only a preview survives
+    assert "Q4 invoice" in second.audit_records()[0].data_preview
+
+    second.clear_audit()
+    assert second.calls() == [] and json.loads(path.read_text())["audit"] == []
+    assert [m.subject for m in second.messages()] == ["Q4 invoice"]  # mail is untouched
+
+
+def test_persisted_audit_keeps_the_last_entries(tmp_path, clock, monkeypatch) -> None:
+    from server.services.mocked_gmail import simulator
+
+    monkeypatch.setattr(simulator, "AUDIT_CAP", 3)
+    mock = MockGmail(clock=clock, state_path=tmp_path / "mock.json")
+    for i in range(5):
+        mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": f"q{i}"})
+    assert [r.arguments["query"] for r in mock.audit_records()] == ["q2", "q3", "q4"]
+    assert len(mock.calls()) == 5  # the in-process list (benchmark harness slices it) is unchanged

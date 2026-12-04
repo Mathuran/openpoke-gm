@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import base64
+import json
 import mimetypes
 import threading
+import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from email.utils import parseaddr
@@ -12,9 +15,21 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
 
 from ...logging_config import logger
+from ...utils.turn_context import current_turn
 from .clock import Clock, DurationLike, SystemClock, parse_duration
 from .compose import forward_mail, reply_mail
-from .models import CATEGORY_ALIASES, Attachment, Connection, Mailbox, Message, WireRecord, address_of
+from .models import (
+    AUDIT_CAP,
+    AUDIT_PREVIEW_CHARS,
+    CATEGORY_ALIASES,
+    Attachment,
+    AuditRecord,
+    Connection,
+    Mailbox,
+    Message,
+    WireRecord,
+    address_of,
+)
 from .query import search
 from .store import MailStore, OutgoingMail
 from .tools import HANDLERS, ToolContext, ToolError, check_user_id, contact_from, validate_arguments
@@ -36,6 +51,50 @@ class AuditEntry:
     error: Optional[str] = None
     warnings: List[str] = field(default_factory=list)
     data: Any = None
+    id: str = field(default_factory=lambda: "gm_" + uuid.uuid4().hex[:16])
+    wall: float = field(default_factory=time.time)
+    turn: Optional[str] = field(default_factory=current_turn)
+
+    def to_record(self) -> AuditRecord:
+        preview: Optional[str] = None
+        if self.data is not None:
+            try:
+                preview = json.dumps(self.data, default=str)
+            except Exception:  # pragma: no cover - defensive
+                preview = str(self.data)
+            if len(preview) > AUDIT_PREVIEW_CHARS:
+                preview = preview[:AUDIT_PREVIEW_CHARS] + "…"
+        return AuditRecord(
+            id=self.id,
+            at=self.at,
+            wall=self.wall,
+            slug=self.slug,
+            user_id=self.user_id,
+            arguments=self.arguments,
+            successful=self.successful,
+            error=self.error,
+            warnings=list(self.warnings),
+            data_preview=preview,
+            turn=self.turn,
+        )
+
+    @classmethod
+    def from_record(cls, record: AuditRecord) -> "AuditEntry":
+        """A persisted call, after a restart (only a preview of its result survives)."""
+
+        return cls(
+            at=record.at,
+            slug=record.slug,
+            user_id=record.user_id,
+            arguments=dict(record.arguments),
+            successful=record.successful,
+            error=record.error,
+            warnings=list(record.warnings),
+            data=None,
+            id=record.id,
+            wall=record.wall,
+            turn=record.turn,
+        )
 
 
 AttachmentSpec = Union[Attachment, Dict[str, Any], tuple]
@@ -61,7 +120,9 @@ class MockGmail:
         self.auto_connect = auto_connect
         self.public_url = public_url.rstrip("/")
         self.user = self.store.ensure_mailbox(user_email, user_name).email
-        self.audit: List[AuditEntry] = []
+        # Every tool call this process made, plus the persisted ones from before
+        # a restart. The store keeps the last AUDIT_CAP of them on disk.
+        self.audit: List[AuditEntry] = [AuditEntry.from_record(r) for r in self.store.state.audit]
         self._audit_lock = threading.Lock()
 
     # ------------------------------------------------------------------
@@ -85,6 +146,32 @@ class MockGmail:
             state.connections.update(connections)
         with self._audit_lock:
             self.audit.clear()
+
+    def clear_audit(self) -> None:
+        """Forget every recorded tool call, in memory and on disk (chat history reset)."""
+
+        with self._audit_lock:
+            self.audit.clear()
+        with self.store.mutate() as state:
+            state.audit.clear()
+
+    def audit_records(self) -> List[AuditRecord]:
+        """The persisted audit (last AUDIT_CAP calls), oldest first."""
+
+        with self.store.lock:
+            return list(self.store.state.audit)
+
+    def _persist_audit(self, entry: AuditEntry) -> None:
+        try:
+            record = entry.to_record()
+            with self.store.lock:
+                audit = self.store.state.audit
+                audit.append(record)
+                if len(audit) > AUDIT_CAP:
+                    del audit[: len(audit) - AUDIT_CAP]
+            self.store.save_soon()
+        except Exception as exc:  # pragma: no cover - the audit never breaks a tool call
+            logger.warning("mock gmail audit persist failed: %s", exc)
 
     # ------------------------------------------------------------------
     # Connections (Composio connected accounts)
@@ -189,6 +276,7 @@ class MockGmail:
             logger.warning("mock gmail: %s (%s)", warning, slug)
         with self._audit_lock:
             self.audit.append(entry)
+        self._persist_audit(entry)
         return envelope
 
     def calls(self, slug: Optional[str] = None) -> List[AuditEntry]:

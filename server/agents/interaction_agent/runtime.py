@@ -210,7 +210,7 @@ class InteractionAgentRuntime:
         if event.kind == "user":
             self.conversation_log.record_user_message(event.text)
         else:
-            self.conversation_log.record_agent_message(event.text)
+            self.conversation_log.record_agent_message(event.text, source=event.kind)
         try:
             event.recorded = True
         except AttributeError:  # pragma: no cover - non-dataclass test doubles

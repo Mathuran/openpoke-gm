@@ -101,6 +101,12 @@ class TriggerStore:
             ).fetchall()
         return [self._row_to_record(row) for row in rows]
 
+    def list_all(self) -> List[TriggerRecord]:
+        """Every trigger, oldest first (activity feed)."""
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT * FROM triggers ORDER BY created_at, id").fetchall()
+        return [self._row_to_record(row) for row in rows]
+
     def agents_with_active_triggers(self) -> List[str]:
         """Names of agents that own at least one active trigger (one query)."""
         with self._lock, self._connect() as conn:

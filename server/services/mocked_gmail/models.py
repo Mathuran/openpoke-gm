@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from email.utils import formataddr, getaddresses, parseaddr
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -168,16 +168,39 @@ class WireRecord(BaseModel):
     sent_at: datetime
 
 
+AUDIT_CAP = 2_000  # persisted audit records kept in the store (oldest dropped first)
+AUDIT_PREVIEW_CHARS = 4_000  # tool result kept per persisted record
+
+
+class AuditRecord(BaseModel):
+    """One tool call against the mock, as persisted (the live ``AuditEntry`` keeps the full result)."""
+
+    id: str
+    at: datetime  # mock clock (may be simulated)
+    wall: float = 0.0  # real time.time(), for ordering against other logs
+    slug: str
+    user_id: str
+    arguments: Dict[str, Any] = Field(default_factory=dict)
+    successful: bool = False
+    error: Optional[str] = None
+    warnings: List[str] = Field(default_factory=list)
+    data_preview: Optional[str] = None
+    turn: Optional[str] = None  # talker turn the call ran under, when known
+
+
 class StoreState(BaseModel):
     mailboxes: Dict[str, Mailbox] = Field(default_factory=dict)
     connections: Dict[str, Connection] = Field(default_factory=dict)
     disconnected_user_ids: List[str] = Field(default_factory=list)
     wire: List[WireRecord] = Field(default_factory=list)
+    audit: List[AuditRecord] = Field(default_factory=list)
     counter: int = 0
 
 
 __all__ = [
+    "AUDIT_CAP",
     "Attachment",
+    "AuditRecord",
     "CATEGORY_ALIASES",
     "Connection",
     "Contact",

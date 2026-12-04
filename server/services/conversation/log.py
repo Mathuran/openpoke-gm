@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 from html import escape, unescape
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Protocol, Tuple
@@ -10,6 +11,7 @@ from ...config import data_dir, get_settings
 from ...logging_config import logger
 from ...models import ChatMessage
 from ...utils.timezones import now_in_user_timezone
+from ...utils.turn_context import current_turn
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover - used for type checkers only
@@ -35,9 +37,14 @@ def _decode_payload(payload: str) -> str:
     return unescape(payload).replace("\\n", "\n")
 
 
-def _default_formatter(tag: str, timestamp: str, payload: str) -> str:
+def _default_formatter(
+    tag: str, timestamp: str, payload: str, attrs: Optional[Dict[str, str]] = None
+) -> str:
     encoded = _encode_payload(payload)
-    return f"<{tag} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+    # Extra attributes (source, turn) go before the timestamp; readers that only
+    # know about ``timestamp`` still parse the line.
+    extra = "".join(f' {key}="{escape(str(value), quote=True)}"' for key, value in (attrs or {}).items())
+    return f"<{tag}{extra} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
 
 
 def _resolve_working_memory_log() -> "WorkingMemoryLog":
@@ -65,9 +72,16 @@ class ConversationLog:
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("conversation log directory creation failed", extra={"error": str(exc)})
 
-    def _append(self, tag: str, payload: str) -> str:
+    def _append(self, tag: str, payload: str, **attrs: Optional[str]) -> str:
         timestamp = now_in_user_timezone("%Y-%m-%d %H:%M:%S")
-        entry = self._formatter(tag, timestamp, str(payload))
+        attributes = {key: str(value) for key, value in attrs.items() if value}
+        turn = current_turn()
+        if turn:
+            attributes["turn"] = turn
+        # Sub-second wall clock, so the activity feed can order lines against
+        # LLM calls and tool calls; the transcript never renders it.
+        attributes["at"] = f"{time.time():.6f}"
+        entry = self._formatter(tag, timestamp, str(payload), attributes)
         with self._lock:
             try:
                 with self._path.open("a", encoding="utf-8") as handle:
@@ -82,6 +96,13 @@ class ConversationLog:
         return timestamp
 
     def _parse_line(self, line: str) -> Optional[Tuple[str, str, str]]:
+        parsed = self._parse_line_attrs(line)
+        if parsed is None:
+            return None
+        tag, attributes, payload = parsed
+        return tag, attributes.get("timestamp", ""), payload
+
+    def _parse_line_attrs(self, line: str) -> Optional[Tuple[str, Dict[str, str], str]]:
         stripped = line.strip()
         if not stripped.startswith("<") or "</" not in stripped:
             return None
@@ -102,12 +123,11 @@ class ConversationLog:
             return None
         payload = stripped[open_end + 1 : close_start]
         attributes: Dict[str, str] = {
-            match.group(1): match.group(2) for match in _ATTR_PATTERN.finditer(attr_string)
+            match.group(1): unescape(match.group(2)) for match in _ATTR_PATTERN.finditer(attr_string)
         }
-        timestamp = attributes.get("timestamp", "")
-        return tag, timestamp, _decode_payload(payload)
+        return tag, attributes, _decode_payload(payload)
 
-    def iter_entries(self) -> Iterator[Tuple[str, str, str]]:
+    def _read_lines(self) -> List[str]:
         with self._lock:
             try:
                 lines = self._path.read_text(encoding="utf-8").splitlines()
@@ -118,8 +138,19 @@ class ConversationLog:
                     "conversation log read failed", extra={"error": str(exc), "path": str(self._path)}
                 )
                 raise
-        for line in lines:
+        return lines
+
+    def iter_entries(self) -> Iterator[Tuple[str, str, str]]:
+        for line in self._read_lines():
             item = self._parse_line(line)
+            if item is not None:
+                yield item
+
+    def iter_records(self) -> Iterator[Tuple[str, Dict[str, str], str]]:
+        """Like ``iter_entries`` but with every attribute (timestamp, source, turn)."""
+
+        for line in self._read_lines():
+            item = self._parse_line_attrs(line)
             if item is not None:
                 yield item
 
@@ -137,8 +168,11 @@ class ConversationLog:
         timestamp = self._append("user_message", content)
         self._working_memory_log.append_entry("user_message", content, timestamp)
 
-    def record_agent_message(self, content: str) -> None:
-        timestamp = self._append("agent_message", content)
+    def record_agent_message(self, content: str, source: Optional[str] = None) -> None:
+        """Record a non-user inbound event; ``source`` is the inbox event kind
+        (agent, watcher, trigger, heartbeat). Old lines have no source."""
+
+        timestamp = self._append("agent_message", content, source=source)
         self._working_memory_log.append_entry("agent_message", content, timestamp)
 
     def record_reply(self, content: str) -> None:
