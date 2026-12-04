@@ -70,7 +70,9 @@ class Settings(BaseModel):
     composio_gmail_auth_config_id: Optional[str] = Field(default=os.getenv("COMPOSIO_GMAIL_AUTH_CONFIG_ID"))
     composio_api_key: Optional[str] = Field(default=os.getenv("COMPOSIO_API_KEY"))
 
-    # Gmail backend: "composio" (real Gmail) or "mock" (local Gmail clone in server/services/mocked_gmail)
+    # Gmail backend from the environment: "composio" (real Gmail) or "mock" (local Gmail clone in
+    # server/services/mocked_gmail). Only the startup default: the live choice is made in the Settings
+    # modal and read through `gmail_is_mock` / services.runtime_settings (stored value, else this env).
     gmail_backend: str = Field(default=os.getenv("OPENPOKE_GMAIL_BACKEND", "composio").strip().lower())
     mock_gmail_user_email: str = Field(default=os.getenv("MOCK_GMAIL_USER_EMAIL", "me@openpoke.test"))
     mock_gmail_user_name: str = Field(default=os.getenv("MOCK_GMAIL_USER_NAME", "OpenPoke Tester"))
@@ -107,8 +109,15 @@ class Settings(BaseModel):
 
     @property
     def gmail_is_mock(self) -> bool:
-        """True when Gmail calls go to the local mock inbox instead of Composio."""
-        return self.gmail_backend == "mock"
+        """True when Gmail calls go to the local mock inbox instead of Composio.
+
+        Reads the runtime store on every access (stored value, else OPENPOKE_GMAIL_BACKEND, else
+        "composio") rather than this instance's cached copy of the env, so the Settings modal can
+        switch backends without a restart.
+        """
+        from .services.runtime_settings import get_gmail_backend
+
+        return get_gmail_backend() == "mock"
 
     @property
     def summarization_enabled(self) -> bool:

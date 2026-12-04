@@ -12,6 +12,7 @@ from .logging_config import configure_logging, logger
 from .routes import api_router
 from .services import get_important_email_watcher, get_trigger_scheduler
 from .services.gmail import prepare_gmail_backend
+from .services.mocked_gmail.routes import router as mock_gmail_router
 
 
 # Register global exception handlers for consistent error responses across the API
@@ -65,10 +66,8 @@ app.add_middleware(
 register_exception_handlers(app)
 app.include_router(api_router)
 
-if _settings.gmail_is_mock:
-    from .services.mocked_gmail.routes import router as mock_gmail_router
-
-    app.include_router(mock_gmail_router, prefix="/api/v1")
+# Always mounted: the backend is a runtime setting, so the mock routes must exist before it is switched on.
+app.include_router(mock_gmail_router, prefix="/api/v1")
 
 
 @app.on_event("startup")
