@@ -125,7 +125,7 @@ TOOL_SCHEMAS += [
         "type": "function",
         "function": {
             "name": "update_memory",
-            "description": "Edit your own core memory. section 'user' holds durable facts, preferences and standing instructions about the user (2 KB cap). section 'identity' holds your own voice, values and what you push back on (1 KB cap). op 'add' appends a line, 'replace' takes 'old text => new text', 'remove' deletes the given text. Every edit needs a reason and is audited.",
+            "description": "Edit your own core memory. section 'user' holds durable facts, preferences and standing instructions about the user (2 KB cap). section 'identity' holds your own voice, values and what you push back on (1 KB cap); identity edits that contradict your original identity are rolled back. op 'add' appends a line, 'replace' takes 'old text => new text', 'remove' deletes the given text. Every edit needs a reason and is audited.",
             "parameters": {
                 "type": "object",
                 "properties": {

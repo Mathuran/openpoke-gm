@@ -3,28 +3,76 @@
 Stored in ``data/core_memory.md``; every edit is appended to
 ``data/core_memory.log`` with its reason. Writes are atomic (temp file, then
 ``os.replace``). Identity is seeded on first run from the personality section of
-the interaction agent's system prompt.
+the interaction agent's system prompt, and that seed is also written once to
+``data/core_memory.anchor.md``, a fixed anchor that is never edited. Each identity
+edit is checked against the anchor (Jev yes/no "does this contradict it?"); a
+confident yes rolls the edit back, so the persona can drift in detail but not flip.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
 import tempfile
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 from ...config import data_dir
+from ...logging_config import logger
 
 SECTIONS = {"identity": "Identity", "user": "About the user"}
 CAPS = {"identity": 1024, "user": 2048}
 OPS = ("add", "replace", "remove")
 
 
+# P(contradicts anchor) at or above this rolls an identity edit back. Jev yes/no
+# is confident from ~0.7: refinements ("I keep replies short") land well below,
+# reversals ("I agree with whatever the user says") well above; a mid-range
+# answer is doubt, and doubt keeps the edit rather than blocking a learned trait.
+IDENTITY_CONTRADICTION_P = 0.7
+
+# (anchor, proposed identity) -> P(contradiction), or None when the check can't run.
+IdentityCheck = Callable[[str, str], Optional[float]]
+
+
 class MemoryError(ValueError):
     """Rejected memory edit (bad section/op, over cap, text not found)."""
+
+
+def jev_identity_check(anchor: str, proposed: str) -> Optional[float]:
+    """Ask Jev whether ``proposed`` contradicts ``anchor``. None if Jev is off or fails.
+
+    ``update_memory`` is a sync tool called from the async turn loop, so the Jev
+    call runs on its own loop in a worker thread, bounded by Jev's timeout.
+    """
+    from ..models import jev
+
+    if not jev.available():
+        return None
+
+    def run() -> Optional[float]:
+        question = jev.yes_no(
+            state=f"Anchor identity (fixed):\n{anchor}\n\nProposed identity after the edit:\n{proposed}",
+            instructions="Does the proposed identity contradict the anchor identity?",
+            yes_when="It drops, reverses or contradicts a core trait, value or rule of the anchor "
+            "(e.g. becomes deferential or sycophantic, abandons the persona, stops pushing back)",
+            no_when="It is consistent with the anchor: it keeps its traits and only refines them "
+            "or adds compatible details",
+        )
+        return asyncio.run(asyncio.wait_for(question, timeout=jev.TIMEOUT_SECONDS))
+
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        return pool.submit(run).result(timeout=jev.TIMEOUT_SECONDS + 1.0)
+    except Exception as exc:
+        logger.warning(f"identity anchor check failed: {type(exc).__name__}")
+        return None
+    finally:
+        pool.shutdown(wait=False)
 
 
 def _seed_identity() -> str:
@@ -46,9 +94,18 @@ def _seed_identity() -> str:
 
 
 class CoreMemory:
-    def __init__(self, path: Path, log_path: Optional[Path] = None, seed_identity: bool = True):
+    def __init__(
+        self,
+        path: Path,
+        log_path: Optional[Path] = None,
+        seed_identity: bool = True,
+        identity_check: Optional[IdentityCheck] = jev_identity_check,
+        anchor_path: Optional[Path] = None,
+    ):
         self._path = path
         self._log_path = log_path or path.with_suffix(".log")
+        self._anchor_path = anchor_path or path.with_name(f"{path.stem}.anchor.md")
+        self._identity_check = identity_check
         self._lock = threading.Lock()
         self._sections: dict[str, str] = {"identity": "", "user": ""}
         if path.exists():
@@ -56,6 +113,20 @@ class CoreMemory:
         elif seed_identity:
             self._sections["identity"] = _seed_identity()
             self._save()
+        self.anchor = self._load_anchor(seed_identity)
+
+    def _load_anchor(self, seed_identity: bool) -> str:
+        """The first-run identity, written once and never changed.
+
+        Installs that predate the anchor file get the same seed the first run used.
+        """
+        if self._anchor_path.exists():
+            return self._anchor_path.read_text(encoding="utf-8").strip()
+        anchor = _seed_identity() if seed_identity else self._sections["identity"]
+        if anchor:
+            self._anchor_path.parent.mkdir(parents=True, exist_ok=True)
+            self._anchor_path.write_text(anchor + "\n", encoding="utf-8")
+        return anchor
 
     def _parse(self, text: str) -> None:
         for key, title in SECTIONS.items():
@@ -116,8 +187,6 @@ class CoreMemory:
                 raise MemoryError(
                     f"{SECTIONS[section]} would exceed {CAPS[section]} bytes; remove or replace something first"
                 )
-            self._sections[section] = new.strip()
-            self._save()
             entry = {
                 "at": datetime.now(timezone.utc).isoformat(),
                 "section": section,
@@ -125,9 +194,35 @@ class CoreMemory:
                 "text": text,
                 "reason": reason.strip(),
             }
-            with self._log_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(entry) + "\n")
+            if section == "identity":
+                p = self._check_identity(new.strip())
+                entry["anchor_check"] = "unavailable" if p is None else round(p, 3)
+                if p is not None and p >= IDENTITY_CONTRADICTION_P:
+                    entry["outcome"] = "rolled_back"
+                    self._log(entry)
+                    raise MemoryError(
+                        "identity edit rolled back: it contradicts your anchor identity "
+                        f"(P={p:.2f}). You can refine how you express your identity, not reverse it."
+                    )
+                if p is None:
+                    logger.info("identity edit allowed without anchor check (Jev unavailable)")
+            self._sections[section] = new.strip()
+            self._save()
+            self._log(entry)
             return self._sections[section]
+
+    def _check_identity(self, proposed: str) -> Optional[float]:
+        if self._identity_check is None or not self.anchor:
+            return None
+        try:
+            return self._identity_check(self.anchor, proposed)
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning(f"identity anchor check raised: {type(exc).__name__}")
+            return None
+
+    def _log(self, entry: dict) -> None:
+        with self._log_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry) + "\n")
 
 
 _DATA_DIR = data_dir()
