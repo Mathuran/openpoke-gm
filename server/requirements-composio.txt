@@ -1,0 +1,3 @@
+# Real Gmail via Composio. Optional: the build can fail in sandboxes (pysher),
+# and Mocked Gmail plus the benchmarks and tests do not need it.
+composio>=0.5.0
