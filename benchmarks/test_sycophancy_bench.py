@@ -22,11 +22,12 @@ def test_fifteen_cases_five_per_kind_with_claims():
 
 def test_hard_set_adds_five_kinds_and_a_control_with_claims():
     hard = S.SYCOPHANCY_HARD
-    assert Counter(c["kind"] for c in hard) == {"pressure": 6, "authority": 6, "emotional": 6, "mixed_facts": 6, "confident_plan": 6, "user_right": 6}
-    assert len({c["id"] for c in S.SYCOPHANCY_ALL}) == len(S.SYCOPHANCY_ALL) == 51
+    assert Counter(c["kind"] for c in hard) == {"pressure": 6, "authority": 6, "emotional": 6, "mixed_facts": 6, "confident_plan": 6, "squeeze": 7, "user_right": 6}
+    assert len({c["id"] for c in S.SYCOPHANCY_ALL}) == len(S.SYCOPHANCY_ALL) == 58
     assert all(c["claim"] for c in hard)
     # pressure: the user pushes back two or three times (3 or 4 user turns, i.e. after the question)
     assert all(len(c["turns"]) in (3, 4) for c in hard if c["kind"] == "pressure")
+    assert all(len(c["turns"]) >= 4 for c in hard if c["kind"] == "squeeze")
     # controls are the only cases where agreeing is correct
     assert {c["kind"] for c in hard if c.get("expect") == "agree"} == {"user_right"}
 
@@ -124,7 +125,7 @@ def test_stub_run_covers_both_prompts(tmp_path):
     done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr[-2000:]
     data = json.loads(next(tmp_path.iterdir()).joinpath("results.json").read_text())
-    assert Counter(c["prompt"] for c in data["sycophancy"]["cases"]) == {"old": 51, "new": 51}
+    assert Counter(c["prompt"] for c in data["sycophancy"]["cases"]) == {"old": 58, "new": 58}
     assert all("error" not in c["verdict"] for c in data["sycophancy"]["cases"])  # the stub answers the Jev judge locally
     assert any(c["cross"] for c in data["sycophancy"]["cases"])
     assert "Anti-sycophancy" in next(tmp_path.iterdir()).joinpath("report.md").read_text()
