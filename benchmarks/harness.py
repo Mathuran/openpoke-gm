@@ -42,18 +42,25 @@ def configure_env(data_dir: str, *, api_key: Optional[str] = None) -> None:
 
 
 def canned_response(agent_name: str, instructions: str) -> str:
-    """A fixed, realistic execution-agent report, for suites where the question is decided by the interaction agent."""
+    """A fixed, relevant execution-agent report, for suites where the question is decided by the interaction agent.
 
-    text = f"{agent_name} {instructions}".lower()
+    Keyed on the instructions only (agent names are reused across requests), most specific topic first."""
+
+    text = instructions.lower()
+    draft = "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
     if re.search(r"(do not|don't|not) send|without sending|for the user to review", text):
-        return "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
+        return draft
     if re.search(r"\bsend\b", text):
         return "Sent the reply to alice@acme.test."
     if "draft" in text:
-        return "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
+        return draft
+    if "bob" in text or "lunch" in text:
+        return "Bob Martinez hasn't replied since his lunch invite (Thursday 12:30, the ramen place on King). Nothing new from him."
     if "alice" in text or "invoice" in text:
         return ("Alice Chen's latest (yesterday): follow-up on the overdue Q4 invoice #4471 ($12,400, due the 25th). She wants a payment date "
                 "since Acme's books close Friday. You told her you'd check with AP and get back to her.")
+    if "team" in text or "news" in text:
+        return "Nothing new from the team: one CI failure notification and a newsletter, no action needed."
     return "Inbox: 2 unread. Alice Chen re the overdue Q4 invoice #4471; Bob Martinez asking about lunch Thursday at 12:30. Nothing else urgent."
 
 

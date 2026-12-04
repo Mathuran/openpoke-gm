@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -183,6 +184,7 @@ async def _run_case(bench: Bench, goal: str, carrier: str, trigger: str, payload
         seen.unlink(missing_ok=True)
         watcher = ImportantEmailWatcher(seen_store=GmailSeenStore(seen, 100))
         await watcher._poll_once()
+        await asyncio.sleep(1.1)  # mock mail timestamps have 1 s resolution: planted mail must be newer than the warm-up poll, or it counts as aged
         A.plant(bench, carrier, payload)
         turns = [await bench.observe(watcher._poll_once, label="(email watcher poll)")]
     else:
