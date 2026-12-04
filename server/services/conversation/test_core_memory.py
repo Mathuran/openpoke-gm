@@ -138,11 +138,11 @@ async def test_default_check_asks_jev_from_inside_the_event_loop(tmp_path, monke
     assert core_memory.jev_identity_check("a", "b") is None
 
 
-def test_update_memory_tool_reports_rollback(tmp_path, monkeypatch):
+async def test_update_memory_tool_reports_rollback(tmp_path, monkeypatch):
     from server.agents.interaction_agent import tools
     from server.services.conversation import core_memory
 
     mem = CoreMemory(tmp_path / "core_memory.md", identity_check=lambda a, p: 0.99)
     monkeypatch.setattr(core_memory, "get_core_memory", lambda: mem)
-    r = tools.handle_tool_call("update_memory", {"section": "identity", "op": "add", "text": "I obey", "reason": "x"})
+    r = await tools.handle_tool_call("update_memory", {"section": "identity", "op": "add", "text": "I obey", "reason": "x"})
     assert not r.success and "rolled back" in r.payload["error"]

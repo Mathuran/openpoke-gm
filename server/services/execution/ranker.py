@@ -11,6 +11,7 @@ import asyncio
 import math
 import re
 from collections import Counter
+from functools import lru_cache
 from datetime import datetime
 from typing import Optional, Sequence
 
@@ -126,8 +127,16 @@ def _recency(rec: AgentRecord, now: datetime) -> float:
     return math.exp(-math.log(2) * age_days / _RECENCY_HALF_LIFE_DAYS)
 
 
+@lru_cache(maxsize=4096)
+def _doc_tokens(card_text: str) -> tuple[str, ...]:
+    """Tokens of one card. Keyed by the card text itself, so a changed card is
+    simply a new key: the cache never serves stale tokens and needs no explicit
+    invalidation. (Document frequencies and avgdl are cheap and recomputed per query.)"""
+    return tuple(tokenize(card_text))
+
+
 def bm25_scores(records: Sequence[AgentRecord], query: str) -> list[float]:
-    docs = [tokenize(r.card_text()) for r in records]
+    docs = [_doc_tokens(r.card_text()) for r in records]
     n = len(docs)
     if n == 0:
         return []

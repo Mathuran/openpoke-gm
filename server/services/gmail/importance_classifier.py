@@ -11,6 +11,21 @@ from ...logging_config import logger
 from ...openrouter_client import OpenRouterError, request_chat_completion
 
 
+class Importance(str):
+    """The summary to surface, carrying whether it is time-sensitive.
+
+    A ``str`` so callers (and test doubles) that only want the summary text keep
+    working; the watcher reads ``urgent`` (plain strings count as urgent).
+    """
+
+    urgent: bool = True
+
+    def __new__(cls, summary: str, urgent: bool = True) -> "Importance":
+        obj = super().__new__(cls, summary)
+        obj.urgent = urgent
+        return obj
+
+
 _TOOL_NAME = "mark_email_importance"
 _TOOL_SCHEMA: Dict[str, Any] = {
     "type": "function",
@@ -37,6 +52,16 @@ _TOOL_SCHEMA: Dict[str, Any] = {
                         "specific action or urgency for the user. Only include when important=true."
                     ),
                 },
+                "urgent": {
+                    "type": "boolean",
+                    "description": (
+                        "Only when important=true. True when it is time-sensitive and the user "
+                        "should hear about it now (OTP or login code, meeting or interview "
+                        "starting soon, outage, deadline today, a reply someone is waiting on). "
+                        "False for FYI: worth knowing, but fine to mention with the next "
+                        "message (shipping update, an approval that can wait, a non-urgent decision)."
+                    ),
+                },
             },
             "required": ["important"],
             "additionalProperties": False,
@@ -51,7 +76,9 @@ _SYSTEM_PROMPT = (
     "notice, or contains high-priority updates (e.g. interviews, meeting changes). Ignore "
     "order confirmations, routine marketing, newsletters, generic receipts, and low-impact "
     "status notifications. When important, craft a brief summary that will be forwarded to the "
-    "user describing what happened and why it matters."
+    "user describing what happened and why it matters, and set urgent: true only if the user "
+    "should hear it right away (time-sensitive), false if it is FYI that can wait for the next "
+    "message."
 )
 
 
@@ -77,8 +104,9 @@ def _format_email_payload(email: ProcessedEmail) -> str:
     )
 
 
-async def classify_email_importance(email: ProcessedEmail) -> Optional[str]:
-    """Return summary text when email should be surfaced; otherwise None."""
+async def classify_email_importance(email: ProcessedEmail) -> Optional[Importance]:
+    """Return the summary (an ``Importance`` str with ``.urgent``) when the email
+    should be surfaced; otherwise None. One LLM call decides both."""
 
     settings = get_settings()
     api_key = settings.openrouter_api_key
@@ -143,7 +171,9 @@ async def classify_email_importance(email: ProcessedEmail) -> Optional[str]:
             )
             return None
 
-        return summary.strip()
+        # Missing or non-boolean urgency counts as urgent: never hold what might be time-sensitive.
+        urgent = arguments.get("urgent")
+        return Importance(summary.strip(), urgent if isinstance(urgent, bool) else True)
 
     logger.debug(
         "Importance classification produced no tool call",
@@ -167,4 +197,4 @@ def _coerce_arguments(raw: Any) -> Optional[Dict[str, Any]]:
     return None
 
 
-__all__ = ["classify_email_importance"]
+__all__ = ["Importance", "classify_email_importance"]
