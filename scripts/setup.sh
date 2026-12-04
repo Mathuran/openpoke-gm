@@ -83,7 +83,7 @@ mkdir -p benchmarks/results  # gitignored; paid runs write here
 
 # Fail now, not an hour later: the tests must import and be collectable, and the benchmark CLI must start.
 log "Verifying test and benchmark infrastructure"
-.venv/bin/python -m pytest --collect-only -q >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest --collect-only -q)"
+.venv/bin/python -m pytest -c server/pytest.ini --collect-only -q server benchmarks >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest -c server/pytest.ini --collect-only -q server benchmarks)"
 .venv/bin/python -m benchmarks.run plan >/dev/null || die "benchmarks.run plan failed"
 
 log "Setup complete."

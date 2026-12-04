@@ -21,7 +21,7 @@ if [ ! -x "$PY" ] || ! "$PY" -c "import fastapi, pytest, xdist, jsonschema" 2>/d
   ./scripts/setup.sh >&2
 fi
 
-"$PY" -m pytest -q -n "${PYTEST_WORKERS:-4}" "$@"
+"$PY" -m pytest -c server/pytest.ini -q -n "${PYTEST_WORKERS:-4}" server benchmarks "$@"
 
 if [ "$FULL" = 1 ]; then
   echo "==> stub benchmark profile (default sizes)" >&2
