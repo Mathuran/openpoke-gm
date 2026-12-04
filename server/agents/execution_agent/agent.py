@@ -1,9 +1,11 @@
 """Execution Agent implementation."""
 
+import os
+from html import escape
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 
-from ...services.execution import get_execution_agent_logs
+from ...services.execution import get_agent_directory, get_execution_agent_logs, split_aliases
 from ...logging_config import logger
 
 
@@ -29,6 +31,20 @@ You have access to Gmail tools to help complete your tasks. When given instructi
 Be thorough, accurate, and efficient in your execution."""
 
 
+ALIASES_INSTRUCTION = """
+
+# Aliases
+End your final response with one last line of the form
+`ALIASES: word, word, word` giving 3-8 short words or phrases someone might use to refer
+to this task later (people, companies, topics, synonyms). This line is removed before
+anyone sees your response."""
+
+
+# Context window: the agent sees its card plus its last N log entries.
+# OPENPOKE_HISTORY_WINDOW=0 restores the old whole-log behaviour.
+HISTORY_WINDOW = int(os.getenv("OPENPOKE_HISTORY_WINDOW", "40"))
+
+
 class ExecutionAgent:
     """Manages state and history for an execution agent."""
 
@@ -36,7 +52,8 @@ class ExecutionAgent:
     def __init__(
         self,
         name: str,
-        conversation_limit: Optional[int] = None
+        conversation_limit: Optional[int] = None,
+        history_window: Optional[int] = None,
     ):
         """
         Initialize an execution agent.
@@ -47,6 +64,7 @@ class ExecutionAgent:
         """
         self.name = name
         self.conversation_limit = conversation_limit
+        self.history_window = HISTORY_WINDOW if history_window is None else history_window
         self._log_store = get_execution_agent_logs()
 
     # Generate system prompt template with agent name and purpose derived from name
@@ -57,43 +75,60 @@ class ExecutionAgent:
         return SYSTEM_PROMPT_TEMPLATE.format(
             agent_name=self.name,
             agent_purpose=agent_purpose
-        )
+        ) + ALIASES_INSTRUCTION
 
-    # Combine base system prompt with conversation history, applying conversation limits
+    # Combine base prompt with the agent's card and a window of recent log entries
     def build_system_prompt_with_history(self) -> str:
-        """
-        Build system prompt including agent history.
-
-        Returns:
-            System prompt with embedded history transcript
-        """
+        """System prompt + card + the last ``history_window`` log entries."""
         base_prompt = self.build_system_prompt()
+        entries = list(self._log_store.iter_entries(self.name))
 
-        # Load history transcript
-        transcript = self._log_store.load_transcript(self.name)
+        if self.conversation_limit and self.conversation_limit > 0:
+            # Legacy: keep entries from the Nth-last request onward.
+            starts = [i for i, (tag, _, _) in enumerate(entries) if tag == "agent_request"]
+            if len(starts) > self.conversation_limit:
+                entries = entries[starts[-self.conversation_limit]:]
 
-        if transcript:
-            # Apply conversation limit if needed
-            if self.conversation_limit and self.conversation_limit > 0:
-                # Parse entries and limit them
-                lines = transcript.split('\n')
-                request_count = sum(1 for line in lines if '<agent_request' in line)
+        hidden = 0
+        if self.history_window and len(entries) > self.history_window:
+            hidden = len(entries) - self.history_window
+            entries = entries[-self.history_window:]
 
-                if request_count > self.conversation_limit:
-                    # Find where to cut
-                    kept_requests = 0
-                    cutoff_index = len(lines)
-                    for i in range(len(lines) - 1, -1, -1):
-                        if '<agent_request' in lines[i]:
-                            kept_requests += 1
-                            if kept_requests == self.conversation_limit:
-                                cutoff_index = i
-                                break
-                    transcript = '\n'.join(lines[cutoff_index:])
+        sections = [base_prompt]
+        card = self._render_card()
+        if card:
+            sections.append(f"# About This Agent\n\n{card}")
+        if entries:
+            lines = []
+            if hidden:
+                lines.append(
+                    f"({hidden} earlier entries not shown; use search_agent_history to look them up.)"
+                )
+            for tag, ts, payload in entries:
+                body = escape(payload, quote=False)
+                lines.append(f'<{tag} timestamp="{ts}">{body}</{tag}>' if ts else f"<{tag}>{body}</{tag}>")
+            sections.append("# Execution History\n\n" + "\n".join(lines))
+        return "\n\n".join(sections)
 
-            return f"{base_prompt}\n\n# Execution History\n\n{transcript}"
-
-        return base_prompt
+    def _render_card(self) -> str:
+        try:
+            rec = get_agent_directory().get(self.name)
+        except Exception:  # pragma: no cover - defensive
+            return ""
+        if rec is None:
+            return ""
+        parts = []
+        if rec.description:
+            parts.append(f"First task: {rec.description}")
+        if rec.summary:
+            parts.append(f"Latest result: {rec.summary}")
+        if rec.entities:
+            parts.append("Known entities: " + ", ".join(rec.entities[:10]))
+        if rec.aliases:
+            parts.append("Aliases: " + ", ".join(rec.aliases))
+        if parts:
+            parts.append(f"Used {rec.use_count} times; created {rec.created_at.date().isoformat()}.")
+        return "\n".join(parts)
 
     # Format current instruction as user message for LLM consumption
     def build_messages_for_llm(self, current_instruction: str) -> List[Dict[str, str]]:
@@ -113,7 +148,8 @@ class ExecutionAgent:
     # Log the agent's final response to the execution log store
     def record_response(self, response: str) -> None:
         """Record agent's response to the log."""
-        self._log_store.record_agent_response(self.name, response)
+        clean, _ = split_aliases(response)
+        self._log_store.record_agent_response(self.name, clean)
 
     # Log tool invocation and results with truncated content for readability
     def record_tool_execution(self, tool_name: str, arguments: str, result: str) -> None:
