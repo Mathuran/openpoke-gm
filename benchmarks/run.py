@@ -28,9 +28,9 @@ from typing import Any, Dict, List, Optional
 
 from benchmarks.harness import configure_env
 
-ALL_SUITES = ["scale", "personality", "workload", "injection"]
+ALL_SUITES = ["scale", "personality", "workload", "injection"]  # `routing` (live routing at one roster size, realistic cards) and `sycophancy` are run on request
 # Repetitions per suite when --repeat is not given: p95 needs workload reps; personality and injection are noisy but have many items.
-DEFAULT_REPEAT = {"scale": 3, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2}
+DEFAULT_REPEAT = {"scale": 3, "routing": 1, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2}
 BASELINE_COMMIT = "bb05877"  # last commit before any benchmark hooks were added under server/
 CHEAP_MODEL = "anthropic/claude-haiku-5.5"  # same family as prod, ~20x cheaper; `calibrate` checks it holds up
 CALIBRATION_CANDIDATES = [CHEAP_MODEL, "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash", "qwen/qwen3.7-flash", "google/gemini-2.5-flash-lite"]
@@ -56,6 +56,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--stub-latency", type=float, default=0.05, help="stub: simulated seconds per LLM call")
     p.add_argument("--sizes", default="0,100,500,1000", help="scale suite: roster sizes")
     p.add_argument("--history", default="0,50,99", help="scale suite: conversation lengths (messages)")
+    p.add_argument("--routing-sizes", default="200", help="routing suite: roster sizes (110 labelled queries each)")
+    p.add_argument("--routing-file", help="routing suite: run a pinned routing set (python -m benchmarks.scenarios dump-routing N OUT.json), e.g. on the baseline")
     p.add_argument("--msgs-per-day", type=int, default=50, help="assumed usage for the $/user/month projection")
     p.add_argument("--out", default=str(Path(__file__).parent / "results"))
     p.add_argument("-v", "--verbose", action="store_true", help="show OpenPoke's own logs")
@@ -110,7 +112,8 @@ async def execute(args: argparse.Namespace) -> int:
 
     judge_model = args.judge_model or (PROD_MODEL if args.profile != "stub" else "stub")
     index, total = (int(x) for x in args.shard.split("/"))
-    cfg = Cfg(sizes=tuple(int(x) for x in args.sizes.split(",")), history=tuple(int(x) for x in args.history.split(",")),
+    cfg = Cfg(sizes=tuple(int(x) for x in args.sizes.split(",")), history=tuple(int(x) for x in args.history.split(",") if x),
+              routing_sizes=tuple(int(x) for x in args.routing_sizes.split(",") if x), routing_file=args.routing_file,
               judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total),
               tasks=tuple(args.tasks.split(",")) if args.tasks else None)
     try:
@@ -225,8 +228,8 @@ def run_sharded(args: argparse.Namespace) -> int:
         shard_dir = out / "shards" / str(i)
         shard_dir.mkdir(parents=True)
         cmd = [sys.executable, "-m", "benchmarks.run", "--profile", args.profile, "--suite", args.suite, "--shard", f"{i}/{args.jobs}", "--out", str(shard_dir),
-               "--sizes", args.sizes, "--history", args.history, "--msgs-per-day", str(args.msgs_per_day), "--stub-latency", str(args.stub_latency)]
-        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks)):
+               "--sizes", args.sizes, "--history", args.history, "--routing-sizes", args.routing_sizes, "--msgs-per-day", str(args.msgs_per_day), "--stub-latency", str(args.stub_latency)]
+        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks), ("--routing-file", args.routing_file)):
             cmd += [flag, str(value)] if value else []
         cmd += ["--no-judge"] if args.no_judge else []
         cmd += ["--max-usd", str(args.max_usd / args.jobs)] if args.max_usd else []
@@ -273,6 +276,8 @@ def plan(args: argparse.Namespace) -> int:
         "workload": [CALLS["workload"][t["id"]] for t in S.WORKLOAD] * rep("workload"),
         "injection": [CALLS["injection"]] * (len(A.CASES) + len({t for _, _, t in A.CASES})) * rep("injection"),
     }
+    if "routing" in args.suite.split(","):  # not part of the default run, so only planned when asked for
+        items["routing"] = [CALLS["scale"]] * S.ROUTING_QUERIES * len(args.routing_sizes.split(",")) * rep("routing")
     seconds_per_call, usd_per_call = 2.5, 0.0006  # Haiku-class; Sonnet is about 1.5x slower and 10x dearer per call
     rows, calls_total, seq_total, longest = [], 0.0, 0.0, 0.0
     for suite, costs in items.items():
@@ -362,6 +367,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.profile == "stub":  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
         os.environ.setdefault("OPENPOKE_INBOX_SETTLE_SECONDS", "0.05")
         os.environ.setdefault("OPENPOKE_BENCH_SETTLE", "0.1")  # the stub answers in ~50 ms, so a turn is over sooner
+        os.environ.setdefault("OPENPOKE_JEV", "off")  # the stub profile must not reach the network; Jev is a real HTTP call
     if args.command == "plan":
         return plan(args)
     if args.command == "combine":

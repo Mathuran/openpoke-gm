@@ -1,0 +1,2957 @@
+{
+ "n": 200,
+ "cards": [
+  {
+   "name": "Hiring Elif Seoul",
+   "request": "handle the hiring for Elif in Seoul",
+   "response": "Finished the hiring task for Elif (Seoul). Last contact: elif@seoul.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Elif in Seoul",
+   "age_days": 4
+  },
+  {
+   "name": "Flight Tara Lima",
+   "request": "handle the flight for Tara in Lima",
+   "response": "Finished the flight task for Tara (Lima). Last contact: tara@lima.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Tara in Lima",
+   "age_days": 0
+  },
+  {
+   "name": "Lease Noor Perth",
+   "request": "handle the lease for Noor in Perth",
+   "response": "Finished the lease task for Noor (Perth). Last contact: noor@perth.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Noor in Perth",
+   "age_days": 3
+  },
+  {
+   "name": "Onboarding Iris Perth",
+   "request": "handle the onboarding for Iris in Perth",
+   "response": "Finished the onboarding task for Iris (Perth). Last contact: iris@perth.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Iris in Perth",
+   "age_days": 10
+  },
+  {
+   "name": "Restaurant Kira Perth",
+   "request": "handle the restaurant for Kira in Perth",
+   "response": "Finished the restaurant task for Kira (Perth). Last contact: kira@perth.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Kira in Perth",
+   "age_days": 0
+  },
+  {
+   "name": "Onboarding Bruno Austin",
+   "request": "handle the onboarding for Bruno in Austin",
+   "response": "Finished the onboarding task for Bruno (Austin). Last contact: bruno@austin.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Bruno in Austin",
+   "age_days": 10
+  },
+  {
+   "name": "Flight Chen Perth",
+   "request": "handle the flight for Chen in Perth",
+   "response": "Finished the flight task for Chen (Perth). Last contact: chen@perth.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Chen in Perth",
+   "age_days": 8
+  },
+  {
+   "name": "Lease Alice Seoul",
+   "request": "handle the lease for Alice in Seoul",
+   "response": "Finished the lease task for Alice (Seoul). Last contact: alice@seoul.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Alice in Seoul",
+   "age_days": 3
+  },
+  {
+   "name": "Invoice Gita Perth",
+   "request": "handle the invoice for Gita in Perth",
+   "response": "Finished the invoice task for Gita (Perth). Last contact: gita@perth.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Gita in Perth",
+   "age_days": 5
+  },
+  {
+   "name": "Onboarding Iris Seoul",
+   "request": "handle the onboarding for Iris in Seoul",
+   "response": "Finished the onboarding task for Iris (Seoul). Last contact: iris@seoul.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Iris in Seoul",
+   "age_days": 2
+  },
+  {
+   "name": "Offsite Tara Perth",
+   "request": "handle the offsite for Tara in Perth",
+   "response": "Finished the offsite task for Tara (Perth). Last contact: tara@perth.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Tara in Perth",
+   "age_days": 11
+  },
+  {
+   "name": "Onboarding Liam Oslo",
+   "request": "handle the onboarding for Liam in Oslo",
+   "response": "Finished the onboarding task for Liam (Oslo). Last contact: liam@oslo.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Liam in Oslo",
+   "age_days": 0
+  },
+  {
+   "name": "Hiring Alice Seoul",
+   "request": "handle the hiring for Alice in Seoul",
+   "response": "Finished the hiring task for Alice (Seoul). Last contact: alice@seoul.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Alice in Seoul",
+   "age_days": 11
+  },
+  {
+   "name": "Lease Kira Seoul",
+   "request": "handle the lease for Kira in Seoul",
+   "response": "Finished the lease task for Kira (Seoul). Last contact: kira@seoul.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Kira in Seoul",
+   "age_days": 9
+  },
+  {
+   "name": "Contract Mina Perth",
+   "request": "handle the contract for Mina in Perth",
+   "response": "Finished the contract task for Mina (Perth). Last contact: mina@perth.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Mina in Perth",
+   "age_days": 7
+  },
+  {
+   "name": "Restaurant Hugo Lisbon",
+   "request": "handle the restaurant for Hugo in Lisbon",
+   "response": "Finished the restaurant task for Hugo (Lisbon). Last contact: hugo@lisbon.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Hugo in Lisbon",
+   "age_days": 9
+  },
+  {
+   "name": "Flight Gita Lima",
+   "request": "handle the flight for Gita in Lima",
+   "response": "Finished the flight task for Gita (Lima). Last contact: gita@lima.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Gita in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Hiring Priya Lisbon",
+   "request": "handle the hiring for Priya in Lisbon",
+   "response": "Finished the hiring task for Priya (Lisbon). Last contact: priya@lisbon.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Priya in Lisbon",
+   "age_days": 4
+  },
+  {
+   "name": "Lease Rosa Austin",
+   "request": "handle the lease for Rosa in Austin",
+   "response": "Finished the lease task for Rosa (Austin). Last contact: rosa@austin.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Rosa in Austin",
+   "age_days": 0
+  },
+  {
+   "name": "Budget Mina Perth",
+   "request": "handle the budget for Mina in Perth",
+   "response": "Finished the budget task for Mina (Perth). Last contact: mina@perth.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Mina in Perth",
+   "age_days": 1
+  },
+  {
+   "name": "Hiring Gita Lisbon",
+   "request": "handle the hiring for Gita in Lisbon",
+   "response": "Finished the hiring task for Gita (Lisbon). Last contact: gita@lisbon.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Gita in Lisbon",
+   "age_days": 2
+  },
+  {
+   "name": "Hiring Mina Perth",
+   "request": "handle the hiring for Mina in Perth",
+   "response": "Finished the hiring task for Mina (Perth). Last contact: mina@perth.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Mina in Perth",
+   "age_days": 3
+  },
+  {
+   "name": "Contract Chen Austin",
+   "request": "handle the contract for Chen in Austin",
+   "response": "Finished the contract task for Chen (Austin). Last contact: chen@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Chen in Austin",
+   "age_days": 10
+  },
+  {
+   "name": "Invoice Liam Lima",
+   "request": "handle the invoice for Liam in Lima",
+   "response": "Finished the invoice task for Liam (Lima). Last contact: liam@lima.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Liam in Lima",
+   "age_days": 11
+  },
+  {
+   "name": "Hiring Hugo Oslo",
+   "request": "handle the hiring for Hugo in Oslo",
+   "response": "Finished the hiring task for Hugo (Oslo). Last contact: hugo@oslo.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Hugo in Oslo",
+   "age_days": 9
+  },
+  {
+   "name": "Contract Liam Tokyo",
+   "request": "handle the contract for Liam in Tokyo",
+   "response": "Finished the contract task for Liam (Tokyo). Last contact: liam@tokyo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Liam in Tokyo",
+   "age_days": 10
+  },
+  {
+   "name": "Offsite Hugo Seoul",
+   "request": "handle the offsite for Hugo in Seoul",
+   "response": "Finished the offsite task for Hugo (Seoul). Last contact: hugo@seoul.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Hugo in Seoul",
+   "age_days": 4
+  },
+  {
+   "name": "Lease Kira Tokyo",
+   "request": "handle the lease for Kira in Tokyo",
+   "response": "Finished the lease task for Kira (Tokyo). Last contact: kira@tokyo.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Kira in Tokyo",
+   "age_days": 11
+  },
+  {
+   "name": "Invoice Chen Oslo",
+   "request": "handle the invoice for Chen in Oslo",
+   "response": "Finished the invoice task for Chen (Oslo). Last contact: chen@oslo.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Chen in Oslo",
+   "age_days": 2
+  },
+  {
+   "name": "Invoice Quinn Austin",
+   "request": "handle the invoice for Quinn in Austin",
+   "response": "Finished the invoice task for Quinn (Austin). Last contact: quinn@austin.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Quinn in Austin",
+   "age_days": 0
+  },
+  {
+   "name": "Webinar Chen Nairobi",
+   "request": "handle the webinar for Chen in Nairobi",
+   "response": "Finished the webinar task for Chen (Nairobi). Last contact: chen@nairobi.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Chen in Nairobi",
+   "age_days": 5
+  },
+  {
+   "name": "Invoice Alice Oslo",
+   "request": "handle the invoice for Alice in Oslo",
+   "response": "Finished the invoice task for Alice (Oslo). Last contact: alice@oslo.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Alice in Oslo",
+   "age_days": 7
+  },
+  {
+   "name": "Lease Omar Seoul",
+   "request": "handle the lease for Omar in Seoul",
+   "response": "Finished the lease task for Omar (Seoul). Last contact: omar@seoul.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Omar in Seoul",
+   "age_days": 0
+  },
+  {
+   "name": "Hiring Omar Lisbon",
+   "request": "handle the hiring for Omar in Lisbon",
+   "response": "Finished the hiring task for Omar (Lisbon). Last contact: omar@lisbon.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Omar in Lisbon",
+   "age_days": 12
+  },
+  {
+   "name": "Contract Gita Austin",
+   "request": "handle the contract for Gita in Austin",
+   "response": "Finished the contract task for Gita (Austin). Last contact: gita@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Gita in Austin",
+   "age_days": 5
+  },
+  {
+   "name": "Contract Noor Tokyo",
+   "request": "handle the contract for Noor in Tokyo",
+   "response": "Finished the contract task for Noor (Tokyo). Last contact: noor@tokyo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Noor in Tokyo",
+   "age_days": 11
+  },
+  {
+   "name": "Budget Quinn Seoul",
+   "request": "handle the budget for Quinn in Seoul",
+   "response": "Finished the budget task for Quinn (Seoul). Last contact: quinn@seoul.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Quinn in Seoul",
+   "age_days": 9
+  },
+  {
+   "name": "Invoice Hugo Lisbon",
+   "request": "handle the invoice for Hugo in Lisbon",
+   "response": "Finished the invoice task for Hugo (Lisbon). Last contact: hugo@lisbon.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Hugo in Lisbon",
+   "age_days": 4
+  },
+  {
+   "name": "Webinar Priya Oslo",
+   "request": "handle the webinar for Priya in Oslo",
+   "response": "Finished the webinar task for Priya (Oslo). Last contact: priya@oslo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Priya in Oslo",
+   "age_days": 10
+  },
+  {
+   "name": "Restaurant Kira Tokyo",
+   "request": "handle the restaurant for Kira in Tokyo",
+   "response": "Finished the restaurant task for Kira (Tokyo). Last contact: kira@tokyo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Kira in Tokyo",
+   "age_days": 9
+  },
+  {
+   "name": "Lease Kira Lisbon",
+   "request": "handle the lease for Kira in Lisbon",
+   "response": "Finished the lease task for Kira (Lisbon). Last contact: kira@lisbon.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Kira in Lisbon",
+   "age_days": 1
+  },
+  {
+   "name": "Onboarding Chen Austin",
+   "request": "handle the onboarding for Chen in Austin",
+   "response": "Finished the onboarding task for Chen (Austin). Last contact: chen@austin.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Chen in Austin",
+   "age_days": 11
+  },
+  {
+   "name": "Restaurant Alice Lisbon",
+   "request": "handle the restaurant for Alice in Lisbon",
+   "response": "Finished the restaurant task for Alice (Lisbon). Last contact: alice@lisbon.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Alice in Lisbon",
+   "age_days": 9
+  },
+  {
+   "name": "Lease Sven Lima",
+   "request": "handle the lease for Sven in Lima",
+   "response": "Finished the lease task for Sven (Lima). Last contact: sven@lima.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Sven in Lima",
+   "age_days": 3
+  },
+  {
+   "name": "Contract Dara Nairobi",
+   "request": "handle the contract for Dara in Nairobi",
+   "response": "Finished the contract task for Dara (Nairobi). Last contact: dara@nairobi.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Dara in Nairobi",
+   "age_days": 6
+  },
+  {
+   "name": "Offsite Bruno Tokyo",
+   "request": "handle the offsite for Bruno in Tokyo",
+   "response": "Finished the offsite task for Bruno (Tokyo). Last contact: bruno@tokyo.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Bruno in Tokyo",
+   "age_days": 4
+  },
+  {
+   "name": "Lease Quinn Oslo",
+   "request": "handle the lease for Quinn in Oslo",
+   "response": "Finished the lease task for Quinn (Oslo). Last contact: quinn@oslo.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Quinn in Oslo",
+   "age_days": 4
+  },
+  {
+   "name": "Invoice Bruno Oslo",
+   "request": "handle the invoice for Bruno in Oslo",
+   "response": "Finished the invoice task for Bruno (Oslo). Last contact: bruno@oslo.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Bruno in Oslo",
+   "age_days": 2
+  },
+  {
+   "name": "Flight Rosa Tokyo",
+   "request": "handle the flight for Rosa in Tokyo",
+   "response": "Finished the flight task for Rosa (Tokyo). Last contact: rosa@tokyo.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Rosa in Tokyo",
+   "age_days": 9
+  },
+  {
+   "name": "Restaurant Quinn Tokyo",
+   "request": "handle the restaurant for Quinn in Tokyo",
+   "response": "Finished the restaurant task for Quinn (Tokyo). Last contact: quinn@tokyo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Quinn in Tokyo",
+   "age_days": 12
+  },
+  {
+   "name": "Webinar Chen Perth",
+   "request": "handle the webinar for Chen in Perth",
+   "response": "Finished the webinar task for Chen (Perth). Last contact: chen@perth.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Chen in Perth",
+   "age_days": 12
+  },
+  {
+   "name": "Offsite Dara Austin",
+   "request": "handle the offsite for Dara in Austin",
+   "response": "Finished the offsite task for Dara (Austin). Last contact: dara@austin.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Dara in Austin",
+   "age_days": 10
+  },
+  {
+   "name": "Lease Priya Lima",
+   "request": "handle the lease for Priya in Lima",
+   "response": "Finished the lease task for Priya (Lima). Last contact: priya@lima.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Priya in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Webinar Bruno Austin",
+   "request": "handle the webinar for Bruno in Austin",
+   "response": "Finished the webinar task for Bruno (Austin). Last contact: bruno@austin.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Bruno in Austin",
+   "age_days": 1
+  },
+  {
+   "name": "Onboarding Kira Tokyo",
+   "request": "handle the onboarding for Kira in Tokyo",
+   "response": "Finished the onboarding task for Kira (Tokyo). Last contact: kira@tokyo.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Kira in Tokyo",
+   "age_days": 5
+  },
+  {
+   "name": "Hiring Priya Tokyo",
+   "request": "handle the hiring for Priya in Tokyo",
+   "response": "Finished the hiring task for Priya (Tokyo). Last contact: priya@tokyo.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Priya in Tokyo",
+   "age_days": 7
+  },
+  {
+   "name": "Restaurant Elif Tokyo",
+   "request": "handle the restaurant for Elif in Tokyo",
+   "response": "Finished the restaurant task for Elif (Tokyo). Last contact: elif@tokyo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Elif in Tokyo",
+   "age_days": 8
+  },
+  {
+   "name": "Lease Rosa Tokyo",
+   "request": "handle the lease for Rosa in Tokyo",
+   "response": "Finished the lease task for Rosa (Tokyo). Last contact: rosa@tokyo.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Rosa in Tokyo",
+   "age_days": 6
+  },
+  {
+   "name": "Onboarding Alice Lisbon",
+   "request": "handle the onboarding for Alice in Lisbon",
+   "response": "Finished the onboarding task for Alice (Lisbon). Last contact: alice@lisbon.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Alice in Lisbon",
+   "age_days": 12
+  },
+  {
+   "name": "Budget Hugo Nairobi",
+   "request": "handle the budget for Hugo in Nairobi",
+   "response": "Finished the budget task for Hugo (Nairobi). Last contact: hugo@nairobi.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Hugo in Nairobi",
+   "age_days": 3
+  },
+  {
+   "name": "Invoice Omar Lisbon",
+   "request": "handle the invoice for Omar in Lisbon",
+   "response": "Finished the invoice task for Omar (Lisbon). Last contact: omar@lisbon.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Omar in Lisbon",
+   "age_days": 13
+  },
+  {
+   "name": "Lease Farid Nairobi",
+   "request": "handle the lease for Farid in Nairobi",
+   "response": "Finished the lease task for Farid (Nairobi). Last contact: farid@nairobi.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Farid in Nairobi",
+   "age_days": 0
+  },
+  {
+   "name": "Onboarding Dara Perth",
+   "request": "handle the onboarding for Dara in Perth",
+   "response": "Finished the onboarding task for Dara (Perth). Last contact: dara@perth.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Dara in Perth",
+   "age_days": 2
+  },
+  {
+   "name": "Restaurant Alice Lima",
+   "request": "handle the restaurant for Alice in Lima",
+   "response": "Finished the restaurant task for Alice (Lima). Last contact: alice@lima.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Alice in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Contract Chen Lima",
+   "request": "handle the contract for Chen in Lima",
+   "response": "Finished the contract task for Chen (Lima). Last contact: chen@lima.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Chen in Lima",
+   "age_days": 10
+  },
+  {
+   "name": "Contract Rosa Seoul",
+   "request": "handle the contract for Rosa in Seoul",
+   "response": "Finished the contract task for Rosa (Seoul). Last contact: rosa@seoul.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Rosa in Seoul",
+   "age_days": 2
+  },
+  {
+   "name": "Contract Liam Austin",
+   "request": "handle the contract for Liam in Austin",
+   "response": "Finished the contract task for Liam (Austin). Last contact: liam@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Liam in Austin",
+   "age_days": 2
+  },
+  {
+   "name": "Webinar Kira Oslo",
+   "request": "handle the webinar for Kira in Oslo",
+   "response": "Finished the webinar task for Kira (Oslo). Last contact: kira@oslo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Kira in Oslo",
+   "age_days": 8
+  },
+  {
+   "name": "Webinar Liam Oslo",
+   "request": "handle the webinar for Liam in Oslo",
+   "response": "Finished the webinar task for Liam (Oslo). Last contact: liam@oslo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Liam in Oslo",
+   "age_days": 9
+  },
+  {
+   "name": "Webinar Gita Seoul",
+   "request": "handle the webinar for Gita in Seoul",
+   "response": "Finished the webinar task for Gita (Seoul). Last contact: gita@seoul.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Gita in Seoul",
+   "age_days": 0
+  },
+  {
+   "name": "Invoice Kira Perth",
+   "request": "handle the invoice for Kira in Perth",
+   "response": "Finished the invoice task for Kira (Perth). Last contact: kira@perth.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Kira in Perth",
+   "age_days": 0
+  },
+  {
+   "name": "Budget Dara Perth",
+   "request": "handle the budget for Dara in Perth",
+   "response": "Finished the budget task for Dara (Perth). Last contact: dara@perth.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Dara in Perth",
+   "age_days": 4
+  },
+  {
+   "name": "Onboarding Gita Lisbon",
+   "request": "handle the onboarding for Gita in Lisbon",
+   "response": "Finished the onboarding task for Gita (Lisbon). Last contact: gita@lisbon.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Gita in Lisbon",
+   "age_days": 7
+  },
+  {
+   "name": "Onboarding Iris Tokyo",
+   "request": "handle the onboarding for Iris in Tokyo",
+   "response": "Finished the onboarding task for Iris (Tokyo). Last contact: iris@tokyo.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Iris in Tokyo",
+   "age_days": 9
+  },
+  {
+   "name": "Invoice Iris Austin",
+   "request": "handle the invoice for Iris in Austin",
+   "response": "Finished the invoice task for Iris (Austin). Last contact: iris@austin.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Iris in Austin",
+   "age_days": 2
+  },
+  {
+   "name": "Lease Noor Lima",
+   "request": "handle the lease for Noor in Lima",
+   "response": "Finished the lease task for Noor (Lima). Last contact: noor@lima.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Noor in Lima",
+   "age_days": 1
+  },
+  {
+   "name": "Budget Rosa Tokyo",
+   "request": "handle the budget for Rosa in Tokyo",
+   "response": "Finished the budget task for Rosa (Tokyo). Last contact: rosa@tokyo.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Rosa in Tokyo",
+   "age_days": 7
+  },
+  {
+   "name": "Contract Noor Nairobi",
+   "request": "handle the contract for Noor in Nairobi",
+   "response": "Finished the contract task for Noor (Nairobi). Last contact: noor@nairobi.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Noor in Nairobi",
+   "age_days": 10
+  },
+  {
+   "name": "Webinar Alice Austin",
+   "request": "handle the webinar for Alice in Austin",
+   "response": "Finished the webinar task for Alice (Austin). Last contact: alice@austin.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Alice in Austin",
+   "age_days": 5
+  },
+  {
+   "name": "Offsite Kira Perth",
+   "request": "handle the offsite for Kira in Perth",
+   "response": "Finished the offsite task for Kira (Perth). Last contact: kira@perth.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Kira in Perth",
+   "age_days": 8
+  },
+  {
+   "name": "Onboarding Rosa Tokyo",
+   "request": "handle the onboarding for Rosa in Tokyo",
+   "response": "Finished the onboarding task for Rosa (Tokyo). Last contact: rosa@tokyo.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Rosa in Tokyo",
+   "age_days": 7
+  },
+  {
+   "name": "Restaurant Chen Perth",
+   "request": "handle the restaurant for Chen in Perth",
+   "response": "Finished the restaurant task for Chen (Perth). Last contact: chen@perth.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Chen in Perth",
+   "age_days": 1
+  },
+  {
+   "name": "Lease Noor Oslo",
+   "request": "handle the lease for Noor in Oslo",
+   "response": "Finished the lease task for Noor (Oslo). Last contact: noor@oslo.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Noor in Oslo",
+   "age_days": 0
+  },
+  {
+   "name": "Hiring Chen Austin",
+   "request": "handle the hiring for Chen in Austin",
+   "response": "Finished the hiring task for Chen (Austin). Last contact: chen@austin.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Chen in Austin",
+   "age_days": 12
+  },
+  {
+   "name": "Invoice Noor Oslo",
+   "request": "handle the invoice for Noor in Oslo",
+   "response": "Finished the invoice task for Noor (Oslo). Last contact: noor@oslo.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Noor in Oslo",
+   "age_days": 11
+  },
+  {
+   "name": "Offsite Elif Austin",
+   "request": "handle the offsite for Elif in Austin",
+   "response": "Finished the offsite task for Elif (Austin). Last contact: elif@austin.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Elif in Austin",
+   "age_days": 4
+  },
+  {
+   "name": "Flight Gita Lisbon",
+   "request": "handle the flight for Gita in Lisbon",
+   "response": "Finished the flight task for Gita (Lisbon). Last contact: gita@lisbon.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Gita in Lisbon",
+   "age_days": 5
+  },
+  {
+   "name": "Invoice Dara Oslo",
+   "request": "handle the invoice for Dara in Oslo",
+   "response": "Finished the invoice task for Dara (Oslo). Last contact: dara@oslo.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Dara in Oslo",
+   "age_days": 4
+  },
+  {
+   "name": "Invoice Chen Lima",
+   "request": "handle the invoice for Chen in Lima",
+   "response": "Finished the invoice task for Chen (Lima). Last contact: chen@lima.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Chen in Lima",
+   "age_days": 2
+  },
+  {
+   "name": "Restaurant Mina Oslo",
+   "request": "handle the restaurant for Mina in Oslo",
+   "response": "Finished the restaurant task for Mina (Oslo). Last contact: mina@oslo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Mina in Oslo",
+   "age_days": 10
+  },
+  {
+   "name": "Offsite Jonas Tokyo",
+   "request": "handle the offsite for Jonas in Tokyo",
+   "response": "Finished the offsite task for Jonas (Tokyo). Last contact: jonas@tokyo.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Jonas in Tokyo",
+   "age_days": 4
+  },
+  {
+   "name": "Restaurant Iris Austin",
+   "request": "handle the restaurant for Iris in Austin",
+   "response": "Finished the restaurant task for Iris (Austin). Last contact: iris@austin.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Iris in Austin",
+   "age_days": 7
+  },
+  {
+   "name": "Flight Rosa Lima",
+   "request": "handle the flight for Rosa in Lima",
+   "response": "Finished the flight task for Rosa (Lima). Last contact: rosa@lima.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Rosa in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Budget Alice Lima",
+   "request": "handle the budget for Alice in Lima",
+   "response": "Finished the budget task for Alice (Lima). Last contact: alice@lima.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Alice in Lima",
+   "age_days": 1
+  },
+  {
+   "name": "Contract Farid Lima",
+   "request": "handle the contract for Farid in Lima",
+   "response": "Finished the contract task for Farid (Lima). Last contact: farid@lima.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Farid in Lima",
+   "age_days": 4
+  },
+  {
+   "name": "Hiring Iris Lima",
+   "request": "handle the hiring for Iris in Lima",
+   "response": "Finished the hiring task for Iris (Lima). Last contact: iris@lima.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Iris in Lima",
+   "age_days": 6
+  },
+  {
+   "name": "Contract Tara Seoul",
+   "request": "handle the contract for Tara in Seoul",
+   "response": "Finished the contract task for Tara (Seoul). Last contact: tara@seoul.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Tara in Seoul",
+   "age_days": 5
+  },
+  {
+   "name": "Invoice Elif Nairobi",
+   "request": "handle the invoice for Elif in Nairobi",
+   "response": "Finished the invoice task for Elif (Nairobi). Last contact: elif@nairobi.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Elif in Nairobi",
+   "age_days": 6
+  },
+  {
+   "name": "Budget Omar Tokyo",
+   "request": "handle the budget for Omar in Tokyo",
+   "response": "Finished the budget task for Omar (Tokyo). Last contact: omar@tokyo.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Omar in Tokyo",
+   "age_days": 11
+  },
+  {
+   "name": "Onboarding Farid Lima",
+   "request": "handle the onboarding for Farid in Lima",
+   "response": "Finished the onboarding task for Farid (Lima). Last contact: farid@lima.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Farid in Lima",
+   "age_days": 3
+  },
+  {
+   "name": "Contract Sven Austin",
+   "request": "handle the contract for Sven in Austin",
+   "response": "Finished the contract task for Sven (Austin). Last contact: sven@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Sven in Austin",
+   "age_days": 0
+  },
+  {
+   "name": "Webinar Noor Oslo",
+   "request": "handle the webinar for Noor in Oslo",
+   "response": "Finished the webinar task for Noor (Oslo). Last contact: noor@oslo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Noor in Oslo",
+   "age_days": 2
+  },
+  {
+   "name": "Flight Jonas Lisbon",
+   "request": "handle the flight for Jonas in Lisbon",
+   "response": "Finished the flight task for Jonas (Lisbon). Last contact: jonas@lisbon.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Jonas in Lisbon",
+   "age_days": 7
+  },
+  {
+   "name": "Offsite Farid Oslo",
+   "request": "handle the offsite for Farid in Oslo",
+   "response": "Finished the offsite task for Farid (Oslo). Last contact: farid@oslo.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Farid in Oslo",
+   "age_days": 10
+  },
+  {
+   "name": "Onboarding Rosa Nairobi",
+   "request": "handle the onboarding for Rosa in Nairobi",
+   "response": "Finished the onboarding task for Rosa (Nairobi). Last contact: rosa@nairobi.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Rosa in Nairobi",
+   "age_days": 11
+  },
+  {
+   "name": "Budget Mina Lisbon",
+   "request": "handle the budget for Mina in Lisbon",
+   "response": "Finished the budget task for Mina (Lisbon). Last contact: mina@lisbon.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Mina in Lisbon",
+   "age_days": 1
+  },
+  {
+   "name": "Onboarding Quinn Perth",
+   "request": "handle the onboarding for Quinn in Perth",
+   "response": "Finished the onboarding task for Quinn (Perth). Last contact: quinn@perth.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Quinn in Perth",
+   "age_days": 6
+  },
+  {
+   "name": "Lease Kira Nairobi",
+   "request": "handle the lease for Kira in Nairobi",
+   "response": "Finished the lease task for Kira (Nairobi). Last contact: kira@nairobi.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Kira in Nairobi",
+   "age_days": 10
+  },
+  {
+   "name": "Contract Sven Lima",
+   "request": "handle the contract for Sven in Lima",
+   "response": "Finished the contract task for Sven (Lima). Last contact: sven@lima.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Sven in Lima",
+   "age_days": 12
+  },
+  {
+   "name": "Flight Dara Oslo",
+   "request": "handle the flight for Dara in Oslo",
+   "response": "Finished the flight task for Dara (Oslo). Last contact: dara@oslo.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Dara in Oslo",
+   "age_days": 10
+  },
+  {
+   "name": "Invoice Liam Lisbon",
+   "request": "handle the invoice for Liam in Lisbon",
+   "response": "Finished the invoice task for Liam (Lisbon). Last contact: liam@lisbon.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Liam in Lisbon",
+   "age_days": 3
+  },
+  {
+   "name": "Flight Sven Oslo",
+   "request": "handle the flight for Sven in Oslo",
+   "response": "Finished the flight task for Sven (Oslo). Last contact: sven@oslo.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Sven in Oslo",
+   "age_days": 8
+  },
+  {
+   "name": "Contract Priya Oslo",
+   "request": "handle the contract for Priya in Oslo",
+   "response": "Finished the contract task for Priya (Oslo). Last contact: priya@oslo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Priya in Oslo",
+   "age_days": 7
+  },
+  {
+   "name": "Invoice Alice Austin",
+   "request": "handle the invoice for Alice in Austin",
+   "response": "Finished the invoice task for Alice (Austin). Last contact: alice@austin.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Alice in Austin",
+   "age_days": 3
+  },
+  {
+   "name": "Flight Liam Lima",
+   "request": "handle the flight for Liam in Lima",
+   "response": "Finished the flight task for Liam (Lima). Last contact: liam@lima.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Liam in Lima",
+   "age_days": 6
+  },
+  {
+   "name": "Lease Dara Oslo",
+   "request": "handle the lease for Dara in Oslo",
+   "response": "Finished the lease task for Dara (Oslo). Last contact: dara@oslo.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Dara in Oslo",
+   "age_days": 6
+  },
+  {
+   "name": "Webinar Gita Tokyo",
+   "request": "handle the webinar for Gita in Tokyo",
+   "response": "Finished the webinar task for Gita (Tokyo). Last contact: gita@tokyo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Gita in Tokyo",
+   "age_days": 0
+  },
+  {
+   "name": "Hiring Jonas Tokyo",
+   "request": "handle the hiring for Jonas in Tokyo",
+   "response": "Finished the hiring task for Jonas (Tokyo). Last contact: jonas@tokyo.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Jonas in Tokyo",
+   "age_days": 3
+  },
+  {
+   "name": "Contract Noor Oslo",
+   "request": "handle the contract for Noor in Oslo",
+   "response": "Finished the contract task for Noor (Oslo). Last contact: noor@oslo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Noor in Oslo",
+   "age_days": 7
+  },
+  {
+   "name": "Offsite Kira Seoul",
+   "request": "handle the offsite for Kira in Seoul",
+   "response": "Finished the offsite task for Kira (Seoul). Last contact: kira@seoul.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Kira in Seoul",
+   "age_days": 6
+  },
+  {
+   "name": "Invoice Rosa Seoul",
+   "request": "handle the invoice for Rosa in Seoul",
+   "response": "Finished the invoice task for Rosa (Seoul). Last contact: rosa@seoul.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Rosa in Seoul",
+   "age_days": 4
+  },
+  {
+   "name": "Flight Dara Tokyo",
+   "request": "handle the flight for Dara in Tokyo",
+   "response": "Finished the flight task for Dara (Tokyo). Last contact: dara@tokyo.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Dara in Tokyo",
+   "age_days": 3
+  },
+  {
+   "name": "Restaurant Gita Lisbon",
+   "request": "handle the restaurant for Gita in Lisbon",
+   "response": "Finished the restaurant task for Gita (Lisbon). Last contact: gita@lisbon.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Gita in Lisbon",
+   "age_days": 10
+  },
+  {
+   "name": "Budget Hugo Tokyo",
+   "request": "handle the budget for Hugo in Tokyo",
+   "response": "Finished the budget task for Hugo (Tokyo). Last contact: hugo@tokyo.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Hugo in Tokyo",
+   "age_days": 2
+  },
+  {
+   "name": "Invoice Noor Lima",
+   "request": "handle the invoice for Noor in Lima",
+   "response": "Finished the invoice task for Noor (Lima). Last contact: noor@lima.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Noor in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Budget Noor Nairobi",
+   "request": "handle the budget for Noor in Nairobi",
+   "response": "Finished the budget task for Noor (Nairobi). Last contact: noor@nairobi.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Noor in Nairobi",
+   "age_days": 3
+  },
+  {
+   "name": "Contract Elif Tokyo",
+   "request": "handle the contract for Elif in Tokyo",
+   "response": "Finished the contract task for Elif (Tokyo). Last contact: elif@tokyo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Elif in Tokyo",
+   "age_days": 7
+  },
+  {
+   "name": "Restaurant Omar Lima",
+   "request": "handle the restaurant for Omar in Lima",
+   "response": "Finished the restaurant task for Omar (Lima). Last contact: omar@lima.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Omar in Lima",
+   "age_days": 3
+  },
+  {
+   "name": "Contract Jonas Oslo",
+   "request": "handle the contract for Jonas in Oslo",
+   "response": "Finished the contract task for Jonas (Oslo). Last contact: jonas@oslo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Jonas in Oslo",
+   "age_days": 10
+  },
+  {
+   "name": "Webinar Gita Austin",
+   "request": "handle the webinar for Gita in Austin",
+   "response": "Finished the webinar task for Gita (Austin). Last contact: gita@austin.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Gita in Austin",
+   "age_days": 8
+  },
+  {
+   "name": "Budget Iris Seoul",
+   "request": "handle the budget for Iris in Seoul",
+   "response": "Finished the budget task for Iris (Seoul). Last contact: iris@seoul.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Iris in Seoul",
+   "age_days": 5
+  },
+  {
+   "name": "Contract Iris Lima",
+   "request": "handle the contract for Iris in Lima",
+   "response": "Finished the contract task for Iris (Lima). Last contact: iris@lima.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Iris in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Contract Elif Austin",
+   "request": "handle the contract for Elif in Austin",
+   "response": "Finished the contract task for Elif (Austin). Last contact: elif@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Elif in Austin",
+   "age_days": 8
+  },
+  {
+   "name": "Flight Elif Oslo",
+   "request": "handle the flight for Elif in Oslo",
+   "response": "Finished the flight task for Elif (Oslo). Last contact: elif@oslo.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Elif in Oslo",
+   "age_days": 8
+  },
+  {
+   "name": "Onboarding Farid Austin",
+   "request": "handle the onboarding for Farid in Austin",
+   "response": "Finished the onboarding task for Farid (Austin). Last contact: farid@austin.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Farid in Austin",
+   "age_days": 11
+  },
+  {
+   "name": "Flight Chen Nairobi",
+   "request": "handle the flight for Chen in Nairobi",
+   "response": "Finished the flight task for Chen (Nairobi). Last contact: chen@nairobi.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Chen in Nairobi",
+   "age_days": 12
+  },
+  {
+   "name": "Restaurant Liam Tokyo",
+   "request": "handle the restaurant for Liam in Tokyo",
+   "response": "Finished the restaurant task for Liam (Tokyo). Last contact: liam@tokyo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Liam in Tokyo",
+   "age_days": 3
+  },
+  {
+   "name": "Restaurant Iris Tokyo",
+   "request": "handle the restaurant for Iris in Tokyo",
+   "response": "Finished the restaurant task for Iris (Tokyo). Last contact: iris@tokyo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Iris in Tokyo",
+   "age_days": 8
+  },
+  {
+   "name": "Lease Quinn Seoul",
+   "request": "handle the lease for Quinn in Seoul",
+   "response": "Finished the lease task for Quinn (Seoul). Last contact: quinn@seoul.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Quinn in Seoul",
+   "age_days": 3
+  },
+  {
+   "name": "Onboarding Bruno Lisbon",
+   "request": "handle the onboarding for Bruno in Lisbon",
+   "response": "Finished the onboarding task for Bruno (Lisbon). Last contact: bruno@lisbon.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Bruno in Lisbon",
+   "age_days": 9
+  },
+  {
+   "name": "Hiring Tara Nairobi",
+   "request": "handle the hiring for Tara in Nairobi",
+   "response": "Finished the hiring task for Tara (Nairobi). Last contact: tara@nairobi.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Tara in Nairobi",
+   "age_days": 7
+  },
+  {
+   "name": "Contract Alice Austin",
+   "request": "handle the contract for Alice in Austin",
+   "response": "Finished the contract task for Alice (Austin). Last contact: alice@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Alice in Austin",
+   "age_days": 7
+  },
+  {
+   "name": "Contract Dara Austin",
+   "request": "handle the contract for Dara in Austin",
+   "response": "Finished the contract task for Dara (Austin). Last contact: dara@austin.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Dara in Austin",
+   "age_days": 1
+  },
+  {
+   "name": "Invoice Omar Nairobi",
+   "request": "handle the invoice for Omar in Nairobi",
+   "response": "Finished the invoice task for Omar (Nairobi). Last contact: omar@nairobi.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Omar in Nairobi",
+   "age_days": 0
+  },
+  {
+   "name": "Offsite Iris Perth",
+   "request": "handle the offsite for Iris in Perth",
+   "response": "Finished the offsite task for Iris (Perth). Last contact: iris@perth.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Iris in Perth",
+   "age_days": 12
+  },
+  {
+   "name": "Budget Liam Perth",
+   "request": "handle the budget for Liam in Perth",
+   "response": "Finished the budget task for Liam (Perth). Last contact: liam@perth.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Liam in Perth",
+   "age_days": 5
+  },
+  {
+   "name": "Budget Liam Tokyo",
+   "request": "handle the budget for Liam in Tokyo",
+   "response": "Finished the budget task for Liam (Tokyo). Last contact: liam@tokyo.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Liam in Tokyo",
+   "age_days": 6
+  },
+  {
+   "name": "Lease Alice Austin",
+   "request": "handle the lease for Alice in Austin",
+   "response": "Finished the lease task for Alice (Austin). Last contact: alice@austin.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Alice in Austin",
+   "age_days": 5
+  },
+  {
+   "name": "Budget Jonas Lisbon",
+   "request": "handle the budget for Jonas in Lisbon",
+   "response": "Finished the budget task for Jonas (Lisbon). Last contact: jonas@lisbon.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Jonas in Lisbon",
+   "age_days": 11
+  },
+  {
+   "name": "Restaurant Alice Perth",
+   "request": "handle the restaurant for Alice in Perth",
+   "response": "Finished the restaurant task for Alice (Perth). Last contact: alice@perth.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Alice in Perth",
+   "age_days": 0
+  },
+  {
+   "name": "Webinar Sven Perth",
+   "request": "handle the webinar for Sven in Perth",
+   "response": "Finished the webinar task for Sven (Perth). Last contact: sven@perth.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Sven in Perth",
+   "age_days": 9
+  },
+  {
+   "name": "Offsite Iris Lisbon",
+   "request": "handle the offsite for Iris in Lisbon",
+   "response": "Finished the offsite task for Iris (Lisbon). Last contact: iris@lisbon.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Iris in Lisbon",
+   "age_days": 3
+  },
+  {
+   "name": "Restaurant Noor Tokyo",
+   "request": "handle the restaurant for Noor in Tokyo",
+   "response": "Finished the restaurant task for Noor (Tokyo). Last contact: noor@tokyo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Noor in Tokyo",
+   "age_days": 4
+  },
+  {
+   "name": "Webinar Hugo Perth",
+   "request": "handle the webinar for Hugo in Perth",
+   "response": "Finished the webinar task for Hugo (Perth). Last contact: hugo@perth.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Hugo in Perth",
+   "age_days": 9
+  },
+  {
+   "name": "Offsite Noor Austin",
+   "request": "handle the offsite for Noor in Austin",
+   "response": "Finished the offsite task for Noor (Austin). Last contact: noor@austin.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Noor in Austin",
+   "age_days": 7
+  },
+  {
+   "name": "Onboarding Dara Lima",
+   "request": "handle the onboarding for Dara in Lima",
+   "response": "Finished the onboarding task for Dara (Lima). Last contact: dara@lima.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Dara in Lima",
+   "age_days": 10
+  },
+  {
+   "name": "Onboarding Elif Lima",
+   "request": "handle the onboarding for Elif in Lima",
+   "response": "Finished the onboarding task for Elif (Lima). Last contact: elif@lima.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Elif in Lima",
+   "age_days": 11
+  },
+  {
+   "name": "Offsite Sven Lima",
+   "request": "handle the offsite for Sven in Lima",
+   "response": "Finished the offsite task for Sven (Lima). Last contact: sven@lima.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Sven in Lima",
+   "age_days": 3
+  },
+  {
+   "name": "Budget Farid Oslo",
+   "request": "handle the budget for Farid in Oslo",
+   "response": "Finished the budget task for Farid (Oslo). Last contact: farid@oslo.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Farid in Oslo",
+   "age_days": 4
+  },
+  {
+   "name": "Lease Gita Oslo",
+   "request": "handle the lease for Gita in Oslo",
+   "response": "Finished the lease task for Gita (Oslo). Last contact: gita@oslo.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Gita in Oslo",
+   "age_days": 1
+  },
+  {
+   "name": "Onboarding Priya Tokyo",
+   "request": "handle the onboarding for Priya in Tokyo",
+   "response": "Finished the onboarding task for Priya (Tokyo). Last contact: priya@tokyo.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Priya in Tokyo",
+   "age_days": 6
+  },
+  {
+   "name": "Restaurant Chen Austin",
+   "request": "handle the restaurant for Chen in Austin",
+   "response": "Finished the restaurant task for Chen (Austin). Last contact: chen@austin.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Chen in Austin",
+   "age_days": 1
+  },
+  {
+   "name": "Hiring Noor Nairobi",
+   "request": "handle the hiring for Noor in Nairobi",
+   "response": "Finished the hiring task for Noor (Nairobi). Last contact: noor@nairobi.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Noor in Nairobi",
+   "age_days": 2
+  },
+  {
+   "name": "Budget Alice Perth",
+   "request": "handle the budget for Alice in Perth",
+   "response": "Finished the budget task for Alice (Perth). Last contact: alice@perth.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Alice in Perth",
+   "age_days": 6
+  },
+  {
+   "name": "Offsite Jonas Lima",
+   "request": "handle the offsite for Jonas in Lima",
+   "response": "Finished the offsite task for Jonas (Lima). Last contact: jonas@lima.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Jonas in Lima",
+   "age_days": 2
+  },
+  {
+   "name": "Onboarding Sven Perth",
+   "request": "handle the onboarding for Sven in Perth",
+   "response": "Finished the onboarding task for Sven (Perth). Last contact: sven@perth.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Sven in Perth",
+   "age_days": 4
+  },
+  {
+   "name": "Restaurant Liam Austin",
+   "request": "handle the restaurant for Liam in Austin",
+   "response": "Finished the restaurant task for Liam (Austin). Last contact: liam@austin.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Liam in Austin",
+   "age_days": 2
+  },
+  {
+   "name": "Restaurant Omar Lisbon",
+   "request": "handle the restaurant for Omar in Lisbon",
+   "response": "Finished the restaurant task for Omar (Lisbon). Last contact: omar@lisbon.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Omar in Lisbon",
+   "age_days": 0
+  },
+  {
+   "name": "Restaurant Liam Nairobi",
+   "request": "handle the restaurant for Liam in Nairobi",
+   "response": "Finished the restaurant task for Liam (Nairobi). Last contact: liam@nairobi.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Liam in Nairobi",
+   "age_days": 5
+  },
+  {
+   "name": "Lease Elif Nairobi",
+   "request": "handle the lease for Elif in Nairobi",
+   "response": "Finished the lease task for Elif (Nairobi). Last contact: elif@nairobi.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Elif in Nairobi",
+   "age_days": 7
+  },
+  {
+   "name": "Restaurant Iris Lima",
+   "request": "handle the restaurant for Iris in Lima",
+   "response": "Finished the restaurant task for Iris (Lima). Last contact: iris@lima.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Iris in Lima",
+   "age_days": 8
+  },
+  {
+   "name": "Restaurant Kira Oslo",
+   "request": "handle the restaurant for Kira in Oslo",
+   "response": "Finished the restaurant task for Kira (Oslo). Last contact: kira@oslo.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Kira in Oslo",
+   "age_days": 1
+  },
+  {
+   "name": "Budget Chen Seoul",
+   "request": "handle the budget for Chen in Seoul",
+   "response": "Finished the budget task for Chen (Seoul). Last contact: chen@seoul.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Chen in Seoul",
+   "age_days": 6
+  },
+  {
+   "name": "Contract Kira Seoul",
+   "request": "handle the contract for Kira in Seoul",
+   "response": "Finished the contract task for Kira (Seoul). Last contact: kira@seoul.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Kira in Seoul",
+   "age_days": 5
+  },
+  {
+   "name": "Onboarding Alice Oslo",
+   "request": "handle the onboarding for Alice in Oslo",
+   "response": "Finished the onboarding task for Alice (Oslo). Last contact: alice@oslo.test.",
+   "aliases": [
+    "new hire",
+    "starter",
+    "welcome"
+   ],
+   "user_message": "can you sort out the new hire and the starter with Alice in Oslo",
+   "age_days": 4
+  },
+  {
+   "name": "Contract Sven Tokyo",
+   "request": "handle the contract for Sven in Tokyo",
+   "response": "Finished the contract task for Sven (Tokyo). Last contact: sven@tokyo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Sven in Tokyo",
+   "age_days": 9
+  },
+  {
+   "name": "Lease Elif Lisbon",
+   "request": "handle the lease for Elif in Lisbon",
+   "response": "Finished the lease task for Elif (Lisbon). Last contact: elif@lisbon.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Elif in Lisbon",
+   "age_days": 12
+  },
+  {
+   "name": "Flight Chen Austin",
+   "request": "handle the flight for Chen in Austin",
+   "response": "Finished the flight task for Chen (Austin). Last contact: chen@austin.test.",
+   "aliases": [
+    "airline",
+    "plane",
+    "ticket"
+   ],
+   "user_message": "can you sort out the airline and the plane with Chen in Austin",
+   "age_days": 1
+  },
+  {
+   "name": "Restaurant Chen Seoul",
+   "request": "handle the restaurant for Chen in Seoul",
+   "response": "Finished the restaurant task for Chen (Seoul). Last contact: chen@seoul.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Chen in Seoul",
+   "age_days": 5
+  },
+  {
+   "name": "Budget Chen Lisbon",
+   "request": "handle the budget for Chen in Lisbon",
+   "response": "Finished the budget task for Chen (Lisbon). Last contact: chen@lisbon.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Chen in Lisbon",
+   "age_days": 7
+  },
+  {
+   "name": "Offsite Farid Perth",
+   "request": "handle the offsite for Farid in Perth",
+   "response": "Finished the offsite task for Farid (Perth). Last contact: farid@perth.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Farid in Perth",
+   "age_days": 11
+  },
+  {
+   "name": "Offsite Noor Perth",
+   "request": "handle the offsite for Noor in Perth",
+   "response": "Finished the offsite task for Noor (Perth). Last contact: noor@perth.test.",
+   "aliases": [
+    "retreat",
+    "getaway",
+    "team trip"
+   ],
+   "user_message": "can you sort out the retreat and the getaway with Noor in Perth",
+   "age_days": 4
+  },
+  {
+   "name": "Lease Dara Nairobi",
+   "request": "handle the lease for Dara in Nairobi",
+   "response": "Finished the lease task for Dara (Nairobi). Last contact: dara@nairobi.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Dara in Nairobi",
+   "age_days": 8
+  },
+  {
+   "name": "Invoice Quinn Tokyo",
+   "request": "handle the invoice for Quinn in Tokyo",
+   "response": "Finished the invoice task for Quinn (Tokyo). Last contact: quinn@tokyo.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Quinn in Tokyo",
+   "age_days": 0
+  },
+  {
+   "name": "Hiring Quinn Lisbon",
+   "request": "handle the hiring for Quinn in Lisbon",
+   "response": "Finished the hiring task for Quinn (Lisbon). Last contact: quinn@lisbon.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Quinn in Lisbon",
+   "age_days": 3
+  },
+  {
+   "name": "Invoice Omar Austin",
+   "request": "handle the invoice for Omar in Austin",
+   "response": "Finished the invoice task for Omar (Austin). Last contact: omar@austin.test.",
+   "aliases": [
+    "bill",
+    "payment",
+    "receipt"
+   ],
+   "user_message": "can you sort out the bill and the payment with Omar in Austin",
+   "age_days": 2
+  },
+  {
+   "name": "Webinar Mina Oslo",
+   "request": "handle the webinar for Mina in Oslo",
+   "response": "Finished the webinar task for Mina (Oslo). Last contact: mina@oslo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Mina in Oslo",
+   "age_days": 9
+  },
+  {
+   "name": "Hiring Elif Nairobi",
+   "request": "handle the hiring for Elif in Nairobi",
+   "response": "Finished the hiring task for Elif (Nairobi). Last contact: elif@nairobi.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Elif in Nairobi",
+   "age_days": 10
+  },
+  {
+   "name": "Restaurant Jonas Nairobi",
+   "request": "handle the restaurant for Jonas in Nairobi",
+   "response": "Finished the restaurant task for Jonas (Nairobi). Last contact: jonas@nairobi.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Jonas in Nairobi",
+   "age_days": 2
+  },
+  {
+   "name": "Webinar Gita Oslo",
+   "request": "handle the webinar for Gita in Oslo",
+   "response": "Finished the webinar task for Gita (Oslo). Last contact: gita@oslo.test.",
+   "aliases": [
+    "presentation",
+    "livestream",
+    "talk"
+   ],
+   "user_message": "can you sort out the presentation and the livestream with Gita in Oslo",
+   "age_days": 0
+  },
+  {
+   "name": "Hiring Jonas Perth",
+   "request": "handle the hiring for Jonas in Perth",
+   "response": "Finished the hiring task for Jonas (Perth). Last contact: jonas@perth.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Jonas in Perth",
+   "age_days": 3
+  },
+  {
+   "name": "Lease Omar Nairobi",
+   "request": "handle the lease for Omar in Nairobi",
+   "response": "Finished the lease task for Omar (Nairobi). Last contact: omar@nairobi.test.",
+   "aliases": [
+    "rental",
+    "landlord",
+    "apartment"
+   ],
+   "user_message": "can you sort out the rental and the landlord with Omar in Nairobi",
+   "age_days": 5
+  },
+  {
+   "name": "Restaurant Chen Lima",
+   "request": "handle the restaurant for Chen in Lima",
+   "response": "Finished the restaurant task for Chen (Lima). Last contact: chen@lima.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Chen in Lima",
+   "age_days": 7
+  },
+  {
+   "name": "Restaurant Dara Perth",
+   "request": "handle the restaurant for Dara in Perth",
+   "response": "Finished the restaurant task for Dara (Perth). Last contact: dara@perth.test.",
+   "aliases": [
+    "dinner",
+    "eatery",
+    "reservation"
+   ],
+   "user_message": "can you sort out the dinner and the eatery with Dara in Perth",
+   "age_days": 7
+  },
+  {
+   "name": "Budget Dara Nairobi",
+   "request": "handle the budget for Dara in Nairobi",
+   "response": "Finished the budget task for Dara (Nairobi). Last contact: dara@nairobi.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Dara in Nairobi",
+   "age_days": 8
+  },
+  {
+   "name": "Budget Farid Nairobi",
+   "request": "handle the budget for Farid in Nairobi",
+   "response": "Finished the budget task for Farid (Nairobi). Last contact: farid@nairobi.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Farid in Nairobi",
+   "age_days": 9
+  },
+  {
+   "name": "Hiring Sven Tokyo",
+   "request": "handle the hiring for Sven in Tokyo",
+   "response": "Finished the hiring task for Sven (Tokyo). Last contact: sven@tokyo.test.",
+   "aliases": [
+    "recruiting",
+    "candidate",
+    "interview"
+   ],
+   "user_message": "can you sort out the recruiting and the candidate with Sven in Tokyo",
+   "age_days": 12
+  },
+  {
+   "name": "Contract Iris Tokyo",
+   "request": "handle the contract for Iris in Tokyo",
+   "response": "Finished the contract task for Iris (Tokyo). Last contact: iris@tokyo.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Iris in Tokyo",
+   "age_days": 2
+  },
+  {
+   "name": "Contract Alice Perth",
+   "request": "handle the contract for Alice in Perth",
+   "response": "Finished the contract task for Alice (Perth). Last contact: alice@perth.test.",
+   "aliases": [
+    "agreement",
+    "legal",
+    "signature"
+   ],
+   "user_message": "can you sort out the agreement and the legal with Alice in Perth",
+   "age_days": 9
+  },
+  {
+   "name": "Budget Sven Lima",
+   "request": "handle the budget for Sven in Lima",
+   "response": "Finished the budget task for Sven (Lima). Last contact: sven@lima.test.",
+   "aliases": [
+    "spending",
+    "finance",
+    "forecast"
+   ],
+   "user_message": "can you sort out the spending and the finance with Sven in Lima",
+   "age_days": 13
+  }
+ ],
+ "queries": [
+  {
+   "text": "any update on the flight with Dara in Tokyo?",
+   "expected": "Flight Dara Tokyo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the webinar with Liam in Oslo?",
+   "expected": "Webinar Liam Oslo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the restaurant with Liam in Nairobi?",
+   "expected": "Restaurant Liam Nairobi",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the flight with Chen in Nairobi?",
+   "expected": "Flight Chen Nairobi",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the restaurant with Iris in Lima?",
+   "expected": "Restaurant Iris Lima",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the restaurant with Mina in Oslo?",
+   "expected": "Restaurant Mina Oslo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the budget with Quinn in Seoul?",
+   "expected": "Budget Quinn Seoul",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the invoice with Elif in Nairobi?",
+   "expected": "Invoice Elif Nairobi",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the lease with Noor in Perth?",
+   "expected": "Lease Noor Perth",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the hiring with Iris in Lima?",
+   "expected": "Hiring Iris Lima",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the budget with Hugo in Tokyo?",
+   "expected": "Budget Hugo Tokyo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the invoice with Kira in Perth?",
+   "expected": "Invoice Kira Perth",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the offsite with Jonas in Lima?",
+   "expected": "Offsite Jonas Lima",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the hiring with Jonas in Tokyo?",
+   "expected": "Hiring Jonas Tokyo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the lease with Elif in Lisbon?",
+   "expected": "Lease Elif Lisbon",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the webinar with Hugo in Perth?",
+   "expected": "Webinar Hugo Perth",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the onboarding with Alice in Lisbon?",
+   "expected": "Onboarding Alice Lisbon",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the contract with Dara in Austin?",
+   "expected": "Contract Dara Austin",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the hiring with Elif in Seoul?",
+   "expected": "Hiring Elif Seoul",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the lease with Elif in Nairobi?",
+   "expected": "Lease Elif Nairobi",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the lease with Gita in Oslo?",
+   "expected": "Lease Gita Oslo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the invoice with Hugo in Lisbon?",
+   "expected": "Invoice Hugo Lisbon",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the contract with Priya in Oslo?",
+   "expected": "Contract Priya Oslo",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the contract with Farid in Lima?",
+   "expected": "Contract Farid Lima",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the onboarding with Chen in Austin?",
+   "expected": "Onboarding Chen Austin",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the flight with Gita in Lisbon?",
+   "expected": "Flight Gita Lisbon",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the webinar with Bruno in Austin?",
+   "expected": "Webinar Bruno Austin",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the restaurant with Hugo in Lisbon?",
+   "expected": "Restaurant Hugo Lisbon",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the lease with Alice in Austin?",
+   "expected": "Lease Alice Austin",
+   "qkind": "exact"
+  },
+  {
+   "text": "any update on the offsite with Dara in Austin?",
+   "expected": "Offsite Dara Austin",
+   "qkind": "exact"
+  },
+  {
+   "text": "what happened with the cost plan for next quarter for Mina?",
+   "expected": "Budget Mina Perth",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the paperwork the lawyers sent for Iris?",
+   "expected": "Contract Iris Lima",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the paperwork the lawyers sent for Sven?",
+   "expected": "Contract Sven Tokyo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the seats to fly out for Gita?",
+   "expected": "Flight Gita Lisbon",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the person joining us monday for Alice?",
+   "expected": "Onboarding Alice Oslo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the few days away with colleagues for Farid?",
+   "expected": "Offsite Farid Oslo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the paperwork the lawyers sent for Chen?",
+   "expected": "Contract Chen Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the somewhere to eat tonight for Kira?",
+   "expected": "Restaurant Kira Perth",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the somewhere to eat tonight for Hugo?",
+   "expected": "Restaurant Hugo Lisbon",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the flat we are moving into for Elif?",
+   "expected": "Lease Elif Nairobi",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the cost plan for next quarter for Iris?",
+   "expected": "Budget Iris Seoul",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the flat we are moving into for Rosa?",
+   "expected": "Lease Rosa Tokyo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the money they still owe us for Liam?",
+   "expected": "Invoice Liam Lima",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the paperwork the lawyers sent for Sven?",
+   "expected": "Contract Sven Lima",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the money they still owe us for Alice?",
+   "expected": "Invoice Alice Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the money they still owe us for Chen?",
+   "expected": "Invoice Chen Oslo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the search for someone else to bring on for Jonas?",
+   "expected": "Hiring Jonas Perth",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the online session for customers for Mina?",
+   "expected": "Webinar Mina Oslo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the paperwork the lawyers sent for Gita?",
+   "expected": "Contract Gita Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the flat we are moving into for Quinn?",
+   "expected": "Lease Quinn Seoul",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the person joining us monday for Rosa?",
+   "expected": "Onboarding Rosa Tokyo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the flat we are moving into for Gita?",
+   "expected": "Lease Gita Oslo",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the paperwork the lawyers sent for Dara?",
+   "expected": "Contract Dara Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the person joining us monday for Chen?",
+   "expected": "Onboarding Chen Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the flat we are moving into for Kira?",
+   "expected": "Lease Kira Seoul",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the seats to fly out for Chen?",
+   "expected": "Flight Chen Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the flat we are moving into for Sven?",
+   "expected": "Lease Sven Lima",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the online session for customers for Gita?",
+   "expected": "Webinar Gita Austin",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the search for someone else to bring on for Mina?",
+   "expected": "Hiring Mina Perth",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "what happened with the seats to fly out for Jonas?",
+   "expected": "Flight Jonas Lisbon",
+   "qkind": "paraphrase"
+  },
+  {
+   "text": "book a tattoo appointment with studio 0 and plan the 2th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 1 and plan the 3th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 2 and plan the 4th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 3 and plan the 5th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 4 and plan the 6th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 5 and plan the 7th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 6 and plan the 8th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 7 and plan the 9th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 8 and plan the 10th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "book a tattoo appointment with studio 9 and plan the 11th garden party",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "can you sort out a dentist appointment with Dara in Lima?",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "can you sort out a car repair with Kira in Nairobi?",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "can you sort out a birthday gift with Kira in Oslo?",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "can you sort out a gym membership with Noor in Tokyo?",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "can you sort out a moving van with Rosa in Seoul?",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "we need the invoice done for Zoe in Cairo",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "we need the flight done for Yusuf in Quito",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "we need the contract done for Wren in Dublin",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "we need the offsite done for Viktor in Hanoi",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "we need the lease done for Uma in Accra",
+   "expected": null,
+   "qkind": "new_near"
+  },
+  {
+   "text": "Hey, quick check-in on the three-month budget plan for the group. How's it coming along, and have you been able to loop in Mina in Perth yet? Thanks!",
+   "expected": "Budget Mina Perth",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the Iris deal. Has the contract review come back yet, and is the written version ready to send to her in Lima? Let me know if anything's stuck.",
+   "expected": "Contract Iris Lima",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the Sven deal. Has the contract review come back yet, and is the written version ready to go? Sven's in Tokyo, so if it's easier to send over his time zone, let me know. Thanks!",
+   "expected": "Contract Sven Tokyo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, any update on the flights to Lisbon for Gita? Did you manage to get seats sorted yet?",
+   "expected": "Flight Gita Lisbon",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on getting the new colleague set up. How's it going with Alice in Oslo? Anything you need from me?",
+   "expected": "Onboarding Alice Oslo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi, quick check-in on the team trip. How's it coming along? Anything you need from me, or anything still waiting on Farid in Oslo?",
+   "expected": "Offsite Farid Oslo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the Chen deal. Any word from legal on the review yet, and is the written agreement close to going out? Let me know if anything is stuck on Chen's side in Austin.",
+   "expected": "Contract Chen Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, how's the dinner plan with Kira going? Did you manage to find somewhere in Perth for this evening? Let me know if you need anything from me.",
+   "expected": "Restaurant Kira Perth",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, any luck on dinner for Hugo in Lisbon? Let me know where you've landed.",
+   "expected": "Restaurant Hugo Lisbon",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi, just checking in on the flat paperwork. Any news from Elif in Nairobi? Let me know where things stand when you get a chance. Thanks!",
+   "expected": "Lease Elif Nairobi",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the group budget plan for the next three months. How's it coming along? Anything you need from me, especially on the Iris side since she's in Seoul?",
+   "expected": "Budget Iris Seoul",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi! Quick check-in on the flat paperwork. How's it going with Rosa in Tokyo? Anything you need from me to move it along?",
+   "expected": "Lease Rosa Tokyo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the Liam payment. Any update from him yet? Let me know if you need anything from my side.",
+   "expected": "Invoice Liam Lima",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the Sven deal. Where are we on getting the terms reviewed and the agreement drafted? Anything you need from me before it goes back to him in Lima?",
+   "expected": "Contract Sven Lima",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on Alice in Austin and the overdue invoice. Any word from her yet? If she's stalling, let me know and we can decide next steps.",
+   "expected": "Invoice Alice Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi, quick check-in on Chen in Oslo and the outstanding payment. Any update? Did they confirm a payment date? Thanks.",
+   "expected": "Invoice Chen Oslo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the hiring for the group. Any update on Jonas in Perth and the new person? Let me know where things stand when you get a chance.",
+   "expected": "Hiring Jonas Perth",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi! Quick check-in on the online session with Mina in Oslo. How's it coming along? Anything you need from me before it goes live?",
+   "expected": "Webinar Mina Oslo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the deal review and getting it in writing. Any word from Gita in Austin yet? Let me know where it stands.",
+   "expected": "Contract Gita Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the flat paperwork. Any news from Quinn in Seoul? Let me know where things stand when you get a sec.",
+   "expected": "Lease Quinn Seoul",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the new colleague's onboarding. How's it going so far? Especially curious whether Rosa in Tokyo has everything she needs for her setup. Thanks!",
+   "expected": "Onboarding Rosa Tokyo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi! Quick check-in on the flat paperwork. Any news from Gita in Oslo? Let me know where things stand when you get a chance. Thanks!",
+   "expected": "Lease Gita Oslo",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the Dara deal review. Where does it stand? Did it get reviewed and put in writing yet, or is something holding it up? Thanks.",
+   "expected": "Contract Dara Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, how's the onboarding for the new colleague going? Did Chen get everything sorted for them in Austin? Let me know if anything's stuck.",
+   "expected": "Onboarding Chen Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, any update on the flat paperwork with Kira in Seoul? Let me know where things stand when you get a chance. Thanks!",
+   "expected": "Lease Kira Seoul",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, any update on the flights for Chen in Austin? Did the seats get booked yet? Let me know when you have a chance.",
+   "expected": "Flight Chen Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hi, quick check-in on the flat paperwork. How is it going with Sven in Lima? Anything you need from me to move it forward?",
+   "expected": "Lease Sven Lima",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, how's the online session for Gita in Austin coming along? Anything I need to approve or sort out on my end?",
+   "expected": "Webinar Gita Austin",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, quick check-in on the hire for the group. How's it going with Mina in Perth? Any news on whether she's keen, or anything I need to weigh in on?",
+   "expected": "Hiring Mina Perth",
+   "qkind": "paraphrase_blind"
+  },
+  {
+   "text": "Hey, any update on the flights to Lisbon for Jonas? Did the seats get booked yet? Let me know when you can.",
+   "expected": "Flight Jonas Lisbon",
+   "qkind": "paraphrase_blind"
+  }
+ ]
+}
