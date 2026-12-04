@@ -12,6 +12,7 @@
 - [~] README section "OpenPoke upgrades": DRAFT on main (c4ea589); needs burst/heartbeat/sycophancy tables and Sonnet comparison
 
 - [x] Character breaks: persona lock + leaked-tool unwrap merged (ca6e728); Haiku 20261204-181127-cheap-2493 measured 0/100 major (budget 2.0). Remaining: personality rule violations (minor restate/offer-of-help slips) still FAIL budget; README updated (55cc91a).
+- [x] Personality rule violations: Haiku re-run 20261204-191134-cheap-2512 PASS (README a824b5a)
 
 ## Waiting on user
 - Ask for paid benchmark runs (Haiku first, then Sonnet final)
@@ -26,4 +27,3 @@
 - Setup/CI: the environment runs `./scripts/setup.sh` (`.venv` on PATH; composio is optional). Gate: `./scripts/check.sh` (about 1 min), `--full` before a paid run. Never pip install into the system Python.
 
 - Policy update: Haiku and stub benchmark runs are allowed on request or during builds; always stub first, no spamming. Sonnet only for the final run.
-RUNNING since 19:07 UTC 4 Dec
