@@ -117,14 +117,16 @@ Problem: **agent overload**. As the number of execution agents grows, the talker
 
 ### Numbers
 
-Offline ranker benchmark (`benchmarks/reports/ranker-offline-2026-12-04.md`):
+Offline ranker benchmark, stage 1 only (`benchmarks/reports/ranker-offline-2026-12-04.md`; 95% Wilson intervals; same-author paraphrases until the blind set is generated). An earlier version of this table showed bm25+aliases at 1.00 everywhere; that came from a nickname shared by the paraphrase query and the card's aliases, and NEW queries that shared no word with any card. Both are fixed:
 
-| N | ranker | recall@8 | recall@8 paraphrase | NEW false-match | p50 ms | roster tokens old to new |
+| N | ranker | recall@8 | recall@50 (ceiling for Jev) | recall@8 paraphrase | NEW false-match (all / near-miss) | roster tokens old to new |
 |---|---|---|---|---|---|---|
-| 200 | bm25 | 0.52 | 0.03 | 0.00 | 1.4 | 989 to 271 |
-| 200 | bm25+aliases | 1.00 | 1.00 | 0.00 | 1.7 | 989 to 271 |
-| 1000 | bm25 | 0.50 | 0.00 | 0.00 | 9.8 | 4948 to 271 |
-| 1000 | bm25+aliases | 1.00 | 1.00 | 0.00 | 9.3 | 4948 to 271 |
+| 200 | bm25 | 0.90 [0.80, 0.95] | 1.00 [0.94, 1.00] | 0.80 [0.63, 0.90] | 0.50 / 1.00 | 989 to 253 |
+| 200 | bm25+aliases | 0.90 [0.80, 0.95] | 1.00 [0.94, 1.00] | 0.80 [0.63, 0.90] | 0.50 / 1.00 | 989 to 253 |
+| 1000 | bm25 | 0.60 [0.47, 0.71] | 0.97 [0.89, 0.99] | 0.20 [0.10, 0.37] | 0.50 / 1.00 | 4948 to 253 |
+| 1000 | bm25+aliases | 0.58 [0.46, 0.70] | 0.98 [0.91, 1.00] | 0.17 [0.07, 0.34] | 0.50 / 1.00 | 4948 to 253 |
+
+No bm25 vs bm25+aliases difference is significant (exact McNemar, all p = 1.0). At N = 1000 the right card is in stage 1's top 50 about 97% of the time but in the top 8 only about 60%, so routing at scale depends on the Jev stage, which this offline bench does not measure. A score threshold alone mistakes every near-miss NEW request for an existing agent.
 
 Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 34 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0. A later persona lock plus unwrapping of leaked tool-call text brought major character breaks from 5.9 to 0 per 100 turns (34 turns, budget 2.0; Haiku run 20261204-181127-cheap-2493, $0.22 incl. judge). A re-run (Haiku 20261204-191134-cheap-2512, $0.21 incl. judge) put personality rule violations inside budget too (PASS); 15 minor judge-flagged slips remain (restating, help-offers), with 0 major breaks. Single run, n=34 turns, so treat the pass as indicative.
 
