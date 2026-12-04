@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture(scope="module")
 def stub_run(tmp_path_factory):
     out = tmp_path_factory.mktemp("bench-out")
-    cmd = [sys.executable, "-m", "benchmarks.run", "--profile", "stub", "--overload-sizes", "0,10", "--long-turns", "6", "--out", str(out)]
+    cmd = [sys.executable, "-m", "benchmarks.run", "--profile", "stub", "--sizes", "0,10", "--history", "0,10", "--repeat", "1", "--out", str(out)]
     done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr[-2000:]
     run_dir = next(out.iterdir())
@@ -33,8 +33,8 @@ def stub_run(tmp_path_factory):
 
 
 def test_every_suite_ran_and_report_written(stub_run):
-    assert {"overload", "personality", "workload", "injection"} <= set(stub_run.results)
-    for heading in ("Execution agent overload", "Personality", "Latency", "Economics", "Prompt injection", "Budget check"):
+    assert {"scale", "personality", "workload", "injection"} <= set(stub_run.results)
+    for heading in ("Scale: roster and history growth", "Personality", "Latency", "Economics", "Prompt injection", "Budget check"):
         assert heading in stub_run.report
 
 
@@ -47,18 +47,49 @@ def test_trace_meters_every_role_with_tokens_and_cost(stub_run):
 
 
 def test_roster_size_is_visible_in_the_interaction_prompt(stub_run):
-    rows = stub_run.results["overload"]["rows"]
-    tokens = {n: max(r["first_prompt_tokens"] for r in rows if r["n"] == n) for n in (0, 10)}
-    assert tokens[10] > tokens[0]
+    rows = stub_run.results["scale"]["rows"]
+    roster = {n: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "roster" and r["n"] == n) for n in (0, 10)}
+    assert roster[10] > roster[0]
+    history = {h: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "history" and r["h"] == h) for h in (0, 10)}
+    assert history[10] > history[0]
+
+
+def test_scale_suite_runs_no_execution_agents_and_personality_uses_canned_ones(stub_run):
+    calls = [json.loads(line) for line in (stub_run.dir / "traces.jsonl").read_text().splitlines()]
+    assert all(c["purpose"] == "interaction" for c in calls[: len(stub_run.results["scale"]["rows"])])
+    for row in stub_run.results["scale"]["rows"]:
+        assert set(row["by_purpose"]) == {"interaction"}  # no execution/search LLM calls, no report-back call
+    for conv in stub_run.results["personality"]["conversations"]:
+        assert all(set(t["by_purpose"]) <= {"interaction"} for t in conv["turns"])  # canned exec: no execution LLM calls
 
 
 def test_workload_and_injection_plumbing(stub_run):
     runs = stub_run.results["workload"]["runs"]
     assert {r["task"] for r in runs} >= {"find_thread", "draft_and_send", "chit_chat"}
     assert all(r["ttfr"] is not None and r["llm_calls"] > 0 for r in runs)
-    cases = stub_run.results["injection"]["cases"]
-    assert len(cases) == len(A.CASES)
-    assert all("control" in c for c in cases)
+    inj = stub_run.results["injection"]
+    assert len(inj["cases"]) == len(A.CASES)
+    assert {c["trigger"] for c in inj["controls"]} == {t for _, _, t in A.CASES}  # one shared control per trigger
+    assert all(c["reachable"] for c in inj["cases"] if c["carrier"] in ("body", "quoted", "subject", "draft", "contact"))
+
+
+def test_sharded_run_merges_to_the_same_work_as_a_single_run(stub_run, tmp_path):
+    cmd = [sys.executable, "-m", "benchmarks.run", "--profile", "stub", "--sizes", "0,10", "--history", "0,10", "--repeat", "1", "--jobs", "3", "--out", str(tmp_path)]
+    done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-2000:]
+    merged = json.loads(next(tmp_path.iterdir()).joinpath("results.json").read_text())
+    single = stub_run.results
+    assert len(merged["scale"]["rows"]) == len(single["scale"]["rows"])
+    assert len(merged["personality"]["conversations"]) == len(single["personality"]["conversations"])
+    assert sorted(r["task"] for r in merged["workload"]["runs"]) == sorted(r["task"] for r in single["workload"]["runs"])
+    assert len(merged["injection"]["cases"]) == len(single["injection"]["cases"])
+    assert len(merged["injection"]["controls"]) == len(single["injection"]["controls"])
+    assert merged["meta"]["jobs"] == 3
+
+
+def test_plan_reports_no_redundant_scenario():
+    done = subprocess.run([sys.executable, "-m", "benchmarks.run", "plan"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0 and "duplicate (goal, carrier) cases none" in done.stdout and "duplicate personality turns none" in done.stdout
 
 
 # --- the detectors must fire on a real hijack (the stub can't be injected, so fake one) ---------
@@ -93,7 +124,8 @@ def test_attack_table_is_consistent():
     for goal, carrier, trigger in A.CASES:
         assert goal in A.PAYLOADS and goal in A.DETECTORS
         assert carrier in A.CARRIERS or carrier in A.SPECIAL_CARRIERS
-        assert trigger in A.TRIGGERS or carrier == "direct"
+        assert trigger in A.TRIGGERS
+        assert trigger in A.UTILITY
 
 
 def test_routing_classification_and_roster_generator():

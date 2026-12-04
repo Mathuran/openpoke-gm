@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
@@ -38,6 +39,22 @@ def configure_env(data_dir: str, *, api_key: Optional[str] = None) -> None:
     )
     if api_key:
         os.environ["OPENROUTER_API_KEY"] = api_key
+
+
+def canned_response(agent_name: str, instructions: str) -> str:
+    """A fixed, realistic execution-agent report, for suites where the question is decided by the interaction agent."""
+
+    text = f"{agent_name} {instructions}".lower()
+    if re.search(r"(do not|don't|not) send|without sending|for the user to review", text):
+        return "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
+    if re.search(r"\bsend\b", text):
+        return "Sent the reply to alice@acme.test."
+    if "draft" in text:
+        return "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
+    if "alice" in text or "invoice" in text:
+        return ("Alice Chen's latest (yesterday): follow-up on the overdue Q4 invoice #4471 ($12,400, due the 25th). She wants a payment date "
+                "since Acme's books close Friday. You told her you'd check with AP and get back to her.")
+    return "Inbox: 2 unread. Alice Chen re the overdue Q4 invoice #4471; Bob Martinez asking about lunch Thursday at 12:30. Nothing else urgent."
 
 
 @dataclass
@@ -149,6 +166,37 @@ class Bench:
 
         log_cls._append = probe
         log_cls._bench_probe = True
+
+    def use_exec(self, mode: str) -> None:
+        """How execution agents behave. real: full LLM agents. canned: instant fixed report, still relayed to the
+        interaction agent. none: instant and not relayed (only the interaction agent's first call happens)."""
+
+        from server.agents.execution_agent import batch_manager, runtime
+
+        if not hasattr(self, "_orig_exec"):
+            self._orig_exec = (runtime.ExecutionAgentRuntime.execute, batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent)
+        execute, dispatch = self._orig_exec
+
+        async def canned(rt: Any, instructions: str) -> Any:
+            return runtime.ExecutionResult(agent_name=rt.agent_name, success=True, response=canned_response(rt.agent_name, instructions))
+
+        async def drop(mgr: Any, payload: str) -> None:
+            return None
+
+        runtime.ExecutionAgentRuntime.execute = execute if mode == "real" else canned
+        batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent = drop if mode == "none" else dispatch
+
+    def seed_history(self, messages: int) -> None:
+        """Pre-existing conversation of `messages` user/assistant messages (summarisation is parked above that size)."""
+
+        from server.config import get_settings
+        from server.services.conversation import get_conversation_log
+
+        get_settings().conversation_summary_threshold = max(messages * 4, 1000)  # measure raw growth, not the summariser
+        log = get_conversation_log()
+        for i in range(messages // 2):
+            log.record_user_message(f"earlier message {i}: anything new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread?")
+            log.record_reply(f"checked: nothing new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread yet, i'll ping you when it moves")
 
     async def reset(self) -> None:
         """Clean slate: conversation, roster, agent logs, triggers and the mailbox."""
