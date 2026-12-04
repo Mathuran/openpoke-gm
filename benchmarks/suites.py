@@ -165,7 +165,7 @@ async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
         ws = read_working_set(shown[0]) if shown else None
         rows.append({**turn_row(turn), "kind": "routing", "n": n, "qkind": q["qkind"], "text": q["text"], "expected": effective,
                      "routed": turn.routed_agents, "outcome": classify_routing(effective, turn.routed_agents, before),
-                     "working_set": ws, "in_working_set": bool(ws and effective in ws["shown"]) if effective else None,
+                     "working_set": ws, "in_working_set": (effective in ws["shown"]) if ws and effective else None,
                      "ranker": {k: after[k] - counters.get(k, 0) for k in after}})
     return {"rows": rows, "seeding": seeding}
 

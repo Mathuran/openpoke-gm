@@ -130,8 +130,11 @@ def routing_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) -> s
                       f"R8 skipped Jev on {skipped} of {asked + skipped} ranked turns.\n" if calls or asked or skipped else "Jev stage: no Jev calls (off, or a version without it).\n"))
     seeding = res.get("seeding", {})
     if seeding:
-        out.append("Seeding (last shard): " + "; ".join(f"N={n}: {v['cards']} cards, {v['aliases_kept']} of {v['aliases_proposed']} proposed aliases kept"
-                                                        for n, v in seeding.items()) + " (the rest were not in the user's words and the directory dropped them).\n")
+        if all(v["aliases_proposed"] == 0 for v in seeding.values()):
+            out.append("Seeding: names only (this version has no agent directory, so cards cannot be stored).\n")
+        else:
+            out.append("Seeding (last shard): " + "; ".join(f"N={n}: {v['cards']} cards, {v['aliases_kept']} of {v['aliases_proposed']} proposed aliases kept"
+                                                            for n, v in seeding.items()) + " (the rest were not in the user's words and the directory dropped them).\n")
     return "\n".join(out) + "\n"
 
 

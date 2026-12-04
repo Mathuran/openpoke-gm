@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -92,7 +93,7 @@ def card_roster(n: int, seed: int = 7) -> List[Dict]:
             topic = next((t for t in TOPIC_ALIASES if t in name), None)
             person = next((p for p in _PEOPLE if p in name), None)
             aliases = (TOPIC_ALIASES[topic] if topic else ["note", "message"]) + ["misc"]  # "misc": proposed, never said
-            email = f"{person.lower()}@example.test" if person else ""
+            email = f"{person.lower() if person else '.'.join(re.findall(r'[a-z0-9]+', name.lower()))}@example.test"
             card = make_card(name, request, response, aliases, f"please deal with the {aliases[0]} and the {aliases[1]} for {name.lower()}", email, age_days=i % 13)
         cards.append(card)
     return cards
@@ -140,7 +141,10 @@ def routing_set(n: int, path: Optional[str] = None) -> Tuple[List[Dict], List[Di
     out = [{"text": q["text"], "expected": q["expected"],
             "qkind": ("new_near" if q.get("near_miss") else "new") if q["kind"] == "new" else q["kind"]} for q in queries]
     if blind:
-        _, blind_queries = rb.build_roster(n, paraphrases=blind["paraphrases"])
+        try:  # the fixture covers the ranker bench's sizes (50/200/1000); another size has tasks it never saw
+            _, blind_queries = rb.build_roster(n, paraphrases=blind["paraphrases"])
+        except ValueError:
+            blind_queries = []
         out += [{"text": q["text"], "expected": q["expected"], "qkind": "paraphrase_blind"} for q in blind_queries if q["kind"] == "paraphrase"]
     return cards, out
 
