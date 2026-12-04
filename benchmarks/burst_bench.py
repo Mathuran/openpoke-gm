@@ -1,9 +1,18 @@
-"""Offline burst and idle-heartbeat benchmark ($0, deterministic, no LLM).
+"""Offline burst and idle-heartbeat benchmark ($0, deterministic, no LLM, no network).
 
-Burst: N execution agents finish within a short window. Measures talker turns started by
-the inbox with grouping off (settle 0: every event is its own turn, the old behaviour)
-and on (settle window). Each turn is one or more talker LLM calls, so turns are the
-lower bound on talker calls.
+Burst: N execution agents finish close together. Before = the original code, where every batch
+result started its own talker turn with `asyncio.create_task`; after = the inbox (one consumer,
+adaptive settle window: closes after 0.3 s of quiet, 1.5 s at most). The same driver
+(`burst_driver.py`) runs three ways:
+
+- `original`: against a `git archive` of the baseline branch, so it is the real old code;
+- `legacy`:   against this tree with the original dispatch put back (a model of the old path;
+              used when the baseline branch is not in the clone, and cross-checked against `original`);
+- `inbox`:    against this tree as it is.
+
+Only the execution agents and the model are stubbed. A talker turn makes two LLM calls (reply, then
+stop), the fewest a reply needs, so LLM counts are a lower bound; real models add `wait` calls per turn.
+
 Idle heartbeat: one idle hour of 5-minute ticks; counts gate-2 (Jev/LLM) calls. Target: 0.
 
     python -m benchmarks.burst_bench
@@ -12,26 +21,88 @@ Idle heartbeat: one idle hour of 5-minute ticks; counts gate-2 (Jev/LLM) calls. 
 from __future__ import annotations
 
 import asyncio
-from typing import Dict
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 from server.services.conversation.heartbeat import Heartbeat, Signals
-from server.services.conversation.inbox import InboundEvent, Inbox
+from server.services.conversation.inbox import Inbox
+
+ROOT = Path(__file__).resolve().parent.parent
+DRIVER = Path(__file__).with_name("burst_driver.py")
+BASELINE_REFS = ("reference/openpoke-baseline-2026-12-04", "origin/reference/openpoke-baseline-2026-12-04")
+GAPS = (0.1, 0.25, 0.4)  # seconds between results: well inside the 0.3 s quiet gap, just inside it, outside it
+AGENTS = 10
 
 
-async def burst(n: int = 10, settle: float = 0.0, gap: float = 0.01, turn_time: float = 0.005) -> Dict[str, int]:
-    seen = []
+def baseline_ref() -> Optional[str]:
+    """The baseline branch's name in this clone, or None."""
 
-    async def runner(events):
-        seen.append(len(events))
-        await asyncio.sleep(turn_time)
+    for ref in BASELINE_REFS:
+        if subprocess.run(["git", "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], cwd=ROOT, capture_output=True).returncode == 0:
+            return ref
+    return None
 
-    inbox = Inbox(runner=runner, settle_seconds=settle)
-    for i in range(n):
-        await inbox.submit(InboundEvent(kind="agent", text=f"agent {i} done"))
-        await asyncio.sleep(gap)
-    await asyncio.sleep(settle + 0.1)
-    await inbox.close()
-    return {"events": n, "turns": inbox.turns_started, "events_delivered": sum(seen)}
+
+def baseline_tree(into: Path) -> Optional[Path]:
+    """Extract the original `server/` from the baseline branch into `into`; None if the branch is not in this clone."""
+
+    ref = baseline_ref()
+    if ref is None:
+        return None
+    archive = subprocess.run(["git", "archive", ref, "server"], cwd=ROOT, capture_output=True, check=True)
+    subprocess.run(["tar", "-x", "-C", str(into)], input=archive.stdout, check=True)
+    shutil.copy(DRIVER, into / DRIVER.name)
+    return into
+
+
+async def run_driver(tree: Path, *flags: str) -> Dict[str, Any]:
+    """Run the driver with `tree` as the working directory (so `import server` finds that tree)."""
+
+    script = tree / DRIVER.name if (tree / DRIVER.name).exists() else DRIVER
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, str(script), *flags, cwd=str(tree), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    out, err = await proc.communicate()
+    if proc.returncode:
+        raise RuntimeError(f"burst driver failed in {tree}: {err.decode()[-1500:]}")
+    return json.loads(out.decode().strip().splitlines()[-1])
+
+
+async def burst_runs(workdir: Path, agents: int = AGENTS) -> Dict[str, Any]:
+    """Old vs new for the independent-results burst (a sweep over spacing), a lone result, and agents sharing one batch."""
+
+    base = baseline_tree(workdir)
+    plans: Dict[str, Any] = {}
+
+    def add(name: str, *flags: str, tree: Optional[Path] = None) -> None:
+        plans[name] = run_driver(tree or ROOT, *flags, "--agents", str(agents))
+
+    for gap in GAPS:
+        g = ["--gap", str(gap)]
+        add(f"new gap={gap}", *g)
+        add(f"legacy gap={gap}", *g, "--legacy-dispatch")
+        if base:
+            add(f"original gap={gap}", *g, tree=base)
+    shared = ["--shared-batch", "--gap", "0.1"]
+    add("new shared", *shared)
+    add("legacy shared", *shared, "--legacy-dispatch")
+    plans["new lone"] = run_driver(ROOT, "--agents", "1")
+    plans["legacy lone"] = run_driver(ROOT, "--agents", "1", "--legacy-dispatch")
+    if base:
+        add("original shared", *shared, tree=base)
+        plans["original lone"] = run_driver(base, "--agents", "1")
+    gate = asyncio.Semaphore(4)  # the runs are timed; keep CPU contention modest
+
+    async def limited(coro):
+        async with gate:
+            return await coro
+
+    done = await asyncio.gather(*(limited(c) for c in plans.values()))
+    return {"agents": agents, "has_original": base is not None, "runs": dict(zip(plans, done))}
 
 
 async def idle_hour(ticks: int = 12) -> Dict[str, int]:
@@ -53,22 +124,57 @@ async def _noop(_events) -> None:
     return None
 
 
-async def main() -> Dict[str, Dict[str, int]]:
+async def main() -> Dict[str, Any]:
+    with tempfile.TemporaryDirectory(prefix="burst-baseline-") as tmp:
+        burst = await burst_runs(Path(tmp))
+    return {"burst": burst, "idle_hour": await idle_hour()}
+
+
+def old_of(runs: Dict[str, Any], suffix: str) -> Dict[str, Any]:
+    """The real original code's run if it was available, else the model of it."""
+
+    return runs.get(f"original {suffix}") or runs[f"legacy {suffix}"]
+
+
+def added_latency(runs: Dict[str, Any], suffix: str) -> Dict[str, float]:
+    """What the settle window costs, same scenario: new minus old, on three clocks (seconds)."""
+
+    old, new = old_of(runs, suffix), runs[f"new {suffix}"]
     return {
-        "burst_off": await burst(settle=0.0),
-        "burst_on": await burst(settle=0.2),
-        "idle_hour": await idle_hour(),
+        "first_reply": round(new["first_reply_s"] - new["first_result_s"] - (old["first_reply_s"] - old["first_result_s"]), 2),
+        "last_result_to_last_reply": round((new["last_reply_s"] - new["last_result_s"]) - (old["last_reply_s"] - old["last_result_s"]), 2),
     }
 
 
-def table(r: Dict[str, Dict[str, int]]) -> str:
-    return "\n".join([
+def table(r: Dict[str, Any]) -> str:
+    runs, agents = r["burst"]["runs"], r["burst"]["agents"]
+    source = "the original code (baseline branch)" if r["burst"]["has_original"] else "a model of the original dispatch (baseline branch not in this clone)"
+    lines = [
+        f"Old = {source}; new = the inbox with its default adaptive settle (0.3 s quiet gap, 1.5 s cap). Execution agents and the model are stubbed; a talker turn is 2 LLM calls (a lower bound).",
+        "",
+        f"| {agents} results arriving every... | Old: turns / LLM calls / messages | New: turns / LLM calls / messages |",
+        "|---|---|---|",
+    ]
+    for gap in GAPS:
+        o, n = old_of(runs, f"gap={gap}"), runs[f"new gap={gap}"]
+        lines.append(f"| {gap * 1000:.0f} ms (separate batches) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |")
+    o, n = old_of(runs, "shared"), runs["new shared"]
+    lines.append(f"| 100 ms, {agents} agents in one batch (same talker turn) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |")
+    a = added_latency(runs, "gap=0.1")
+    lone = added_latency(runs, "lone")
+    lines += [
+        "",
+        "| Latency added by the settle window | Seconds |",
+        "|---|---|",
+        f"| One lone result: result to reply | +{lone['last_result_to_last_reply']:.2f} |",
+        f"| {agents}-agent burst at 100 ms: last result to the (single) reply | +{a['last_result_to_last_reply']:.2f} |",
+        f"| {agents}-agent burst at 100 ms: first result to the first reply | +{a['first_reply']:.2f} |",
+        "",
         "| Scenario | Events | Talker turns | LLM calls from heartbeat |",
         "|---|---|---|---|",
-        f"| 10-agent burst, no grouping (old) | {r['burst_off']['events']} | {r['burst_off']['turns']} | - |",
-        f"| 10-agent burst, inbox grouping (new) | {r['burst_on']['events']} | {r['burst_on']['turns']} | - |",
-        f"| Idle hour (12 ticks) | 0 | 0 | {r['idle_hour']['llm_calls']} |",
-    ])
+        f"| Idle hour ({r['idle_hour']['ticks']} ticks) | 0 | 0 | {r['idle_hour']['llm_calls']} |",
+    ]
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

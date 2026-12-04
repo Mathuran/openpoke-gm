@@ -1,11 +1,65 @@
 import asyncio
+import pytest
 
 from benchmarks import burst_bench
+from benchmarks.burst_bench import ROOT, added_latency, baseline_ref, baseline_tree, old_of, run_driver, table
+
+
+def drive(tree, *flags):
+    return asyncio.run(run_driver(tree, *flags))
 
 
 def test_burst_groups_into_one_turn_and_idle_hour_is_free():
-    r = asyncio.run(burst_bench.main())
-    assert r["burst_on"]["turns"] == 1
-    assert r["burst_on"]["events_delivered"] == 10
-    assert r["burst_off"]["turns"] > r["burst_on"]["turns"]
-    assert r["idle_hour"]["llm_calls"] == 0
+    old, new = drive(ROOT, "--legacy-dispatch"), drive(ROOT)
+    assert (old["talker_turns"], old["llm_calls"], old["user_messages"]) == (10, 20, 10)
+    assert (new["talker_turns"], new["llm_calls"], new["user_messages"]) == (1, 2, 1)
+    assert old["peak_concurrent_turns"] > 1 and new["peak_concurrent_turns"] == 1  # old turns talked over each other
+    assert asyncio.run(burst_bench.idle_hour())["llm_calls"] == 0
+
+
+def test_agents_in_one_batch_were_already_one_turn_in_the_old_code():
+    """The inbox's win is for results that arrive as separate batches; one batch was already grouped."""
+    old, new = drive(ROOT, "--legacy-dispatch", "--shared-batch"), drive(ROOT, "--shared-batch")
+    assert old["talker_turns"] == new["talker_turns"] == 1
+
+
+def test_settle_window_adds_about_its_quiet_gap_to_a_lone_result():
+    old, new = drive(ROOT, "--legacy-dispatch", "--agents", "1"), drive(ROOT, "--agents", "1")
+    added = (new["last_reply_s"] - new["last_result_s"]) - (old["last_reply_s"] - old["last_result_s"])
+    assert 0.2 < added < 0.5  # 0.3 s quiet gap, plus timer slack
+
+
+def test_results_further_apart_than_the_quiet_gap_stop_grouping():
+    new = drive(ROOT, "--gap", "0.4", "--agents", "4")
+    assert new["talker_turns"] >= 2
+
+
+@pytest.mark.skipif(baseline_ref() is None, reason="baseline branch not in this clone")
+def test_model_of_old_dispatch_matches_the_real_original_code(tmp_path):
+    base = baseline_tree(tmp_path)
+    assert base is not None
+    for flags in ([], ["--shared-batch"], ["--agents", "1"]):
+        real, model = drive(base, *flags), drive(ROOT, "--legacy-dispatch", *flags)
+        for key in ("talker_turns", "llm_calls", "user_messages", "peak_concurrent_turns"):
+            assert real[key] == model[key], (flags, key)
+
+
+def _run(turns, calls, first_result, last_result, first_reply, last_reply):
+    return {"talker_turns": turns, "llm_calls": calls, "user_messages": turns, "first_result_s": first_result, "last_result_s": last_result,
+            "first_reply_s": first_reply, "last_reply_s": last_reply}
+
+
+def test_table_and_added_latency_from_synthetic_runs():
+    runs = {"legacy lone": _run(1, 2, 0.05, 0.05, 0.35, 0.35), "new lone": _run(1, 2, 0.05, 0.05, 0.65, 0.65)}
+    for gap in burst_bench.GAPS:
+        runs[f"legacy gap={gap}"] = _run(10, 20, 0.05, 0.95, 0.35, 1.25)
+        runs[f"new gap={gap}"] = _run(1, 2, 0.05, 0.95, 1.56, 1.56)
+    runs["legacy shared"] = _run(1, 2, 0.05, 0.95, 1.25, 1.25)
+    runs["new shared"] = _run(1, 2, 0.05, 0.95, 1.56, 1.56)
+    assert added_latency(runs, "lone")["last_result_to_last_reply"] == 0.3
+    assert old_of(runs, "lone") is runs["legacy lone"]
+    runs["original lone"] = _run(1, 2, 0.05, 0.05, 0.36, 0.36)
+    assert old_of(runs, "lone") is runs["original lone"]  # the real code wins when present
+    text = table({"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}})
+    assert "| 100 ms (separate batches) | 10 / 20 / 10 | 1 / 2 / 1 |" in text
+    assert "a model of the original dispatch" in text

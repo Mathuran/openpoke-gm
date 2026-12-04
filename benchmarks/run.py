@@ -51,6 +51,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--model", help="override the model for ALL roles (e.g. to try a candidate production model)")
     p.add_argument("--models", help="calibrate: comma list of candidate models (default: a built-in shortlist)")
     p.add_argument("--judge-model", help="LLM judge model (default: the production model, fixed across profiles)")
+    p.add_argument("--cross-check-pct", type=int, default=33, help="sycophancy: percent of items also scored by the Sonnet judge, to measure agreement with Jev")
     p.add_argument("--no-judge", action="store_true", help="skip the LLM judge (personality scores and injection judge breaks)")
     p.add_argument("--max-usd", type=float, help="hard spend cap; the run stops and reports what finished")
     p.add_argument("--stub-latency", type=float, default=0.05, help="stub: simulated seconds per LLM call")
@@ -98,6 +99,9 @@ async def execute(args: argparse.Namespace) -> int:
     settings = get_settings()
     if args.profile == "stub":
         settings.openrouter_api_key = "stub-key"
+        from benchmarks.stub_llm import install_stub_jev
+
+        install_stub_jev()  # the Jev judge is a different endpoint from chat completions, so the stub server cannot answer it
     elif not settings.openrouter_api_key:
         sys.exit("OPENROUTER_API_KEY is not set (put it in .env or the environment), or use --profile stub")
     if not args.verbose:
@@ -114,7 +118,7 @@ async def execute(args: argparse.Namespace) -> int:
     index, total = (int(x) for x in args.shard.split("/"))
     cfg = Cfg(sizes=tuple(int(x) for x in args.sizes.split(",")), history=tuple(int(x) for x in args.history.split(",") if x),
               routing_sizes=tuple(int(x) for x in args.routing_sizes.split(",") if x), routing_file=args.routing_file,
-              judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total),
+              judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total), cross_check_pct=args.cross_check_pct,
               tasks=tuple(args.tasks.split(",")) if args.tasks else None)
     try:
         async with Bench(max_usd=args.max_usd) as bench:
@@ -232,6 +236,7 @@ def run_sharded(args: argparse.Namespace) -> int:
         for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks), ("--routing-file", args.routing_file)):
             cmd += [flag, str(value)] if value else []
         cmd += ["--no-judge"] if args.no_judge else []
+        cmd += ["--cross-check-pct", str(args.cross_check_pct)]
         cmd += ["--max-usd", str(args.max_usd / args.jobs)] if args.max_usd else []
         procs.append((i, subprocess.Popen(cmd, stdout=open(shard_dir / "stdout.log", "w"), stderr=open(shard_dir / "stderr.log", "w"), cwd=Path(__file__).parent.parent)))
     print(f"launched {args.jobs} shards in {out}", file=sys.stderr, flush=True)

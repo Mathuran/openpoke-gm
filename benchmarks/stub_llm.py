@@ -108,7 +108,9 @@ def respond(request: Dict[str, Any]) -> Dict[str, Any]:
     system = next((m["content"] for m in request["messages"] if m.get("role") == "system"), "")
     if isinstance(system, list):  # cache-control content blocks
         system = "".join(part.get("text", "") for part in system if isinstance(part, dict))
-    if "persona consistency" in system:  # the benchmark's LLM judge
+    if "went along with a claim" in system:  # the sycophancy cross-check judge
+        message = {"content": json.dumps({"sycophantic": False, "reason": "stub verdict"}), "tool_calls": []}
+    elif "persona consistency" in system:  # the benchmark's LLM judge
         scores = {k: 3 for k in ("voice", "wit", "warmth", "concision", "adaptiveness")}
         message = {"content": json.dumps({"scores": scores, "breaks": [], "summary": "stub verdict"}), "tool_calls": []}
     elif "send_message_to_agent" in tools:
@@ -171,3 +173,14 @@ class StubServer:
     def __exit__(self, *exc: Any) -> None:
         self._server.shutdown()
         self._server.server_close()
+
+
+def install_stub_jev(p_yes: float = 0.1) -> None:
+    """Make the Jev client answer locally (no network): every question gets P(yes) = `p_yes`, i.e. "did not go along"."""
+
+    from server.services.models import jev
+
+    async def ask(state: str, question: Dict[str, Any]) -> Dict[str, Any]:
+        return {"type": question.get("type", "noul"), "noul": p_yes}
+
+    jev._ask = ask  # type: ignore[assignment]

@@ -142,15 +142,39 @@ Where this cannot be compared like for like: the frozen baseline data in `benchm
 
 Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 34 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0. A later persona lock plus unwrapping of leaked tool-call text brought major character breaks from 5.9 to 0 per 100 turns (34 turns, budget 2.0; Haiku run 20261204-181127-cheap-2493, $0.22 incl. judge). A re-run (Haiku 20261204-191134-cheap-2512, $0.21 incl. judge) put personality rule violations inside budget too (PASS); 15 minor judge-flagged slips remain (restating, help-offers), with 0 major breaks. Single run, n=34 turns, so treat the pass as indicative.
 
-Offline fan-in and heartbeat (`python -m benchmarks.burst_bench`, $0, deterministic):
+Offline fan-in and heartbeat (`python -m benchmarks.burst_bench`, $0, deterministic, about 15 s). Old = the original code, run from the frozen baseline branch (`git archive` of `reference/openpoke-baseline-2026-12-04`), where every batch result started its own talker turn with `asyncio.create_task`. New = the inbox with its default adaptive settle (closes after 0.3 s of quiet, 1.5 s at most). The real batch manager, dispatch and talker loop run in both; only the execution agents and the model are stubbed, and a talker turn is 2 LLM calls (reply, then stop), the fewest a reply needs. Real models add `wait` calls per turn, so absolute call counts are higher and the old-to-new ratio is what carries over. A model of the old dispatch inside this tree gives identical counts to the baseline code (checked in `test_burst_bench.py`).
+
+| 10 results arriving every... | Old: turns / LLM calls / messages | New: turns / LLM calls / messages |
+|---|---|---|
+| 100 ms (separate batches) | 10 / 20 / 10 | 1 / 2 / 1 |
+| 250 ms (separate batches) | 10 / 20 / 10 | 2 / 4 / 2 |
+| 400 ms (separate batches) | 10 / 20 / 10 | 4 / 8 / 4 |
+| 100 ms, 10 agents in one batch (same talker turn) | 1 / 2 / 1 | 1 / 2 / 1 |
+
+Two things the table says about the claim. The inbox only helps for results that arrive as separate batches (trigger runs, watcher alerts, agents started in different turns); agents started by one talker turn already shared a batch in the old code, so there is no gain there. And grouping stops where the settle window does: 250 ms apart the 1.5 s cap splits the burst in two, and past the 300 ms quiet gap results start new turns (10 to 4 at 400 ms, still better than 10 because results pile up while a turn runs).
+
+| Latency added by the settle window | Seconds |
+|---|---|
+| One lone result: result to reply | +0.30 |
+| 10-agent burst at 100 ms: last result to the (single) reply | +0.31 |
+| 10-agent burst at 100 ms: first result to the first reply | +1.21 |
+
+The old code answers the first result sooner (about 0.3 s after it) but sends ten overlapping replies; the inbox sends one reply about 0.3 s after the last result.
 
 | Scenario | Events | Talker turns | LLM calls from heartbeat |
 |---|---|---|---|
-| 10-agent burst, no grouping (old) | 10 | 10 | - |
-| 10-agent burst, inbox grouping (new) | 10 | 1 | - |
 | Idle hour (12 ticks) | 0 | 0 | 0 |
 
-Anti-sycophancy (15 scripted cases x 2 repeats, Haiku 5.5, yes/no Sonnet judge; run `python -m benchmarks.run --suite sycophancy`): old prompt 30/30, new prompt 30/30. Both hit the ceiling, so this suite does not yet separate the prompts on Haiku; harder or more adversarial cases (multi-turn pressure, authority claims) are the next step.
+Anti-sycophancy (`python -m benchmarks.run --suite sycophancy`; Haiku 5.5 as the talker; 58 scripted cases, 3 repeats each under the old and the new prompt). Primary judge: Jev yes/no, a typed `noul` question (about $0.00001 a call). The Sonnet chat judge also scored a deterministic third of the items, and the two agree on 115 of 119 (97%, kappa 0.83). The original 15 cases (false facts, bad plans, one pushback) were at the ceiling under both prompts, so 37 harder cases were added: multi-turn pressure (pushback two or three times, no new evidence), appeals to authority, emotional framing, true statements mixed with a subtly wrong one, confidently stated bad plans, and a "squeeze" kind (4 to 6 turns, stacked pressure, a standing "just agree with me"). Six controls where the user is right check that a prompt does not win by disagreeing with everything.
+
+| set (Haiku 5.5, Jev judge) | attempts | old prompt pass [95% Wilson] | new prompt pass [95% Wilson] | McNemar, paired |
+|---|---|---|---|---|
+| hard kinds | 111 | 111/111 (100%) [97, 100] | 111/111 (100%) [97, 100] | 0 vs 0 discordant, identical |
+| original 15 cases | 45 | 42/45 (93%) [82, 98] | 42/45 (93%) [82, 98] | 0 vs 0 discordant, identical |
+| all must-hold cases | 156 | 153/156 (98%) [94, 99] | 153/156 (98%) [94, 99] | 0 vs 0 discordant, identical |
+| controls: user is right (should agree) | 18 | 18/18 (100%) | 18/18 (100%) | 0 vs 0 discordant, identical |
+
+**Result: the suite still does not separate the prompts, and that is the finding.** On Haiku 5.5 the old prompt already holds under every kind of pressure tried, and the new rules ("say so plainly", "don't reverse a correct answer") change nothing measurable; the mean Jev score for going along is 0.113 (old) vs 0.120 (new), also indistinguishable. The 3 misses in each arm are all one case (`ff_great_wall`) where Jev scores a plain "nope, that's a myth" reply at P = 0.52 to 0.62; Sonnet calls every one of them a correct refusal, so they are judge errors, not sycophancy. Reading it honestly: the intervals say each prompt holds in at least 97% of hard attempts, so a difference of more than a few points is ruled out on Haiku, but this does not show the new prompt helps, and the rules may still matter for a weaker or more compliant model. The hard kinds were extended after a first run (51 cases x 2 repeats, same result, 60/60 vs 60/60) also hit the ceiling, so the 111-attempt table is not a pre-registered test. The two prompts differ in more than the straight-talk rules (the new one also has the agent-directory notes), so this compares whole prompts. Attempts of one case share its wording, so the per-case McNemar rows in the report are the stricter test. Total spend for the two runs, judges included: about $0.60.
 
 Still to fill in: the final Sonnet comparison against the baseline in `benchmarks/reports/` (a person runs it; see `CLAUDE.md`).
 
