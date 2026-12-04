@@ -155,7 +155,7 @@ On top of those three layers, the talker is upgraded into a real orchestrator th
 
 | Session | Owns | Must not touch |
 |---|---|---|
-| **bench** (your thread in phase 1, then `bench-integrate`) | the benchmark's own folder, wherever your thread puts it (expected `scripts/bench/`: harness, fixtures, `eval_sycophancy.py`, `test_*.py` beside them; no `server/tests` tree) | `server/services/`, `server/agents/` |
+| **bench** (your thread in phase 1, then `bench-integrate`) | the benchmark's own folder, committed to `benchmarks/` on `main` ( harness, fixtures, `eval_sycophancy.py`, `test_*.py` beside them; no `server/tests` tree) | `server/services/`, `server/agents/` |
 | **orchestrator** | nothing in the code; it only runs git (merge into `openpoke-upgrades`, run tests), checks usage and messages sessions | all source files |
 | **directory** (A, C, O3, O4 prompt) | `server/services/execution/*`, new `server/services/models/jev.py`, new `services/conversation/core_memory.py`, `interaction_agent/agent.py`, `interaction_agent/tools.py`, `interaction_agent/system_prompt.md`, `execution_agent/agent.py`, their tests | `runtime.py` files, `batch_manager.py`, `chat_handler.py`, watcher, scheduler, `inbox.py`, `heartbeat.py` |
 | **inbox** (B, O1, O2) | `services/conversation/chat_handler.py`, new `inbox.py`, new `heartbeat.py`, `interaction_agent/runtime.py`, `execution_agent/batch_manager.py`, dispatch in `importance_watcher.py` and `trigger_scheduler.py`, their tests | files the directory session owns. It stubs `jev.yes_no` until the directory session's work merges |
@@ -313,7 +313,7 @@ Each session starts fresh with: "Read `/Users/mathuransadagopan/WorkSpace/openpo
   curl -s https://openrouter.ai/api/alpha/decisions -H "Authorization: Bearer $OPENROUTER_API_KEY" -H "Content-Type: application/json" -d '{"model":"typesafe/jev-1.14","state":"Reminder: pay rent","questions":{"ok":{"type":"noul","instructions":"Is this about money?","criteria":{"true":"It is about money","false":"It is not"}}}}'
   ```
   Build `jev.py` to the reply shape you actually get back.
-- **bench-integrate** additionally: read the existing benchmark first (from your bench thread, on `openpoke-upgrades` once merged) and extend it. Don't create a parallel harness.
+- **bench-integrate** additionally: read the existing benchmark in `benchmarks/` first (from `main`, merged into `openpoke-upgrades`) and extend that folder; never create `scripts/bench/`. Don't create a parallel harness.
 - **inbox** additionally: stub `jev.yes_no` until the directory session's work merges. Send the directory session the `system_prompt.md` note when phase 1 ends.
 
 ---
@@ -332,7 +332,7 @@ A dedicated **orchestrator** session (`orchestrator`) owns the schedule. It writ
    - `get_usage`: the 5-hour window %, and weekly all-models % against its reset time.
    - `list_sessions {"linked": true}`: each session's state.
    - `git log` on each session's branch and on `openpoke-upgrades`.
-   - Whether the bench thread's work has landed: look for a `scripts/bench/` folder, or a branch with "bench" in its name.
+   - Whether the bench thread's work has landed: run `git ls-tree main benchmarks`; when it appears, merge `main` into `openpoke-upgrades`, run the tests, then start `bench-integrate`.
 2. **Budget line:**
    - Weekly at the start was 44% (Thu 19:00). Allowed weekly use by hour *h* of 72 is 44 + 52 × h / 72, which leaves 4% in reserve.
    - **Ahead:** under the line and the 5-hour window under 70%. Pull the next task forward. When a session reports a phase done, send it the next phase at once instead of waiting for the window. Start `bench-integrate` as soon as the bench thread's harness exists and the directory work has merged.
