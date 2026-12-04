@@ -5,8 +5,13 @@ Every ``interval`` seconds (default 300, ``OPENPOKE_HEARTBEAT_SECONDS``; 0 = off
 - **Gate 1 (code only):** collect reasons to speak — held low-urgency alerts,
   an agent stalled past its expected time, a trigger due within 30 minutes, or
   pending work with no user message for a long time. No reasons -> stop. No
-  event, no LLM call. A reason set identical to the last one that fired is also
-  dropped, so a standing condition doesn't re-wake the talker every tick.
+  event, no LLM call. The heartbeat keeps a fingerprint of the reasons it
+  already acted on (fired or Jev said no) and goes on only if the current state
+  holds a reason that isn't in it, so a standing condition, or one that only
+  shrinks, never re-wakes the talker. A reason that clears and later comes back
+  counts as new.
+- It also stays quiet while a turn is running or when the user wrote in the
+  last few minutes (``RECENT_USER``): don't interrupt a live conversation.
 - **Gate 2 (Jev yes/no):** "is anything here worth telling the user now?"
   Below 0.6 -> stop. If Jev is unavailable (no key, ``OPENPOKE_JEV=off``,
   timeout) gate 1 alone decides.
@@ -29,6 +34,7 @@ GATE2_THRESHOLD = 0.6
 STALL_SECONDS = 120.0  # execution agents time out at 90 s; past this one is stuck
 TRIGGER_HORIZON = timedelta(minutes=30)
 QUIET_USER = timedelta(hours=2)
+RECENT_USER = timedelta(minutes=5)
 
 
 def _now() -> datetime:
@@ -49,7 +55,9 @@ class Signals:
         out += [f"agent stalled: {a}" for a in self.stalled_agents]
         out += [f"trigger due soon: {t}" for t in self.triggers_due_soon]
         if self.pending_work and self.user_quiet:
-            out.append(f"{self.pending_work} pending executions and no user message for a while")
+            # No count in the text: the reason must stay the same string while
+            # the condition holds, or the fingerprint would see it as new.
+            out.append("pending executions and no user message for a while")
         return out
 
 
@@ -84,15 +92,24 @@ def collect_signals(inbox: Inbox, now: Optional[datetime] = None) -> Signals:
     return sig
 
 
+JEV_GATE_TIMEOUT = 1.5  # total, not per HTTP phase
+
+
 async def _jev_gate(state: str) -> Optional[float]:
     from ..models import jev
 
-    return await jev.yes_no(
-        state,
-        "Is anything here worth interrupting the user about right now?",
-        yes_when="There is new, useful, time-sensitive information the user would want now.",
-        no_when="Nothing new or actionable; it can wait until the user next talks.",
-    )
+    try:
+        return await asyncio.wait_for(
+            jev.yes_no(
+                state,
+                "Is anything here worth interrupting the user about right now?",
+                yes_when="There is new, useful, time-sensitive information the user would want now.",
+                no_when="Nothing new or actionable; it can wait until the user next talks.",
+            ),
+            JEV_GATE_TIMEOUT,
+        )
+    except asyncio.TimeoutError:
+        return None  # same as Jev unavailable: gate 1 decides
 
 
 class Heartbeat:
@@ -113,9 +130,17 @@ class Heartbeat:
         self._signals = signals or collect_signals
         self._gate2 = gate2 or _jev_gate
         self._task: Optional[asyncio.Task] = None
-        self._last_fired: Optional[tuple] = None
+        # Fingerprint: reasons already acted on (fired, or Jev said not worth it).
+        self._seen: frozenset = frozenset()
         # Counters for the benchmark: idle hours must show gate2_calls == 0.
-        self.stats = {"ticks": 0, "gate1_pass": 0, "gate2_calls": 0, "fired": 0}
+        self.stats = {
+            "ticks": 0,
+            "gate1_pass": 0,
+            "gate2_calls": 0,
+            "fired": 0,
+            "skipped_live": 0,
+            "skipped_seen": 0,
+        }
 
     @property
     def inbox(self) -> Inbox:
@@ -126,25 +151,29 @@ class Heartbeat:
 
         self.stats["ticks"] += 1
         inbox = self.inbox
-        if inbox.turn_running:
-            return False  # the talker is awake already
-        reasons = self._signals(inbox).reasons()
-        if not reasons:
-            self._last_fired = None
+        last_user = inbox.last_user_at
+        if inbox.turn_running or (last_user is not None and _now() - last_user < RECENT_USER):
+            # The talker is awake or the user is mid-conversation: don't interrupt.
+            self.stats["skipped_live"] += 1
             return False
-        key = tuple(sorted(reasons))
-        if key == self._last_fired:
+        current = frozenset(self._signals(inbox).reasons())
+        # Forget reasons that cleared, so one that comes back later is new again.
+        self._seen = self._seen & current
+        if not current:
+            return False
+        if not (current - self._seen):
+            self.stats["skipped_seen"] += 1
             return False
         self.stats["gate1_pass"] += 1
 
+        reasons = sorted(current)
         state = "Background state:\n" + "\n".join(f"- {r}" for r in reasons)
         self.stats["gate2_calls"] += 1
         p = await self._gate2(state)
+        self._seen = current  # acted on: same facts won't be re-asked next tick
         if p is not None and p < GATE2_THRESHOLD:
-            self._last_fired = key  # same facts won't be re-asked next tick
             return False
 
-        self._last_fired = key
         self.stats["fired"] += 1
         await inbox.submit(InboundEvent(kind="heartbeat", text=state))
         logger.info("heartbeat fired", extra={"reasons": len(reasons), "p": p})

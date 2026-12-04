@@ -349,3 +349,45 @@ A dedicated **orchestrator** session (`orchestrator`) owns the schedule. It writ
 5. **Report:** one log line (time, usage, each session's state, what it advanced or merged). Message you only when something needs you: a red merge twice, a cut decision, the phase 2 smoke test, or phase 4.
 
 The heartbeat lives only while the orchestrator session and the app are running; keep the Mac awake. Cron jobs end after 30 days, which is far past Monday.
+
+---
+
+## 11. Design review: performance, quality and cost fixes
+
+From a set-and-invariant review of the design (not of the merged code; check each against `openpoke-upgrades` before building). Ordered by payoff.
+
+### Do first (small, high payoff)
+| # | Fix | Owner | Why |
+|---|---|---|---|
+| R1 | **Cache-friendly prompt order.** Talker prompt goes most stable → least: system prompt, identity, user memory, conversation history, then working set + new events last. Freeze the working set for all ReAct iterations of one turn. Apply `update_memory` edits at turn end, not mid-loop | directory (prompt build) + inbox (`runtime.py`) | Cached input costs about 10% of the normal price; the loop resends the prompt up to 8 times per turn. Check whether OpenRouter caches the talker model |
+| R2 | **Heartbeat fires only when the state is new.** Store a fingerprint (hash) of what Gate 1 saw; fire only if the current state contains something the last fingerprint didn't | inbox (`heartbeat.py`) | Otherwise one held alert costs a Jev call and a talker `wait` every tick, forever |
+| R3 | **Aliases only from the user's own words.** Keep an alias only if it appears in the user's instructions or the user's messages | directory | Email content could otherwise make an agent write aliases that hijack routing |
+| R4 | **Exactly-once event handling.** Releasing the turn flag and checking the queue happen under one lock, so the consumer and mid-turn steering never take the same event and never miss one. Test: a message that arrives at the moment the turn ends | inbox (`inbox.py`, `runtime.py`) | Race: a message lost between the turn's last drain and the consumer resuming |
+
+### Routing quality
+| # | Fix | Owner | Why |
+|---|---|---|---|
+| R5 | **Report BM25 recall@50** next to recall@8 | bench-integrate | Jev only reorders the top 50, so an agent BM25 drops is lost. recall@50 is the ceiling; if it's under ~95% on paraphrases, fix aliases, not Jev |
+| R6 | **Pick by the gap between the top two (p₁ − p₂), not p ≥ 0.8.** When the top 2–3 are close, mark them all "likely" | directory (`ranker.py`) | With 51 options, probability splits across near-duplicates; a fixed 0.8 cutoff rarely fires |
+| R7 | **Limit pins.** Rank pins: result in this batch > work in flight > active trigger. At most 8 pins, and at least 4 slots always go to ranked agents | directory | Nothing limits the number of pins, so they can overflow the cap of 12 |
+| R8 | **Skip Jev when BM25 is decisive.** Call Jev only if BM25's top score isn't well clear of the second, or the turn might be a new task | directory | Cuts most Jev calls and their latency; the benchmark logs the skip rate |
+
+### Performance and polish
+| # | Fix | Owner | Why |
+|---|---|---|---|
+| R9 | **Token budget for execution-agent context** (about 6,000 tokens of recent entries; long tool outputs summarized), not "last 40 entries" | directory (part C) | 40 entries ranges from about 2,000 to 40,000+ tokens |
+| R10 | **Adaptive settle window:** close after 300 ms of quiet, 1.5 s at most | inbox | A lone result waits about 0.3 s instead of 1.5 s; bursts still group |
+| R11 | **Drop a heartbeat** when a turn is running or the user wrote in the last few minutes | inbox | Don't interrupt live conversation |
+| R12 | **Identity anchor.** Keep the seed identity as a fixed anchor; a Jev yes/no ("does the current identity contradict the anchor?") runs on each identity edit, and a yes rolls the edit back | directory | Size limits don't stop the identity drifting over time |
+
+### Benchmark validity (bench-integrate)
+| # | Fix | Why |
+|---|---|---|
+| R13 | **Blind paraphrases:** a different model writes the paraphrase subset from each task's intent only, never seeing card text | Same-author queries share words with the cards and inflate BM25 |
+| R14 | **Confidence intervals and paired comparison:** report 95% intervals; compare rankers on the same queries with a paired test (McNemar) | About 80 queries gives ±~10 points; a 5-point gap isn't a result |
+
+### Scheduling
+- R1–R4 go into phase 3 now (they don't need benchmark numbers).
+- R5, R13 and R14 go into `bench-integrate`'s brief.
+- R6–R12 follow, in order, if usage is ahead of the budget line.
+- §6 cut order still applies; R1–R4 are never cut.
