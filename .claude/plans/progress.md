@@ -5,8 +5,8 @@
 
 ## Remaining
 - [x] Offline benchmark tables: benchmarks/ranker_bench.py + reports/ranker-offline-2026-12-04.md (main f087cd3, 160 tests)
-- [ ] Live runs: routing N=200, burst, idle heartbeat, sycophancy old vs new (paid; CLAUDE.md bars scheduled paid runs, so only on request in a conversation)
-- [ ] Fixes from the numbers
+- [~] Live runs (Haiku full run done 2026-12-04, benchmarks/results/20261204-151109-cheap-178, $0.59 total incl. judge, valid, 0 injection successes; routing/idle/sycophancy runs still to compare vs baseline): routing N=200, burst, idle heartbeat, sycophancy old vs new (paid; CLAUDE.md bars scheduled paid runs, so only on request in a conversation)
+- [ ] Fixes from the numbers (Haiku: personality rule check lowercase_mismatch 76.5/100 turns, 3 internals_leaks 8.8/100 vs budget 2.0, repeated status lines in style chat)
 - [ ] README section "OpenPoke upgrades" (needs final tables; draft after benchmarks land)
 
 ## Waiting on user
@@ -20,3 +20,5 @@
 ## Notes
 - openpoke-upgrades retired; plan read from main.
 - CI note: composio can't build in cloud (pysher); tests need `pip install pytest pytest-asyncio jsonschema` plus requirements minus composio.
+
+- Policy update: Haiku and stub benchmark runs are allowed on request or during builds; always stub first, no spamming. Sonnet only for the final run.

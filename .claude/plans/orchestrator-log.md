@@ -12,3 +12,4 @@
 - Fri 04 Dec 00:05 | wind-down: heartbeat dc966646 deleted; build moving to cloud env openpoke-gm-dev; final openpoke-upgrades d77b018 + this log, 142 passed
 - Fri 04 Dec 05:19 UTC | merged feat/agent-overload-core -> main 04c9796 (PR #2) | 142 passed | blockers: benchmarks/ not on main; remaining tasks need it or the user
 - Fri 04 Dec 08:13 UTC | merged feat/offline-bench-tables -> main f087cd3 (PR #3) | 160 passed | blockers: remaining tasks are paid live runs (need user ask) or user-only steps
+- Fri 04 Dec 15:30 UTC | merged feat/dev-env-agents -> main 39d37e6 (PR #4, composio optional, jsonschema dep) | 160 passed | ran stub + one Haiku full run ($0.59), valid | next: compare against baseline, fix personality internals leaks
