@@ -13,6 +13,11 @@ from ...services.execution.ranker import NEW, likely_matches, stage1
 
 WORKING_SET_K = 8
 WORKING_SET_CAP = 12
+# Pins are capped so a busy hour (many results, many triggers) can't crowd out
+# the agents this turn is actually about: at most MAX_PINS pins, and at least
+# MIN_RANKED_SLOTS of the CAP slots always go to the ranked order.
+MAX_PINS = 8
+MIN_RANKED_SLOTS = 4
 ARCHIVE_IDLE_DAYS = 14
 
 _prompt_path = Path(__file__).parent / "system_prompt.md"
@@ -71,8 +76,12 @@ def _render_active_agents(latest_text: str = "") -> str:
     return render_working_set(active, query, now, pinned)
 
 
-def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, datetime, set[str]]:
-    """(active, query, now, pinned) for this turn; runs the lazy archive sweep."""
+def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, datetime, List[str]]:
+    """(active, query, now, pinned) for this turn; runs the lazy archive sweep.
+
+    ``pinned`` is ordered by priority (see ``rank_pins``); render keeps the first
+    ``MAX_PINS``.
+    """
     directory = get_agent_directory()
     now = datetime.now(timezone.utc)
     try:
@@ -86,10 +95,27 @@ def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, d
 
     active = directory.all(include_archived=False)
     if not active:
-        return [], "", now, set()
+        return [], "", now, []
     query, batch_texts = _turn_context(latest_text)
-    pinned = (triggered | _pending_agents() | _named_in(batch_texts, active)) & {r.name for r in active}
+    pinned = rank_pins(active, _named_in(batch_texts, active), _pending_agents(), triggered)
     return active, query, now, pinned
+
+
+def rank_pins(
+    active: Sequence[AgentRecord],
+    results: Iterable[str],
+    in_flight: Iterable[str],
+    triggered: Iterable[str],
+) -> List[str]:
+    """Pinned names by priority: a result in this batch > work in flight > an
+    active trigger; most recently used first within a tier. Inactive names drop."""
+    recent = sorted(active, key=lambda r: (r.last_used_at, r.name), reverse=True)
+    out: Dict[str, None] = {}
+    for tier in (set(results), set(in_flight), set(triggered)):
+        for rec in recent:
+            if rec.name in tier:
+                out.setdefault(rec.name, None)
+    return list(out)
 
 
 def render_working_set(
@@ -117,7 +143,11 @@ def render_working_set(
         names, likely_new = likely_matches(probs)
         likely_set.update(names)
     by_name = {r.name: r for r in active}
-    chosen: List[AgentRecord] = [by_name[n] for n in sorted(set(pinned)) if n in by_name][:WORKING_SET_CAP]
+    # A list/tuple is taken as priority order (rank_pins); a bare set is sorted by name.
+    pin_order = list(dict.fromkeys(pinned)) if isinstance(pinned, (list, tuple)) else sorted(set(pinned))
+    max_pins = min(MAX_PINS, WORKING_SET_CAP - MIN_RANKED_SLOTS)
+    chosen: List[AgentRecord] = [by_name[n] for n in pin_order if n in by_name][:max_pins]
+    pinned_set = {r.name for r in chosen}  # pins over the limit can still earn a ranked slot
     if ranked is None:
             ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
             ((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True
@@ -131,7 +161,6 @@ def render_working_set(
             extra += 1
 
     lines: List[str] = []
-    pinned_set = set(pinned)
     for rec in chosen:
         attrs = [f'name="{escape(rec.name, quote=True)}"', f'last_active="{_ago(rec.last_used_at, now)}"']
         if rec.name in pinned_set:

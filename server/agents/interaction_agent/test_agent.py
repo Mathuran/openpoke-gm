@@ -29,7 +29,27 @@ def test_pins_come_first_and_cap():
     out = agent.render_working_set(roster(30), "alice", NOW, pinned=pins)
     lines = [l for l in out.splitlines() if l.startswith("<agent ")]
     assert len(lines) == agent.WORKING_SET_CAP
-    assert sum('pinned="true"' in l for l in lines) == 10
+    assert sum('pinned="true"' in l for l in lines) == agent.MAX_PINS
+
+
+def test_twenty_pins_leave_ranked_slots():
+    recs = roster(30)
+    results = ["Agent 25", "Agent 26"]
+    in_flight = {f"Agent {i}" for i in range(20, 25)}
+    triggered = {f"Agent {i}" for i in range(20)}
+    pinned = agent.rank_pins(recs, results, in_flight, triggered)
+    assert len(pinned) == 27
+    assert pinned[:2] == ["Agent 25", "Agent 26"]  # results first (most recent first)
+    assert pinned[2:7] == [f"Agent {i}" for i in range(20, 25)]  # then work in flight
+    assert agent.rank_pins(recs, [], [], ["Agent 3", "gone"]) == ["Agent 3"]
+    out = agent.render_working_set(recs, "alice invoice", NOW, pinned=pinned)
+    lines = [l for l in out.splitlines() if l.startswith("<agent ")]
+    pins = [l for l in lines if 'pinned="true"' in l]
+    assert len(lines) == agent.WORKING_SET_CAP and len(pins) == agent.MAX_PINS
+    assert len(lines) - len(pins) >= agent.MIN_RANKED_SLOTS
+    shown = "".join(pins)
+    assert all(f'"Agent {i}"' in shown for i in (25, 26, 20, 21, 22, 23, 24))  # results + in flight kept
+    assert 'name="Email Alice"' in lines[agent.MAX_PINS]  # the turn's real match still shows
 
 
 def test_small_roster_no_footer_and_likely():
@@ -115,7 +135,7 @@ def test_working_set_inputs_and_default_render(monkeypatch, tmp_path):
     monkeypatch.setattr(agent, "_turn_context", lambda t: ("alice " + t, [t]))
     active, query, now, pinned = agent.working_set_inputs("hi")
     assert [r.name for r in active] == ["Email Alice"]  # Old archived by the sweep
-    assert query == "alice hi" and pinned == {"Email Alice"}
+    assert query == "alice hi" and pinned == ["Email Alice"]
     assert agent._render_active_agents("hi") == agent.render_working_set(active, query, now, pinned)
     d.clear()
     assert agent._render_active_agents("hi") == "None"
