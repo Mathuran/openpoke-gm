@@ -118,3 +118,49 @@ async def test_rank_agents_sets_gap_likely(monkeypatch):
     monkeypatch.setattr(ranker.jev, "choose", choose)
     top = await ranker.rank_agents(ROSTER, "that thing", NOW)
     assert top.likely == ["Email Alice", "Flight to NYC"] and top.likely_new is False
+
+
+BIG = [rec(f"Chore {i}", f"weekly chore number {i}") for i in range(47)] + [
+    rec("Email Alice", "Reply to alice@acme.test about the Q4 invoice", ["billing", "acme"]),
+    rec("Alice lunch", "Book lunch with Alice at Nopa", ["lunch", "nopa"]),
+    rec("Alice birthday", "Plan Alice's birthday dinner", ["birthday", "dinner"]),
+]
+
+
+@pytest.fixture
+def counting_jev(monkeypatch):
+    monkeypatch.setattr(ranker.jev, "available", lambda: True)
+    calls = []
+
+    async def choose(state, instructions, options):
+        calls.append(state)
+        return {"Email Alice": 0.5, "Alice lunch": 0.4, "NEW": 0.1}
+
+    monkeypatch.setattr(ranker.jev, "choose", choose)
+    monkeypatch.setattr(ranker, "stats", {k: 0 for k in ranker.stats})
+    return calls
+
+
+async def test_decisive_bm25_skips_jev(counting_jev):
+    top = await ranker.rank_agents(BIG, "did acme pay the q4 invoice? check alice@acme.test billing", NOW)
+    assert counting_jev == [] and top.skipped_jev and not top.used_jev
+    assert top[0][0].name == "Email Alice" and top.likely == ["Email Alice"] and top.p_new is None
+    assert ranker.stats == {"rank_calls": 1, "jev_asked": 0, "jev_skipped_decisive": 1}
+
+
+async def test_close_or_weak_bm25_asks_jev(counting_jev):
+    # Near-duplicates: "alice" alone matches three cards about equally.
+    top = await ranker.rank_agents(BIG, "what's up with alice", NOW)
+    assert len(counting_jev) == 1 and top.used_jev and not top.skipped_jev
+    # Weak leader (one weak term, might be a new task): Jev decides even when alone.
+    top = await ranker.rank_agents(BIG[:1] + BIG[-1:], "dinner plans", NOW)
+    assert len(counting_jev) == 2 and top.used_jev
+    assert ranker.stats == {"rank_calls": 2, "jev_asked": 2, "jev_skipped_decisive": 0}
+
+
+def test_bm25_decisive_thresholds():
+    a, b = rec("a"), rec("b")
+    assert ranker.bm25_decisive([(a, 8.0), (b, 3.9)])
+    assert not ranker.bm25_decisive([(a, 8.0), (b, 4.1)])  # not 2x clear
+    assert not ranker.bm25_decisive([(a, 3.9)])  # alone but weak
+    assert ranker.bm25_decisive([(a, 4.0)])

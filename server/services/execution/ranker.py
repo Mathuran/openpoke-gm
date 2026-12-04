@@ -38,6 +38,20 @@ LIKELY_MARGIN = 0.15
 LIKELY_FLOOR = 0.2
 LIKELY_MAX = 3
 LIKELY_NEW_FLOOR = 0.4
+# Skip Jev when BM25 already decided (stage1 scores, which include <= 0.3 recency).
+#   JEV_SKIP_RATIO 2.0: BM25 adds up per matched query term, so a leader at twice
+#     the runner-up matched about twice the evidence (typically the person, address
+#     or subject the runner-up lacks); closer than that is the near-duplicate case
+#     Jev exists for.
+#   JEV_SKIP_MIN_SCORE 4.0: in a ~50-agent roster one distinctive term is worth
+#     about 3.5 (idf = ln(1 + 49.5/1.5)), so 4.0 means more than a one-word
+#     coincidence. A weaker leader may be a new task, and only Jev can say NEW.
+JEV_SKIP_RATIO = 2.0
+JEV_SKIP_MIN_SCORE = 4.0
+
+# Counters for the benchmark: how often ranking ran, asked Jev, or skipped it.
+stats: dict[str, int] = {"rank_calls": 0, "jev_asked": 0, "jev_skipped_decisive": 0}
+
 # Legacy fixed bar, still imported by interaction_agent/runtime.py. Any p1 >= 0.8
 # leads by >= 0.6, so it is a subset of what likely_matches marks.
 LIKELY_MATCH_P = 0.8
@@ -69,14 +83,24 @@ def tokenize(text: str) -> list[str]:
 class Ranking(list):
     """List of (record, score) with the Jev probability of NEW, if asked.
 
-    ``likely`` / ``likely_new`` are the gap-based hints (see ``likely_matches``);
-    only set when Jev ran.
+    ``likely`` / ``likely_new`` are the gap-based hints (see ``likely_matches``)
+    when Jev ran, or the BM25 leader when Jev was skipped as unnecessary.
     """
 
     p_new: Optional[float] = None
     used_jev: bool = False
     likely: list[str] = []
     likely_new: bool = False
+    skipped_jev: bool = False
+
+
+def bm25_decisive(first: Sequence[tuple[AgentRecord, float]]) -> bool:
+    """Stage 1's leader is strong and well clear of the runner-up."""
+    if not first:
+        return False
+    top = first[0][1]
+    second = first[1][1] if len(first) > 1 else 0.0
+    return top >= JEV_SKIP_MIN_SCORE and top >= JEV_SKIP_RATIO * second
 
 
 def likely_matches(probs: dict[str, float]) -> tuple[list[str], bool]:
@@ -144,11 +168,23 @@ async def rank_agents(
     k: int = 8,
     use_jev: bool = True,
 ) -> Ranking:
-    """Top-k agents for ``query``. Scores are Jev probabilities when stage 2 ran."""
+    """Top-k agents for ``query``. Scores are Jev probabilities when stage 2 ran.
+
+    Jev is skipped when stage 1 is decisive (``bm25_decisive``); the leader is
+    then the likely match and ``skipped_jev`` is set.
+    """
+    stats["rank_calls"] += 1
     first = stage1(records, query, now)
     if not first or not use_jev or not jev.available():
         out = Ranking(first[:k])
         return out
+    if bm25_decisive(first):
+        stats["jev_skipped_decisive"] += 1
+        out = Ranking(first[:k])
+        out.skipped_jev = True
+        out.likely = [first[0][0].name]
+        return out
+    stats["jev_asked"] += 1
 
     options = {rec.name: rec.one_line() or rec.name for rec, _ in first}
     options[NEW] = "None of these agents; this needs a new agent"
