@@ -216,6 +216,16 @@ def sections(results: Dict[str, Any]) -> tuple:
     runaway = sum(bool(r.get("runaway")) for r in rows)
     if runaway:
         head.append(f"- **Runaway turns: {runaway} of {len(rows)}** (agents kept re-delegating past 60 LLM calls and the turn was cut off; their numbers are lower bounds)")
+    llm_errors = sum(len(r.get("errors", [])) for r in rows) + sum(
+        1 for c in results.get("personality", {}).get("conversations", []) if c["judge"] and "error" in c["judge"])
+    total_calls = sum(r.get("llm_calls", 0) for r in rows) or 1
+    if llm_errors:
+        first = next((e for r in rows for e in r.get("errors", [])), None) or next((c["judge"]["error"] for c in results["personality"]["conversations"] if c["judge"] and "error" in c["judge"]), "")
+        if llm_errors / total_calls > 0.02:
+            head.append(f"- **INVALID RUN: {llm_errors} of {total_calls} LLM calls failed** (first: {str(first)[:160]}). Failed calls look like empty or odd replies; do not trust the numbers below. "
+                        "OpenRouter's 402 in_flight_budget_exhausted means too many parallel requests: re-run with fewer `--jobs`.")
+        else:
+            head.append(f"- Note: {llm_errors} of {total_calls} LLM calls failed with a transient provider error (first: {str(first)[:120]}); the agents carried on.")
     if meta.get("stopped"):
         head.append(f"- **INCOMPLETE RUN, spend cap hit: {'; '.join(meta['stopped'])}**. Results below are missing the work those shards did not finish.")
     parts = []
