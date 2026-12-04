@@ -5,8 +5,10 @@ Compares three stage-1 rankers on synthetic rosters (N = 50/200/1000):
   bm25+aliases  the same plus the aliases the execution agent wrote
 (The Jev stage needs live calls; it is measured by the paid suites, not here.)
 
-Metrics: recall@8 overall and on the paraphrase subset, NEW false-match rate,
-ranking latency, and roster prompt tokens (old names-only list vs new working set).
+Metrics: recall@8 and stage-1 recall@50 overall and on the paraphrase subset, NEW
+false-match rate, ranking latency, and roster prompt tokens (old names-only list vs new
+working set). Jev only re-orders stage 1's top 50, so recall@50 is the ceiling for the
+whole two-stage pipeline: whatever BM25 drops there, Jev can never recover.
 
     python -m benchmarks.ranker_bench            # prints a markdown table
 """
@@ -20,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
 from server.services.execution.directory import AgentRecord
-from server.services.execution.ranker import stage1
+from server.services.execution.ranker import STAGE1_K, stage1
 
 NOW = datetime(2026, 12, 4, tzinfo=timezone.utc)
 K = 8
@@ -88,25 +90,29 @@ def strip_aliases(records: List[AgentRecord]) -> List[AgentRecord]:
     return [AgentRecord(**{**r.__dict__, "aliases": []}) for r in records]
 
 
-def evaluate(records: List[AgentRecord], queries: List[Dict]) -> Dict[str, Optional[float]]:
-    hits: Dict[str, List[bool]] = {"exact": [], "paraphrase": []}
+def evaluate(records: List[AgentRecord], queries: List[Dict]) -> Dict:
+    """Metrics plus the per-query hit lists (``hits``), so rankers can be compared paired."""
+    hits: Dict[str, List[bool]] = {f"{m}{s}": [] for m in ("@8", "@50") for s in ("", " paraphrase")}
     new_false = []
     times = []
     for q in queries:
         t0 = time.perf_counter()
-        ranked = stage1(records, q["text"], NOW, k=K)
+        ranked = stage1(records, q["text"], NOW, k=STAGE1_K)  # the top 8 is a prefix of the same sort
         times.append((time.perf_counter() - t0) * 1000)
         if q["kind"] == "new":
             new_false.append(bool(ranked) and ranked[0][1] >= NEW_SCORE_THRESHOLD)
-        else:
-            hits[q["kind"]].append(q["expected"] in [r.name for r, _ in ranked])
-    routed = hits["exact"] + hits["paraphrase"]
-    return {
-        "recall@8": sum(routed) / len(routed),
-        "recall@8 paraphrase": sum(hits["paraphrase"]) / len(hits["paraphrase"]),
-        "NEW false-match": sum(new_false) / len(new_false),
-        "p50 ms": statistics.median(times),
-    }
+            continue
+        names = [r.name for r, _ in ranked]
+        for m, depth in (("@8", K), ("@50", STAGE1_K)):
+            hit = q["expected"] in names[:depth]
+            hits[m].append(hit)
+            if q["kind"] == "paraphrase":
+                hits[f"{m} paraphrase"].append(hit)
+    out: Dict = {f"recall{key}": sum(v) / len(v) for key, v in hits.items()}
+    out["NEW false-match"] = sum(new_false) / len(new_false)
+    out["p50 ms"] = statistics.median(times)
+    out["hits"] = hits
+    return out
 
 
 def _tokens(text: str) -> int:
@@ -135,14 +141,15 @@ def run() -> Dict[int, Dict]:
 
 
 def markdown(results: Dict[int, Dict]) -> str:
-    lines = ["| N | ranker | recall@8 | recall@8 paraphrase | NEW false-match | p50 ms | roster tokens old to new |",
-             "|---|---|---|---|---|---|---|"]
+    lines = ["| N | ranker | recall@8 | recall@50 (stage-1 ceiling) | recall@8 paraphrase | recall@50 paraphrase "
+             "| NEW false-match | p50 ms | roster tokens old to new |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for n, res in results.items():
         old, new = res["tokens"]
         for name in ("bm25", "bm25+aliases"):
             m = res[name]
-            lines.append(f"| {n} | {name} | {m['recall@8']:.2f} | {m['recall@8 paraphrase']:.2f} | "
-                         f"{m['NEW false-match']:.2f} | {m['p50 ms']:.1f} | {old} to {new} |")
+            lines.append(f"| {n} | {name} | {m['recall@8']:.2f} | {m['recall@50']:.2f} | {m['recall@8 paraphrase']:.2f} | "
+                         f"{m['recall@50 paraphrase']:.2f} | {m['NEW false-match']:.2f} | {m['p50 ms']:.1f} | {old} to {new} |")
     return "\n".join(lines)
 
 
