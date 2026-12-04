@@ -178,7 +178,8 @@ class Bench:
         execute, dispatch = self._orig_exec
 
         async def canned(rt: Any, instructions: str) -> Any:
-            return runtime.ExecutionResult(agent_name=rt.agent_name, success=True, response=canned_response(rt.agent_name, instructions))
+            name = rt.agent.name
+            return runtime.ExecutionResult(agent_name=name, success=True, response=canned_response(name, instructions))
 
         async def drop(mgr: Any, payload: str) -> None:
             return None
