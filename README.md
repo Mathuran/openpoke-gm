@@ -127,7 +127,7 @@ Offline ranker benchmark (`benchmarks/reports/ranker-offline-2026-12-04.md`):
 | 1000 | bm25 | 0.50 | 0.00 | 0.00 | 9.8 | 4948 to 271 |
 | 1000 | bm25+aliases | 1.00 | 1.00 | 0.00 | 9.3 | 4948 to 271 |
 
-Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 36 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0.
+Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 34 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0.
 
 Still to fill in: burst turns and LLM calls before vs after, idle heartbeat calls, sycophancy pass rate old vs new, and the final Sonnet comparison against the baseline in `benchmarks/reports/`.
 
