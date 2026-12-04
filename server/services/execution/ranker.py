@@ -52,9 +52,6 @@ JEV_SKIP_MIN_SCORE = 4.0
 # Counters for the benchmark: how often ranking ran, asked Jev, or skipped it.
 stats: dict[str, int] = {"rank_calls": 0, "jev_asked": 0, "jev_skipped_decisive": 0}
 
-# Legacy fixed bar, still imported by interaction_agent/runtime.py. Any p1 >= 0.8
-# leads by >= 0.6, so it is a subset of what likely_matches marks.
-LIKELY_MATCH_P = 0.8
 _BM25_K1 = 1.5
 _BM25_B = 0.75
 _RECENCY_WEIGHT = 0.3

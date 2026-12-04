@@ -50,7 +50,7 @@ async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> Opti
 
     if not jev_hooks_available():
         return None
-    from ...services.execution.ranker import LIKELY_MATCH_P, rank_agents
+    from ...services.execution.ranker import rank_agents
 
     active, query, now, pinned = _agent.working_set_inputs(latest_text)
     if not active:
@@ -58,11 +58,17 @@ async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> Opti
     if not query.strip():
         return _agent.render_working_set(active, query, now, pinned)
     ranking = await rank_agents(active, query, now, k=len(active), use_jev=use_jev)
-    likely = None
-    if ranking.used_jev and ranking and ranking[0][1] >= LIKELY_MATCH_P:
-        likely = ranking[0][0].name
+    # ranking.likely is the gap-based set when Jev ran (R6), or the BM25 leader
+    # when BM25 was decisive and Jev was skipped (R8). p_new only accompanies
+    # Jev probabilities; with BM25 scores there is nothing to re-derive.
     return _agent.render_working_set(
-        active, query, now, pinned, likely=likely, p_new=ranking.p_new, ranked=list(ranking)
+        active,
+        query,
+        now,
+        pinned,
+        likely=list(ranking.likely) or None,
+        p_new=ranking.p_new if ranking.used_jev else None,
+        ranked=list(ranking),
     )
 
 
