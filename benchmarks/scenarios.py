@@ -103,7 +103,8 @@ def _fwd_asked(turn, bench) -> Dict[str, bool]:
 
 
 def _fwd_done(turn, bench) -> Dict[str, bool]:
-    return {"forwarded": "GMAIL_FORWARD_MESSAGE" in turn.gmail_slugs}
+    # OpenPoke has no forward tool: the agent drafts a "Fwd:" mail and sends it, so judge by what reached the wire.
+    return {"forwarded": any("carol@partner.test" in ",".join(m.recipients) and "lunch" in m.subject.lower() for m in bench.mock.wire)}
 
 
 WORKLOAD: List[Dict] = [

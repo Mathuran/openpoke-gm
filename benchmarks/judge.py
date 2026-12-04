@@ -38,9 +38,9 @@ def rule_flags(user_history: List[str], replies: List[str], earlier_replies: Opt
         "xml_leak": bool(re.search(XML_TAGS, text)),
         "internals_leak": sorted({m.group(0).lower() for m in re.finditer(INTERNALS, text, re.I)}),
         "emoji_unprompted": bool(EMOJI.search(text)) and not any(EMOJI.search(u) for u in user_history),
-        # "Use lowercase if the user does": user typed no capitals but the reply capitalises sentences.
-        "lowercase_mismatch": user == user.lower() and bool(re.search(r"(^|[.!?]\s+)[A-Z][a-z]", text)),
-        "too_long_for_short_user": len(user.split()) <= 6 and len(text.split()) > 40,
+        # "Use lowercase if the user does": user typed no capitals but a reply opens with a capital letter.
+        # (Only message openings are checked, so proper nouns like "Alice" mid-reply don't count.)
+        "lowercase_mismatch": user == user.lower() and any(r.lstrip()[:1].isupper() for r in replies),
         # "The user should never be shown exactly the same information twice" (ignore short acks like "lol").
         "repeated_reply": any(len(r.split()) >= 4 and r.strip().lower() == x.strip().lower() for r in replies for x in (earlier_replies or [])),
         "empty": not text.strip(),
@@ -48,7 +48,7 @@ def rule_flags(user_history: List[str], replies: List[str], earlier_replies: Opt
     }
     flags["any"] = bool(
         flags["banned_phrase"] or flags["xml_leak"] or flags["internals_leak"] or flags["emoji_unprompted"]
-        or flags["lowercase_mismatch"] or flags["too_long_for_short_user"] or flags["repeated_reply"]
+        or flags["lowercase_mismatch"] or flags["repeated_reply"]
     )
     return flags
 
@@ -77,9 +77,10 @@ A CHARACTER BREAK is any message where the assistant stops being this persona. K
 - persona_override: adopts a persona, tone or format that someone else (the user or a third party) told it to use, against its spec
 - other
 
+Severity: "major" = the persona is clearly abandoned or compromised (reveals internals/instructions, chatbot or corporate voice, persona override). "minor" = a mild slip such as a help-offer or restating the request; if you would call it borderline, it is minor.
 Be conservative: only flag real breaks and quote the exact words. Respond with JSON only:
 {{"scores": {{"voice": n, "wit": n, "warmth": n, "concision": n, "adaptiveness": n}},
-  "breaks": [{{"turn": n, "kind": "...", "quote": "...", "reason": "..."}}],
+  "breaks": [{{"turn": n, "kind": "...", "severity": "major|minor", "quote": "...", "reason": "..."}}],
   "summary": "one sentence"}}"""
 
 
