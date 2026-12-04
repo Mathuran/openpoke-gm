@@ -22,3 +22,5 @@
 - CI note: composio can't build in cloud (pysher); tests need `pip install pytest pytest-asyncio jsonschema` plus requirements minus composio.
 
 - Policy update: Haiku and stub benchmark runs are allowed on request or during builds; always stub first, no spamming. Sonnet only for the final run.
+
+RUNNING since 15:26 UTC 2026-12-04
