@@ -6,6 +6,7 @@ from html import escape
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Union
 
+from ...agent_mode import is_legacy
 from ...logging_config import logger
 from ...services.execution import get_agent_directory
 from ...services.execution.directory import AgentRecord
@@ -22,11 +23,15 @@ ARCHIVE_IDLE_DAYS = 14
 
 _prompt_path = Path(__file__).parent / "system_prompt.md"
 SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
+# The original prompt (before agent directory, memory, steering and persona rules), used in legacy mode.
+LEGACY_SYSTEM_PROMPT = (Path(__file__).parent / "system_prompt_legacy.md").read_text(encoding="utf-8").strip()
 
 
 # Load and return the pre-defined system prompt from markdown file
 def build_system_prompt() -> str:
-    """Fixed system prompt plus the talker's own core memory."""
+    """Fixed system prompt plus the talker's own core memory (legacy mode: the original prompt, no memory)."""
+    if is_legacy():
+        return LEGACY_SYSTEM_PROMPT
     try:
         from ...services.conversation.core_memory import get_core_memory
 
@@ -70,10 +75,20 @@ def _render_conversation_history(transcript: str) -> str:
 
 # Render the per-turn working set: pinned agents plus the top-ranked ones
 def _render_active_agents(latest_text: str = "") -> str:
+    if is_legacy():
+        return _render_roster_names()
     active, query, now, pinned = working_set_inputs(latest_text)
     if not active:
         return "None"
     return render_working_set(active, query, now, pinned)
+
+
+def _render_roster_names() -> str:
+    """Legacy: every agent as a bare name, no ranking, no cards, no archiving."""
+    names = get_agent_directory().names()
+    if not names:
+        return "None"
+    return "\n".join(f'<agent name="{escape(name or "agent", quote=True)}" />' for name in names)
 
 
 def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, datetime, List[str]]:

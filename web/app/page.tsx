@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import SettingsModal, { useSettings } from '@/components/SettingsModal';
+import SettingsModal, { fetchAgentMode, useSettings, type AgentMode } from '@/components/SettingsModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import { ChatInput } from '@/components/chat/ChatInput';
 import { ChatMessages } from '@/components/chat/ChatMessages';
@@ -39,6 +39,7 @@ const toBubbles = (payload: any): ChatBubble[] => {
 export default function Page() {
   const { settings, setSettings } = useSettings();
   const [open, setOpen] = useState(false);
+  const [agentMode, setAgentMode] = useState<AgentMode | null>(null);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +48,9 @@ export default function Page() {
     items: messages,
     isWaiting: isWaitingForResponse,
   });
+  useEffect(() => {
+    void fetchAgentMode().then((current) => current && setAgentMode(current.mode));
+  }, []);
   const openSettings = useCallback(() => setOpen(true), [setOpen]);
   const closeSettings = useCallback(() => setOpen(false), [setOpen]);
 
@@ -230,7 +234,7 @@ export default function Page() {
   return (
     <main className="chat-bg min-h-screen p-4 sm:p-6">
       <div className="chat-wrap flex flex-col">
-        <ChatHeader onOpenSettings={openSettings} onClearHistory={triggerClearHistory} />
+        <ChatHeader onOpenSettings={openSettings} onClearHistory={triggerClearHistory} agentMode={agentMode} />
 
         <div className="card flex-1 overflow-hidden">
           <ChatMessages
@@ -253,7 +257,14 @@ export default function Page() {
           </div>
         </div>
 
-        <SettingsModal open={open} onClose={closeSettings} settings={settings} onSave={setSettings} />
+        <SettingsModal
+          open={open}
+          onClose={closeSettings}
+          settings={settings}
+          onSave={setSettings}
+          agentMode={agentMode}
+          onAgentModeChange={setAgentMode}
+        />
       </div>
     </main>
   );

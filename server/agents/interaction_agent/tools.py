@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from ...agent_mode import is_legacy
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
 from ...services.execution import get_agent_directory, get_execution_agent_logs
@@ -188,7 +189,7 @@ async def send_message_to_agent(agent_name: str, instructions: str, force_new: b
     directory = get_agent_directory()
     is_new = directory.get(agent_name) is None
 
-    if is_new and not force_new:
+    if is_new and not force_new and not is_legacy():
         # BM25 picks the closest card, Jev confirms (code check if Jev is down).
         similar = await find_similar(directory.all(), agent_name, instructions)
         if similar is not None:
@@ -294,8 +295,22 @@ def wait(reason: str) -> ToolResult:
 
 # Return predefined tool schemas for LLM function calling
 def get_tool_schemas():
-    """Return OpenAI-compatible tool schemas."""
-    return TOOL_SCHEMAS
+    """Return OpenAI-compatible tool schemas (legacy mode: the original four tools)."""
+    return _legacy_tool_schemas() if is_legacy() else TOOL_SCHEMAS
+
+
+_LEGACY_TOOL_NAMES = {"send_message_to_agent", "send_message_to_user", "send_draft", "wait"}
+
+
+def _legacy_tool_schemas():
+    """The pre-upgrade tool set: no find_agents / update_memory, and no force_new on send_message_to_agent."""
+    import copy
+
+    schemas = [copy.deepcopy(s) for s in TOOL_SCHEMAS if s["function"]["name"] in _LEGACY_TOOL_NAMES]
+    for schema in schemas:
+        if schema["function"]["name"] == "send_message_to_agent":
+            schema["function"]["parameters"]["properties"].pop("force_new", None)
+    return schemas
 
 
 # Route tool calls to appropriate handlers with argument validation and error handling
@@ -317,6 +332,9 @@ async def handle_tool_call(name: str, arguments: Any) -> ToolResult:
             return send_draft(**args)
         if name == "wait":
             return wait(**args)
+        if name in ("find_agents", "update_memory") and is_legacy():
+            logger.warning("unexpected tool", extra={"tool": name})
+            return ToolResult(success=False, payload={"error": f"Unknown tool: {name}"})
         if name == "find_agents":
             return await find_agents(**args)
         if name == "update_memory":

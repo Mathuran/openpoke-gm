@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
+from ..agent_mode import MODES, agent_mode_with_source, set_agent_mode
 from ..config import Settings, get_settings
 from ..models import (
+    AgentModeResponse,
     HealthResponse,
     RootResponse,
+    SetAgentModeRequest,
     SetTimezoneRequest,
     SetTimezoneResponse,
 )
@@ -52,3 +55,24 @@ def set_timezone(payload: SetTimezoneRequest) -> SetTimezoneResponse:
 def get_timezone() -> SetTimezoneResponse:
     store = get_timezone_store()
     return SetTimezoneResponse(timezone=store.get_timezone())
+
+
+def _agent_mode_response() -> AgentModeResponse:
+    mode, source = agent_mode_with_source()
+    return AgentModeResponse(mode=mode, source=source, options=list(MODES))
+
+
+@router.get("/meta/agent-mode", response_model=AgentModeResponse)
+# Which agent setup runs: "new" (upgraded) or "legacy" (the original), for A/B comparison
+def get_agent_mode_route() -> AgentModeResponse:
+    return _agent_mode_response()
+
+
+@router.post("/meta/agent-mode", response_model=AgentModeResponse)
+# Switch the agent setup; applies from the next turn and survives restarts
+def set_agent_mode_route(payload: SetAgentModeRequest) -> AgentModeResponse:
+    try:
+        set_agent_mode(payload.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return _agent_mode_response()

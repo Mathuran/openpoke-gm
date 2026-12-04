@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set
 from . import agent as _agent
 from .agent import build_system_prompt, prepare_message_with_history
 from .tools import ToolResult, get_tool_schemas, handle_tool_call
+from ...agent_mode import is_legacy
 from ...config import get_settings
 from ...services.conversation import get_conversation_log, get_working_memory_log
 from ...openrouter_client import request_chat_completion
@@ -48,7 +49,7 @@ async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> Opti
     uses agent.py's own synchronous render.
     """
 
-    if not jev_hooks_available():
+    if is_legacy() or not jev_hooks_available():
         return None
     from ...services.execution.ranker import rank_agents
 
@@ -576,6 +577,8 @@ class InteractionAgentRuntime:
         if summary.user_messages:
             return summary.user_messages[-1]
 
+        if is_legacy():
+            return summary.last_assistant_text
         return unwrap_leaked_tool_call(summary.last_assistant_text)
 
 

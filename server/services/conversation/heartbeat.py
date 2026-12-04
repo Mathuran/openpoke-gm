@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable, List, Optional
 
+from ...agent_mode import is_legacy
 from ...logging_config import logger
 from .inbox import InboundEvent, Inbox, get_inbox
 
@@ -182,6 +183,8 @@ class Heartbeat:
     async def _run(self) -> None:
         while True:
             await asyncio.sleep(self.interval)
+            if is_legacy():
+                continue  # the original setup has no heartbeat; checked each tick so the toggle needs no restart
             try:
                 await self.tick()
             except Exception as exc:  # pragma: no cover - defensive

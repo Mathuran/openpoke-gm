@@ -68,6 +68,16 @@ Run the tests with:
 ```
 In tests, the `mock_gmail` fixture (`server/services/mocked_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `uv run python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead. The plan for the remaining phases is in [.claude/plans/mocked-gmail-plan.md](.claude/plans/mocked-gmail-plan.md).
 
+## Agent setup: new vs original
+OpenPoke can run either the upgraded agents (**new**, the default: agent directory and ranker, batched inbox turns with steering, core memory, `find_agents`, heartbeat, windowed execution-agent history, prompt caching) or the **original** ones (**legacy**: name-only roster, one turn per message, the original system prompt and four tools, whole-log execution history, no caching). Use it to compare the two in the web app and in the benchmark.
+
+- **Web app:** Settings → *Agent setup* → New / Original. The header badge shows which is live. It takes effect on the next message, with no restart, and is saved in `server/data/agent_mode.json`. Clear the chat first for a clean comparison, since both setups read the same conversation.
+- **API:** `GET` / `POST /api/v1/meta/agent-mode` (`{"mode": "new" | "legacy"}`).
+- **Environment:** `OPENPOKE_AGENT_MODE=legacy` sets the starting default; a choice made in Settings overrides it.
+- **Benchmark:** `python -m benchmarks.run --profile cheap --agent-mode legacy --jobs 4 --max-usd 2` measures the original setup; the mode is recorded in `results.json` and printed at the top of the report. `combine` refuses to mix runs of different setups.
+
+Legacy mode restores everything that reaches an LLM (system prompts, tool schemas, roster rendering, history format, classifier prompt, no prompt caching) and the original turn flow. Bookkeeping that is not behaviour, such as the agent directory's cards and the conversation log, is kept up to date in both modes, so switching back and forth is safe. The one sync point is `server/agent_mode.py`: gate any new behaviour with `is_legacy()` so the comparison stays honest.
+
 ## Benchmarks
 `benchmarks/` runs real conversations through OpenPoke's own HTTP routes, in-process, against Mocked Gmail, and measures:
 
@@ -84,6 +94,7 @@ In tests, the `mock_gmail` fixture (`server/services/mocked_gmail/conftest.py`) 
 python -m benchmarks.run plan                                   # estimate calls, time and cost; no LLM
 python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2   # Haiku, about $0.50: the default for real runs
 python -m benchmarks.run --profile prod --model anthropic/claude-sonnet-5.5 --jobs 4 --max-usd 8   # Sonnet: final stages only
+python -m benchmarks.run --profile cheap --agent-mode legacy --jobs 4 --max-usd 2   # the same run on the original agents (default is new)
 python -m benchmarks.run credits                                # OpenRouter balance
 ```
 Paid profiles need `--max-usd` (hard cap) and refuse to start if the balance is below it. `prod` means whatever `server/config.py` (or the `OPENPOKE_*_MODEL` env vars) selects (Haiku today); `--model <slug>` overrides it for all roles. `--repeat workload=3,injection=1` sets repeats per suite, `--suite` and `--tasks` pick suites and scripts, `combine` assembles one result from several runs, and `python -m benchmarks.report_html a.json b.json --out report.html` renders the HTML report. Output goes to `benchmarks/results/` (git-ignored); the committed baseline is in `benchmarks/reports/`. See `CLAUDE.md` for the spending rules.

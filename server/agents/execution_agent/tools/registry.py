@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List
 
+from ....agent_mode import is_legacy
 from . import gmail, history, triggers
 from ..tasks import get_task_registry, get_task_schemas
 
@@ -16,7 +17,7 @@ def get_tool_schemas() -> List[Dict[str, Any]]:
         *gmail.get_schemas(),
         *get_task_schemas(),
         *triggers.get_schemas(),
-        *history.get_schemas(),
+        *([] if is_legacy() else history.get_schemas()),  # search_agent_history belongs to the windowed-history setup
     ]
 
 
@@ -28,7 +29,8 @@ def get_tool_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:
     registry.update(gmail.build_registry(agent_name))
     registry.update(get_task_registry(agent_name))
     registry.update(triggers.build_registry(agent_name))
-    registry.update(history.build_registry(agent_name))
+    if not is_legacy():
+        registry.update(history.build_registry(agent_name))
     return registry
 
 

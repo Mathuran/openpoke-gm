@@ -195,3 +195,36 @@ def test_per_suite_repeat_and_task_filter():
     assert repeats(parse_args(["--repeat", "workload=3,injection=1"])) == {**DEFAULT_REPEAT, "workload": 3, "injection": 1}
     assert set(repeats(parse_args(["--repeat", "2"])).values()) == {2}
     assert parse_args(["--tasks", "task_chain"]).tasks == "task_chain"
+
+
+# --- agent setup toggle (new vs legacy) ----------------------------------------------------------------
+
+
+def test_default_run_records_the_new_setup(stub_run):
+    assert stub_run.results["meta"]["agent_mode"] == "new"
+    assert "Agent setup: **new**" in stub_run.report
+
+
+def test_agent_mode_flag_measures_the_original_setup(stub_run, tmp_path):
+    cmd = [sys.executable, "-m", "benchmarks.run", "--profile", "stub", "--agent-mode", "legacy", "--suite", "scale",
+           "--sizes", "0,10", "--history", "0,10", "--repeat", "1", "--out", str(tmp_path)]
+    done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-2000:]
+    run_dir = next(tmp_path.iterdir())
+    legacy = json.loads((run_dir / "results.json").read_text())
+    assert legacy["meta"]["agent_mode"] == "legacy"
+    assert "Agent setup: **legacy**" in (run_dir / "report.md").read_text()
+
+    def first_prompt(results, n):
+        return max(r["first_prompt_tokens"] for r in results["scale"]["rows"] if r["kind"] == "roster" and r["n"] == n)
+
+    # The original prompt + bare-name roster is lighter than the new prompt + core memory + agent cards.
+    assert first_prompt(legacy, 10) < first_prompt(stub_run.results, 10)
+
+
+def test_combine_refuses_to_mix_agent_setups(tmp_path):
+    for name, mode in (("a", "new"), ("b", "legacy")):
+        (tmp_path / f"{name}.json").write_text(json.dumps({"scale": {"rows": []}, "meta": {"repeat": {"scale": 1}, "models": {}, "spent_usd": 0, "agent_mode": mode}}))
+    cmd = [sys.executable, "-m", "benchmarks.run", "combine", f"{tmp_path}/a.json:scale", f"{tmp_path}/b.json:scale", "--out", str(tmp_path / "out")]
+    done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert done.returncode != 0 and "different agent setups" in done.stderr

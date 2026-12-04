@@ -230,10 +230,16 @@ class ImportantEmailWatcher:
         self._complete_poll(user_now)
 
     async def _dispatch_summary(self, summary: str, urgent: bool = True) -> None:
-        from ..conversation.inbox import InboundEvent, submit
+        from ...agent_mode import is_legacy
 
         try:
             contextualized = f"Important email watcher notification:\n{summary}"
+            if is_legacy():
+                # Original setup: every alert starts its own talker turn at once (nothing is held as FYI).
+                await _resolve_interaction_runtime().handle_agent_message(contextualized)
+                return
+            from ..conversation.inbox import InboundEvent, submit
+
             # Non-urgent alerts are held by the inbox and ride along with the next turn.
             await submit(InboundEvent(kind="watcher", text=contextualized, urgent=urgent))
         except Exception as exc:  # pragma: no cover - defensive

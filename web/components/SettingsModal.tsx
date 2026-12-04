@@ -5,6 +5,22 @@ export type Settings = {
   timezone: string;
 };
 
+// 'new' = upgraded agents (directory, ranker, inbox, memory); 'legacy' = the original OpenPoke agents.
+export type AgentMode = 'new' | 'legacy';
+
+export const AGENT_MODE_LABEL: Record<AgentMode, string> = { new: 'New', legacy: 'Original' };
+
+export async function fetchAgentMode(): Promise<{ mode: AgentMode; source: string } | null> {
+  try {
+    const resp = await fetch('/api/agent-mode', { cache: 'no-store' });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || (data?.mode !== 'new' && data?.mode !== 'legacy')) return null;
+    return { mode: data.mode, source: String(data.source || '') };
+  } catch {
+    return null;
+  }
+}
+
 export function useSettings() {
   const [settings, setSettings] = useState<Settings>({ timezone: '' });
 
@@ -103,13 +119,20 @@ export default function SettingsModal({
   onClose,
   settings,
   onSave,
+  agentMode,
+  onAgentModeChange,
 }: {
   open: boolean;
   onClose: () => void;
   settings: Settings;
   onSave: (s: Settings) => void;
+  agentMode?: AgentMode | null;
+  onAgentModeChange?: (mode: AgentMode) => void;
 }) {
   const [timezone, setTimezone] = useState(settings.timezone);
+  const [agentModeSource, setAgentModeSource] = useState('');
+  const [agentModeBusy, setAgentModeBusy] = useState(false);
+  const [agentModeMessage, setAgentModeMessage] = useState('');
   const [connectingGmail, setConnectingGmail] = useState(false);
   const [isRefreshingGmail, setIsRefreshingGmail] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
@@ -352,6 +375,49 @@ export default function SettingsModal({
     setTimezone(settings.timezone);
   }, [settings]);
 
+  // Re-read the live agent setup whenever the dialog opens (it can also be changed through the API or env).
+  useEffect(() => {
+    if (!open) return;
+    setAgentModeMessage('');
+    void fetchAgentMode().then((current) => {
+      if (!current) {
+        setAgentModeMessage('Could not read the agent setup from the server.');
+        return;
+      }
+      setAgentModeSource(current.source);
+      onAgentModeChange?.(current.mode);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const chooseAgentMode = useCallback(
+    async (mode: AgentMode) => {
+      if (mode === agentMode || agentModeBusy) return;
+      setAgentModeBusy(true);
+      setAgentModeMessage('');
+      try {
+        const resp = await fetch('/api/agent-mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || (data?.mode !== 'new' && data?.mode !== 'legacy')) {
+          setAgentModeMessage(data?.error || `Failed (${resp.status})`);
+          return;
+        }
+        setAgentModeSource(String(data.source || 'settings'));
+        onAgentModeChange?.(data.mode);
+        setAgentModeMessage(`Switched to the ${AGENT_MODE_LABEL[data.mode as AgentMode].toLowerCase()} agents. Applies from your next message.`);
+      } catch (e: any) {
+        setAgentModeMessage(e?.message || 'Failed to switch agent setup');
+      } finally {
+        setAgentModeBusy(false);
+      }
+    },
+    [agentMode, agentModeBusy, onAgentModeChange],
+  );
+
   useEffect(() => {
     if (!open) return;
     void refreshGmailStatus();
@@ -386,6 +452,37 @@ export default function SettingsModal({
             <p className="mt-1 text-xs text-gray-500">
               {timezone ? 'Auto-detected from browser. Edit to override.' : 'Will be auto-detected on next page load.'}
             </p>
+          </div>
+          <div>
+            <div className="mb-1 text-sm font-medium text-gray-700">Agent setup</div>
+            <div className="inline-flex rounded-md border border-gray-200 p-0.5" role="radiogroup" aria-label="Agent setup">
+              {(['new', 'legacy'] as AgentMode[]).map((mode) => {
+                const selected = agentMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={agentModeBusy || !agentMode}
+                    onClick={() => void chooseAgentMode(mode)}
+                    className={`rounded px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
+                      selected ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    {AGENT_MODE_LABEL[mode]}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              <strong>New</strong>: agent directory and ranking, batched turns, memory. <strong>Original</strong>: the
+              pre-upgrade agents. Takes effect on your next message; clear the chat first for a clean comparison.
+              {agentModeSource === 'env' && ' Currently set by OPENPOKE_AGENT_MODE; choosing here overrides it.'}
+            </p>
+            {agentModeMessage && (
+              <p className="mt-1 text-xs text-gray-600" aria-live="polite">{agentModeMessage}</p>
+            )}
           </div>
           <div className="pt-2">
             <div className="mb-1 text-sm font-medium text-gray-700">Integrations</div>

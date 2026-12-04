@@ -6,6 +6,7 @@ import json
 from typing import Any, Dict, Optional
 
 from .processing import ProcessedEmail
+from ...agent_mode import is_legacy
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import OpenRouterError, request_chat_completion
@@ -81,6 +82,25 @@ _SYSTEM_PROMPT = (
     "message."
 )
 
+# The original prompt and schema: no urgency flag (every alert was surfaced at once).
+_LEGACY_SYSTEM_PROMPT = (
+    "You review incoming Gmail messages and decide whether they warrant an immediate proactive "
+    "notification to the user. Only mark an email as important if it materially affects the "
+    "user's plans, requires a prompt decision or action, is a security-sensitive OTP or login "
+    "notice, or contains high-priority updates (e.g. interviews, meeting changes). Ignore "
+    "order confirmations, routine marketing, newsletters, generic receipts, and low-impact "
+    "status notifications. When important, craft a brief summary that will be forwarded to the "
+    "user describing what happened and why it matters."
+)
+
+
+def _legacy_tool_schema() -> Dict[str, Any]:
+    import copy
+
+    schema = copy.deepcopy(_TOOL_SCHEMA)
+    schema["function"]["parameters"]["properties"].pop("urgent", None)
+    return schema
+
 
 def _format_email_payload(email: ProcessedEmail) -> str:
     attachments = ", ".join(email.attachment_filenames) if email.attachment_filenames else "None"
@@ -123,9 +143,9 @@ async def classify_email_importance(email: ProcessedEmail) -> Optional[Importanc
         response = await request_chat_completion(
             model=model,
             messages=messages,
-            system=_SYSTEM_PROMPT,
+            system=_LEGACY_SYSTEM_PROMPT if is_legacy() else _SYSTEM_PROMPT,
             api_key=api_key,
-            tools=[_TOOL_SCHEMA],
+            tools=[_legacy_tool_schema() if is_legacy() else _TOOL_SCHEMA],
         )
     except OpenRouterError as exc:
         logger.error(

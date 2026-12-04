@@ -1,8 +1,10 @@
+import asyncio
 from typing import Optional, Union
 
 from fastapi import status
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from ...agent_mode import get_agent_mode, is_legacy
 from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 from ...logging_config import logger
 from ...models import ChatMessage, ChatRequest
@@ -29,14 +31,25 @@ async def handle_chat_request(payload: ChatRequest) -> Union[PlainTextResponse, 
 
     user_content = user_message.content.strip()  # Already checked in _extract_latest_user_message
 
-    logger.info("chat request", extra={"message_length": len(user_content)})
+    logger.info("chat request", extra={"message_length": len(user_content), "agent_mode": get_agent_mode()})
 
     try:
         # Fail fast on configuration errors (missing API key) before queueing.
-        InteractionAgentRuntime()
+        runtime = InteractionAgentRuntime()
     except ValueError as ve:
         logger.error("configuration error", extra={"error": str(ve)})
         return error_response(str(ve), status_code=status.HTTP_400_BAD_REQUEST)
+
+    if is_legacy():
+        # Original setup: every message starts its own turn immediately (no inbox, batching or steering).
+        async def _run_interaction() -> None:
+            try:
+                await runtime.execute(user_message=user_content)
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.error("chat task failed", extra={"error": str(exc)})
+
+        asyncio.create_task(_run_interaction())
+        return PlainTextResponse("", status_code=status.HTTP_202_ACCEPTED)
 
     await submit(InboundEvent(kind="user", text=user_content))
 

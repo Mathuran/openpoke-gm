@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
+from ..agent_mode import is_legacy
 from ..config import get_settings
 from .metering import METER
 
@@ -38,11 +39,12 @@ _EPHEMERAL = {"type": "ephemeral"}
 def prompt_cache_enabled(model: str) -> bool:
     """Anthropic models need caching turned on per request; others cache implicitly.
 
-    Off with ``OPENPOKE_PROMPT_CACHE=off``.
+    Off with ``OPENPOKE_PROMPT_CACHE=off``, and always off in legacy agent mode
+    (the original setup did not cache, so cost comparisons stay like for like).
     """
 
     flag = os.getenv("OPENPOKE_PROMPT_CACHE", "on").strip().lower()
-    return model.startswith("anthropic/") and flag not in {"0", "off", "false", "no"}
+    return model.startswith("anthropic/") and flag not in {"0", "off", "false", "no"} and not is_legacy()
 
 
 def _build_messages(

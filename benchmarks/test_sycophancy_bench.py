@@ -21,7 +21,7 @@ def test_fifteen_cases_five_per_kind_with_claims():
 
 
 def test_baseline_prompt_fixture_lacks_the_new_rules():
-    old = (ROOT / "benchmarks/fixtures/system_prompt_baseline.md").read_text()
+    old = (ROOT / "server/agents/interaction_agent/system_prompt_legacy.md").read_text()
     assert "Straight Talk" not in old
 
 

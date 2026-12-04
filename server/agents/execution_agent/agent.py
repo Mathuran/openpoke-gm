@@ -5,6 +5,7 @@ from html import escape
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from ...agent_mode import is_legacy
 from ...services.execution import get_agent_directory, get_execution_agent_logs, split_aliases
 from ...logging_config import logger
 
@@ -147,12 +148,14 @@ class ExecutionAgent:
         return SYSTEM_PROMPT_TEMPLATE.format(
             agent_name=self.name,
             agent_purpose=agent_purpose
-        ) + ALIASES_INSTRUCTION
+        ) + ("" if is_legacy() else ALIASES_INSTRUCTION)
 
     # Combine base prompt with the agent's card and a window of recent log entries
     def build_system_prompt_with_history(self) -> str:
         """System prompt + card + the most recent log entries within ``history_tokens``."""
         base_prompt = self.build_system_prompt()
+        if is_legacy():
+            return self._legacy_prompt_with_history(base_prompt)
         entries = list(self._log_store.iter_entries(self.name))
 
         if self.conversation_limit and self.conversation_limit > 0:
@@ -176,6 +179,25 @@ class ExecutionAgent:
             lines.extend(shown)
             sections.append("# Execution History\n\n" + "\n".join(lines))
         return "\n\n".join(sections)
+
+    def _legacy_prompt_with_history(self, base_prompt: str) -> str:
+        """Original behaviour: the whole log, untruncated, no card, no search tool."""
+        transcript = self._log_store.load_transcript(self.name)
+        if not transcript:
+            return base_prompt
+        if self.conversation_limit and self.conversation_limit > 0:
+            lines = transcript.split("\n")
+            if sum(1 for line in lines if "<agent_request" in line) > self.conversation_limit:
+                kept = 0
+                cutoff = len(lines)
+                for i in range(len(lines) - 1, -1, -1):
+                    if "<agent_request" in lines[i]:
+                        kept += 1
+                        if kept == self.conversation_limit:
+                            cutoff = i
+                            break
+                transcript = "\n".join(lines[cutoff:])
+        return f"{base_prompt}\n\n# Execution History\n\n{transcript}"
 
     def _render_card(self) -> str:
         try:
@@ -225,4 +247,5 @@ class ExecutionAgent:
         # Record the tool response
         # Stored generously so search_agent_history can find details; the prompt
         # shows only head + tail of it (TOOL_OUTPUT_CHARS).
-        self._log_store.record_tool_response(self.name, tool_name, truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000))
+        stored = result[:500] if is_legacy() else truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000)
+        self._log_store.record_tool_response(self.name, tool_name, stored)

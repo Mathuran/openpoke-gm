@@ -5,6 +5,7 @@
   python -m benchmarks.run --profile prod --jobs 12 --max-usd 15   # whatever production uses, 12 parallel shards
   python -m benchmarks.run plan                                    # what would a run cost / how long, and is any test redundant?
   python -m benchmarks.run calibrate --models a,b                  # which cheap model can run the agent loop?
+  python -m benchmarks.run --profile cheap --agent-mode legacy ... # the original agent setup instead of the upgraded one (default: new)
 
 Profiles choose the models for all five LLM roles. `prod` is whatever server/config.py (or the
 OPENPOKE_*_MODEL env vars) says production uses, so the benchmark follows when production changes.
@@ -48,6 +49,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--title", help="combine: label for the combined run")
     p.add_argument("--jobs", type=int, default=1, help="run this many shards in parallel subprocesses (same work, same cost, less wall time)")
     p.add_argument("--shard", default="0/1", help=argparse.SUPPRESS)
+    p.add_argument("--agent-mode", choices=["new", "legacy"], help="which agent setup to measure: the upgraded one (new, the default) or the original (legacy); "
+                   "default: OPENPOKE_AGENT_MODE or new. Recorded in results.json.")
     p.add_argument("--model", help="override the model for ALL roles (e.g. to try a candidate production model)")
     p.add_argument("--models", help="calibrate: comma list of candidate models (default: a built-in shortlist)")
     p.add_argument("--judge-model", help="LLM judge model (default: the production model, fixed across profiles)")
@@ -90,6 +93,7 @@ async def execute(args: argparse.Namespace) -> int:
         stub = StubServer(latency=args.stub_latency)
         stub.__enter__()
         os.environ["OPENROUTER_BASE_URL"] = stub.base_url
+    from server.agent_mode import get_agent_mode  # noqa: E402
     from server.config import PROD_MODEL, get_settings  # noqa: E402  (after configure_env)
     from server.openrouter_client.metering import BudgetExceeded  # noqa: E402
 
@@ -137,7 +141,7 @@ async def execute(args: argparse.Namespace) -> int:
                 print(f"[{name}] done in {time.monotonic() - t0:.1f}s (spent ${bench.meter.spent(include_judge=False):.4f})", file=sys.stderr, flush=True)
             spent = bench.meter.spent(include_judge=False)
             results["meta"] = {
-                "profile": args.profile, "models": models, "judge_model": judge_model, "repeat": repeats(args), "started": started,
+                "profile": args.profile, "agent_mode": get_agent_mode(), "models": models, "judge_model": judge_model, "repeat": repeats(args), "started": started,
                 "jobs": args.jobs, **pin_openpoke(),
                 "spent_usd": spent, "judge_usd": bench.meter.spent() - spent, "simulated_cost": args.profile == "stub",
                 "msgs_per_day": args.msgs_per_day, "suites": suites, "stopped": stopped,
@@ -226,7 +230,7 @@ def run_sharded(args: argparse.Namespace) -> int:
         shard_dir.mkdir(parents=True)
         cmd = [sys.executable, "-m", "benchmarks.run", "--profile", args.profile, "--suite", args.suite, "--shard", f"{i}/{args.jobs}", "--out", str(shard_dir),
                "--sizes", args.sizes, "--history", args.history, "--msgs-per-day", str(args.msgs_per_day), "--stub-latency", str(args.stub_latency)]
-        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks)):
+        for flag, value in (("--repeat", args.repeat), ("--agent-mode", args.agent_mode), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks)):
             cmd += [flag, str(value)] if value else []
         cmd += ["--no-judge"] if args.no_judge else []
         cmd += ["--max-usd", str(args.max_usd / args.jobs)] if args.max_usd else []
@@ -338,8 +342,11 @@ def combine(args: argparse.Namespace) -> int:
                 chosen[suite] = body
         m = data["meta"]
         parts.append({"source": str(Path(path).parent.name), "suites": names, "models": m["models"], "spent_usd": m["spent_usd"],
-                      "judge_usd": m.get("judge_usd", 0), "repeat": m["repeat"], "openpoke": m.get("git_sha")})
+                      "judge_usd": m.get("judge_usd", 0), "repeat": m["repeat"], "openpoke": m.get("git_sha"), "agent_mode": m.get("agent_mode")})
     first = json.loads(Path(args.parts[0].partition(":")[0]).read_text())["meta"]
+    modes = {p["agent_mode"] for p in parts if p.get("agent_mode")}
+    if len(modes) > 1:  # older runs did not record it; two recorded, different setups would make the combined numbers meaningless
+        sys.exit(f"refusing to combine runs of different agent setups: {sorted(modes)}")
     # Spend of what is actually in the result (rows kept), not of the runs they came from (discarded rows were paid for too: see parts).
     rows = (chosen.get("scale", {}).get("rows", []) + [t for c in chosen.get("personality", {}).get("conversations", []) for t in c["turns"]]
             + [r for r in chosen.get("workload", {}).get("runs", [])] + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])])
@@ -359,6 +366,8 @@ def combine(args: argparse.Namespace) -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
+    if args.agent_mode:  # before any server import: the setting is read from the environment, and shards inherit it
+        os.environ["OPENPOKE_AGENT_MODE"] = args.agent_mode
     if args.profile == "stub":  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
         os.environ.setdefault("OPENPOKE_INBOX_SETTLE_SECONDS", "0.05")
         os.environ.setdefault("OPENPOKE_BENCH_SETTLE", "0.1")  # the stub answers in ~50 ms, so a turn is over sooner

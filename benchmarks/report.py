@@ -236,6 +236,7 @@ def sections(results: Dict[str, Any]) -> tuple:
     checks: Dict[str, Optional[bool]] = {}
     sha = f"; OpenPoke `{meta['git_sha']}`, server/ vs pre-benchmark: {meta['server_diff_vs_pre_benchmark'][0]}" if meta.get("git_sha") else ""
     head = [f"# OpenPoke benchmark: `{meta['profile']}` profile\n",
+            *([f"- Agent setup: **{meta['agent_mode']}**" + (" (the original OpenPoke agents)" if meta["agent_mode"] == "legacy" else " (agent directory, ranker, inbox, memory)")] if meta.get("agent_mode") else []),
             f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
             f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; jobs: {meta.get('jobs', 1)}; run: {meta['started']}{sha}",
             f"- Spend (product calls): ${meta['spent_usd']:.4f}" + (" (simulated)" if meta["simulated_cost"] else "") + f"; judge: ${meta['judge_usd']:.4f}\n"]

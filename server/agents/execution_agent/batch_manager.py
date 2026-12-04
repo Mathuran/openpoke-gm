@@ -186,6 +186,21 @@ class ExecutionBatchManager:
     async def _dispatch_to_interaction_agent(self, payload: str) -> None:
         """Queue the aggregated execution summary for the talker."""
 
+        from ...agent_mode import is_legacy
+
+        if is_legacy():
+            # Original setup: each result starts its own talker turn straight away.
+            from ..interaction_agent.runtime import InteractionAgentRuntime
+
+            runtime = InteractionAgentRuntime()
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                asyncio.run(runtime.handle_agent_message(payload))
+                return
+            loop.create_task(runtime.handle_agent_message(payload))
+            return
+
         from ...services.conversation.inbox import InboundEvent, submit
 
         await submit(InboundEvent(kind=self.event_kind, text=payload))  # type: ignore[arg-type]
