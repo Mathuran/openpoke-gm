@@ -101,6 +101,12 @@ class TriggerStore:
             ).fetchall()
         return [self._row_to_record(row) for row in rows]
 
+    def agents_with_active_triggers(self) -> List[str]:
+        """Names of agents that own at least one active trigger (one query)."""
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT DISTINCT agent_name FROM triggers WHERE status = 'active'").fetchall()
+        return [row["agent_name"] for row in rows]
+
     def fetch_due(
         self, agent_name: Optional[str], before_iso: str
     ) -> List[TriggerRecord]:

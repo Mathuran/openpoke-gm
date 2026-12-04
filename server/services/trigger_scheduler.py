@@ -9,6 +9,7 @@ from typing import Optional, Set
 from ..agents.execution_agent.batch_manager import ExecutionBatchManager
 from ..agents.execution_agent.runtime import ExecutionResult
 from ..logging_config import logger
+from .execution.results import record_execution_result
 from .triggers import TriggerRecord, get_trigger_service
 
 
@@ -101,6 +102,10 @@ class TriggerScheduler:
                 trigger.agent_name,
                 instructions,
             )
+            try:
+                record_execution_result(trigger.agent_name, instructions, result)
+            except Exception:  # pragma: no cover - the card is best effort; never fail the trigger
+                logger.warning("Could not update agent card after trigger", extra={"agent": trigger.agent_name})
             if result.success:
                 self._handle_success(trigger, fired_at)
             else:

@@ -8,7 +8,8 @@ from typing import Any, Optional
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
 from ...services.execution import get_agent_directory, get_execution_agent_logs
-from ...services.execution.ranker import find_similar_code, stage1
+from ...services.execution.ranker import find_similar, rank_agents
+from ...services.execution.results import record_execution_result
 from ..execution_agent.batch_manager import ExecutionBatchManager
 
 
@@ -155,14 +156,18 @@ def _card(rec, score: float) -> dict:
     }
 
 
-def find_agents(query: str) -> ToolResult:
-    """Rank every agent, archived ones included, and return the top 5 cards."""
+async def find_agents(query: str) -> ToolResult:
+    """Rank every agent, archived ones included, and return the top 5 cards.
+
+    Same ranker as the per-turn working set: BM25 over all cards, then Jev when
+    BM25 is not decisive (falls back to BM25 order after ``jev.TIMEOUT_SECONDS``).
+    """
     from datetime import datetime, timezone
 
     records = get_agent_directory().all(include_archived=True)
     if not records:
         return ToolResult(success=True, payload={"agents": [], "note": "No agents exist yet."})
-    top = stage1(records, query, datetime.now(timezone.utc), k=5)
+    top = await rank_agents(records, query, datetime.now(timezone.utc), k=5)
     return ToolResult(success=True, payload={"agents": [_card(r, s) for r, s in top]})
 
 
@@ -177,33 +182,15 @@ def update_memory(section: str, op: str, text: str, reason: str) -> ToolResult:
     return ToolResult(success=True, payload={"section": section, "content": content})
 
 
-_GROUNDING_USER_MESSAGES = 200
-
-
-def _alias_grounding(agent_name: str, instructions: str) -> list[str]:
-    """The user's own words an alias must come from: instructions sent to this
-    agent plus recent user messages. Never tool output or email bodies."""
-    texts = [instructions]
-    try:
-        texts += [p for tag, _, p in get_execution_agent_logs().iter_entries(agent_name) if tag == "agent_request"]
-    except Exception:
-        pass
-    try:
-        users = [p for tag, _, p in get_conversation_log().iter_entries() if tag == "user_message"]
-        texts += users[-_GROUNDING_USER_MESSAGES:]
-    except Exception:
-        pass
-    return texts
-
-
 # Create or reuse execution agent and dispatch instructions asynchronously
-def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = False) -> ToolResult:
+async def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = False) -> ToolResult:
     """Send instructions to an execution agent."""
     directory = get_agent_directory()
     is_new = directory.get(agent_name) is None
 
     if is_new and not force_new:
-        similar = find_similar_code(directory.all(), agent_name, instructions)
+        # BM25 picks the closest card, Jev confirms (code check if Jev is down).
+        similar = await find_similar(directory.all(), agent_name, instructions)
         if similar is not None:
             return ToolResult(
                 success=False,
@@ -225,13 +212,7 @@ def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = 
             result = await _EXECUTION_BATCH_MANAGER.execute_agent(agent_name, instructions)
             status = "SUCCESS" if result.success else "FAILED"
             logger.info(f"Agent '{agent_name}' completed: {status}")
-            if result.success:
-                directory.record_result(
-                    agent_name,
-                    result.response or "",
-                    list(result.tools_executed or []),
-                    grounding=_alias_grounding(agent_name, instructions),
-                )
+            record_execution_result(agent_name, instructions, result)
         except Exception as exc:  # pragma: no cover - defensive
             logger.error(f"Agent '{agent_name}' failed: {str(exc)}")
 
@@ -318,8 +299,8 @@ def get_tool_schemas():
 
 
 # Route tool calls to appropriate handlers with argument validation and error handling
-def handle_tool_call(name: str, arguments: Any) -> ToolResult:
-    """Handle tool calls from interaction agent."""
+async def handle_tool_call(name: str, arguments: Any) -> ToolResult:
+    """Handle tool calls from interaction agent (async: two tools ask Jev)."""
     try:
         if isinstance(arguments, str):
             args = json.loads(arguments) if arguments.strip() else {}
@@ -329,7 +310,7 @@ def handle_tool_call(name: str, arguments: Any) -> ToolResult:
             return ToolResult(success=False, payload={"error": "Invalid arguments format"})
 
         if name == "send_message_to_agent":
-            return send_message_to_agent(**args)
+            return await send_message_to_agent(**args)
         if name == "send_message_to_user":
             return send_message_to_user(**args)
         if name == "send_draft":
@@ -337,7 +318,7 @@ def handle_tool_call(name: str, arguments: Any) -> ToolResult:
         if name == "wait":
             return wait(**args)
         if name == "find_agents":
-            return find_agents(**args)
+            return await find_agents(**args)
         if name == "update_memory":
             return update_memory(**args)
 

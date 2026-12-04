@@ -20,6 +20,7 @@ class ExecutionResult:
     response: str
     error: Optional[str] = None
     tools_executed: List[str] = None
+    tool_args: List[str] = None  # JSON of each call's arguments, parallel to tools_executed
 
 
 class ExecutionAgentRuntime:
@@ -49,6 +50,7 @@ class ExecutionAgentRuntime:
             # Start conversation with the instruction
             messages = [{"role": "user", "content": instructions}]
             tools_executed: List[str] = []
+            tool_args_executed: List[str] = []
             final_response: Optional[str] = None
 
             for iteration in range(self.MAX_TOOL_ITERATIONS):
@@ -95,6 +97,7 @@ class ExecutionAgentRuntime:
                         continue
 
                     tools_executed.append(tool_name)
+                    tool_args_executed.append(self._safe_json_dump(tool_args))
                     logger.info(f"[{self.agent.name}] Executing tool: {tool_name}")
 
                     success, result = await self._execute_tool(tool_name, tool_args)
@@ -132,7 +135,8 @@ class ExecutionAgentRuntime:
                 agent_name=self.agent.name,
                 success=True,
                 response=final_response,
-                tools_executed=tools_executed
+                tools_executed=tools_executed,
+                tool_args=tool_args_executed,
             )
 
         except Exception as e:
