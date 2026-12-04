@@ -7,15 +7,25 @@ events into talker turns, so at most one turn runs at a time.
 Grouping rules:
 - User messages are never delayed: if one is pending, a turn starts at once
   with everything pending.
-- Otherwise the consumer waits a settle window (``settle_seconds``) so a burst
-  of results becomes one turn. A user message arriving during the window ends
-  it early.
+- Otherwise the consumer waits an adaptive settle window so a burst of
+  results becomes one turn: it closes after ``quiet_seconds`` with no new event
+  (default 0.3 s), and never stays open longer than ``settle_seconds``
+  (default 1.5 s). A lone result waits about 0.3 s; a burst still groups. A user
+  message arriving during the window ends it early.
 - Non-urgent events (low-urgency watcher alerts) never start a turn on their
   own; they ride along with the next turn that does start.
 
 Mid-turn steering: while a turn runs, ``drain_user_events()`` hands the running
 turn any user messages that arrived since it started. Only the running turn may
-drain; the consumer never sees events that were already taken (one lock).
+drain; the consumer never sees events that were already taken.
+
+Exactly-once handling: taking a batch, setting the turn flag, and clearing it
+again all happen under one lock, and ``drain_user_events`` only runs while the
+flag is set. So every event lands in exactly one place: a turn's starting
+batch, a running turn's steering drain, or the queue for the next turn. A
+message that arrives as a turn ends stays queued and starts the next turn.
+If a turn fails after steering took user messages, the runtime hands them back
+with ``requeue`` (once) so they are not silently dropped.
 """
 
 from __future__ import annotations
@@ -41,6 +51,10 @@ class InboundEvent:
     text: str
     urgent: bool = True
     received_at: datetime = field(default_factory=_now)
+    # Set once the event is written to the conversation log, so a requeued
+    # event is not logged twice; ``attempts`` caps requeues at one.
+    recorded: bool = False
+    attempts: int = 0
 
 
 TurnRunner = Callable[[List[InboundEvent]], Awaitable[None]]
@@ -53,11 +67,19 @@ async def _default_runner(events: List[InboundEvent]) -> None:
     await runtime.handle_events(events)
 
 
-def _default_settle() -> float:
+def _env_float(name: str, default: float) -> float:
     try:
-        return float(os.getenv("OPENPOKE_INBOX_SETTLE_SECONDS", "1.5"))
+        return float(os.getenv(name, str(default)))
     except ValueError:
-        return 1.5
+        return default
+
+
+def _default_settle() -> float:
+    return _env_float("OPENPOKE_INBOX_SETTLE_SECONDS", 1.5)
+
+
+def _default_quiet() -> float:
+    return _env_float("OPENPOKE_INBOX_QUIET_SECONDS", 0.3)
 
 
 class Inbox:
@@ -67,9 +89,13 @@ class Inbox:
         self,
         runner: Optional[TurnRunner] = None,
         settle_seconds: Optional[float] = None,
+        quiet_seconds: Optional[float] = None,
     ) -> None:
         self._runner: TurnRunner = runner or _default_runner
         self.settle_seconds = _default_settle() if settle_seconds is None else settle_seconds
+        quiet = _default_quiet() if quiet_seconds is None else quiet_seconds
+        # The quiet gap can never exceed the window itself.
+        self.quiet_seconds = max(0.0, min(quiet, self.settle_seconds))
         self._pending: List[InboundEvent] = []
         self._lock = asyncio.Lock()
         self._wakeup = asyncio.Event()
@@ -106,6 +132,26 @@ class Inbox:
             self._pending = [e for e in self._pending if e.kind != "user"]
         return taken
 
+    async def requeue(self, events: List[InboundEvent]) -> List[InboundEvent]:
+        """Put events a failed turn had taken back at the front of the queue.
+
+        Each event is requeued at most once, so a turn that keeps failing cannot
+        loop forever. Returns the events that were dropped instead.
+        """
+
+        keep = [e for e in events if e.attempts < 1]
+        dropped = [e for e in events if e.attempts >= 1]
+        for e in keep:
+            e.attempts += 1
+        if keep:
+            async with self._lock:
+                self._pending = keep + self._pending
+            self._wakeup.set()
+            self._ensure_consumer()
+        for e in dropped:
+            logger.error("inbox event dropped after a failed retry", extra={"kind": e.kind})
+        return dropped
+
     @property
     def turn_running(self) -> bool:
         return self._turn_running
@@ -120,15 +166,18 @@ class Inbox:
     def _has_urgent(self) -> bool:
         return any(e.urgent for e in self._pending)
 
-    async def _wait_for_change(self, timeout: Optional[float]) -> None:
+    async def _wait_for_change(self, timeout: Optional[float]) -> bool:
+        """Wait for a submit; True if one arrived, False on timeout."""
+
         self._wakeup.clear()
         try:
             if timeout is None:
                 await self._wakeup.wait()
             else:
                 await asyncio.wait_for(self._wakeup.wait(), timeout)
+            return True
         except asyncio.TimeoutError:
-            pass
+            return False
 
     async def _consume(self) -> None:
         while True:
@@ -136,21 +185,24 @@ class Inbox:
             while not self._has_urgent():
                 await self._wait_for_change(None)
 
-            # Settle window for bursts, cut short by a user message.
+            # Adaptive settle window for bursts: close after a quiet gap, never
+            # later than settle_seconds; a user message cuts it short.
             if not self._has_user() and self.settle_seconds > 0:
-                deadline = asyncio.get_running_loop().time() + self.settle_seconds
+                loop = asyncio.get_running_loop()
+                deadline = loop.time() + self.settle_seconds
                 while not self._has_user():
-                    remaining = deadline - asyncio.get_running_loop().time()
+                    remaining = deadline - loop.time()
                     if remaining <= 0:
                         break
-                    await self._wait_for_change(remaining)
+                    gap = min(self.quiet_seconds or remaining, remaining)
+                    if not await self._wait_for_change(gap):
+                        break  # quiet for a full gap: the burst is over
 
             async with self._lock:
                 batch = self._pending
                 self._pending = []
-                self._turn_running = True
+                self._turn_running = bool(batch)
             if not batch:
-                self._turn_running = False
                 continue
 
             self.turns_started += 1
@@ -159,7 +211,10 @@ class Inbox:
             except Exception as exc:  # pragma: no cover - defensive
                 logger.error("inbox turn failed", extra={"error": str(exc)})
             finally:
-                self._turn_running = False
+                # Same lock as taking a batch: steering can't drain after this
+                # point, so anything still queued belongs to the next turn.
+                async with self._lock:
+                    self._turn_running = False
 
     async def close(self) -> None:
         if self._consumer is not None:
@@ -194,3 +249,7 @@ async def submit(event: InboundEvent) -> None:
 
 def drain_user_events() -> List[InboundEvent]:
     return get_inbox().drain_user_events()
+
+
+async def requeue(events: List[InboundEvent]) -> List[InboundEvent]:
+    return await get_inbox().requeue(events)

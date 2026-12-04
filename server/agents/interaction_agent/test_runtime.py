@@ -185,3 +185,52 @@ async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkey
 def test_without_hooks_runtime_uses_sync_render(monkeypatch):
     monkeypatch.delattr(agent_mod, "working_set_inputs", raising=False)
     assert rt.jev_hooks_available() is False
+
+
+async def test_no_steering_into_the_last_iteration(runtime):
+    calls = {"steer": 0, "llm": 0}
+
+    async def always_tool(system_prompt, messages):
+        calls["llm"] += 1
+        return {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("noop")]}}]}
+
+    def steer():
+        calls["steer"] += 1
+        return []
+
+    runtime._make_llm_call = always_tool
+    with pytest.raises(RuntimeError):
+        await runtime._run_interaction_loop("sys", [{"role": "user", "content": "x"}], steer=steer)
+    n = rt.InteractionAgentRuntime.MAX_TOOL_ITERATIONS
+    assert calls["llm"] == n
+    assert calls["steer"] == n - 2  # not before the first call, not before the last
+
+
+async def test_failed_turn_requeues_steered_messages_once(runtime, monkeypatch):
+    import server.services.conversation.inbox as inbox_mod
+
+    steered = [[InboundEvent(kind="user", text="no wait, it's Sarah")]]
+    monkeypatch.setattr(inbox_mod, "drain_user_events", lambda: steered.pop() if steered else [])
+    requeued = []
+
+    async def fake_requeue(events):
+        requeued.extend(events)
+        return []
+
+    monkeypatch.setattr(inbox_mod, "requeue", fake_requeue)
+    replies = iter([{"choices": [{"message": {"content": "", "tool_calls": [_tool_call("noop")]}}]}])
+
+    async def flaky_llm(system_prompt, messages):
+        try:
+            return next(replies)
+        except StopIteration:
+            raise RuntimeError("provider down")
+
+    runtime._make_llm_call = flaky_llm
+    result = await runtime.handle_events([InboundEvent(kind="user", text="email Sam")])
+    assert not result.success
+    assert [e.text for e in requeued] == ["no wait, it's Sarah"]
+    assert requeued[0].recorded  # logged once already; the retry won't log it again
+    before = list(runtime.conversation_log.entries)
+    runtime._record_inbound(requeued[0])
+    assert runtime.conversation_log.entries == before

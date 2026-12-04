@@ -175,6 +175,10 @@ class ExecutionBatchManager:
         for result in results:
             status = "SUCCESS" if result.success else "FAILED"
             response_text = (result.response or "(no response provided)").strip()
+            # The ALIASES line is for the agent directory, never for the talker.
+            from ...services.execution.directory import split_aliases
+
+            response_text = split_aliases(response_text)[0].strip() or "(no response provided)"
             entries.append(f"[{status}] {result.agent_name}: {response_text}")
         return "\n".join(entries)
 

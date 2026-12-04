@@ -135,6 +135,7 @@ class InteractionAgentRuntime:
     async def handle_events(self, events: List["InboundEvent"]) -> InteractionResult:
         """Handle every event the inbox grouped into this turn, with mid-turn steering."""
 
+        steered: List["InboundEvent"] = []
         try:
             transcript_before = self._load_conversation_transcript()
             for event in events:
@@ -167,10 +168,13 @@ class InteractionAgentRuntime:
 
             from ...services.conversation.inbox import drain_user_events
 
+            def steer() -> List["InboundEvent"]:
+                taken = drain_user_events()
+                steered.extend(taken)
+                return taken
+
             logger.info("Processing inbox turn", extra={"events": len(events)})
-            summary = await self._run_interaction_loop(
-                system_prompt, messages, steer=drain_user_events
-            )
+            summary = await self._run_interaction_loop(system_prompt, messages, steer=steer)
 
             final_response = self._finalize_response(summary)
             if final_response and not summary.user_messages:
@@ -183,13 +187,28 @@ class InteractionAgentRuntime:
             )
         except Exception as exc:
             logger.error("Interaction agent (inbox turn) failed", extra={"error": str(exc)})
+            if steered:
+                # User messages this turn took mid-loop were never answered:
+                # hand them back so the next turn sees them (at most once).
+                from ...services.conversation.inbox import requeue
+
+                try:
+                    await requeue(steered)
+                except Exception:  # pragma: no cover - defensive
+                    logger.error("requeue of steered messages failed")
             return InteractionResult(success=False, response="", error=str(exc))
 
     def _record_inbound(self, event: "InboundEvent") -> None:
+        if getattr(event, "recorded", False):
+            return  # a requeued event is already in the log
         if event.kind == "user":
             self.conversation_log.record_user_message(event.text)
         else:
             self.conversation_log.record_agent_message(event.text)
+        try:
+            event.recorded = True
+        except AttributeError:  # pragma: no cover - non-dataclass test doubles
+            pass
 
     # Main entry point for processing user messages through the LLM interaction loop
     async def execute(self, user_message: str) -> InteractionResult:
@@ -277,7 +296,11 @@ class InteractionAgentRuntime:
         summary = _LoopSummary()
 
         for iteration in range(self.MAX_TOOL_ITERATIONS):
-            if steer is not None and iteration > 0:
+            # Never steer into the last iteration: if the model still wants a
+            # tool there, the turn fails and the message would be stranded.
+            # Left queued, it starts the next turn instead.
+            last = iteration == self.MAX_TOOL_ITERATIONS - 1
+            if steer is not None and 0 < iteration and not last:
                 steering = steer()
                 if steering:
                     for event in steering:
