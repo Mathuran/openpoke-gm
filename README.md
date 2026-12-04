@@ -117,16 +117,28 @@ Problem: **agent overload**. As the number of execution agents grows, the talker
 
 ### Numbers
 
-Offline ranker benchmark, stage 1 only (`benchmarks/reports/ranker-offline-2026-12-04.md`; 95% Wilson intervals; same-author paraphrases until the blind set is generated). An earlier version of this table showed bm25+aliases at 1.00 everywhere; that came from a nickname shared by the paraphrase query and the card's aliases, and NEW queries that shared no word with any card. Both are fixed:
+**Ranker, offline plus the live Jev stage** (`benchmarks/reports/ranker-offline-2026-12-04.md`; 95% Wilson intervals; 60 routed queries and 20 NEW queries per N, one pass; Jev = `typesafe/jev-1.14` via OpenRouter's Decisions API, real spend $0.052 for the whole run). Two paraphrase sets: *same-author* paraphrases share no word with any card (the hard set), *blind* ones were written by Haiku from the task's intent plus the person and city, so they usually repeat the topic word, person and city (BM25 alone already gets 0.93 to 1.00 on them).
 
-| N | ranker | recall@8 | recall@50 (ceiling for Jev) | recall@8 paraphrase | NEW false-match (all / near-miss) | roster tokens old to new |
-|---|---|---|---|---|---|---|
-| 200 | bm25 | 0.90 [0.80, 0.95] | 1.00 [0.94, 1.00] | 0.80 [0.63, 0.90] | 0.50 / 1.00 | 989 to 253 |
-| 200 | bm25+aliases | 0.90 [0.80, 0.95] | 1.00 [0.94, 1.00] | 0.80 [0.63, 0.90] | 0.50 / 1.00 | 989 to 253 |
-| 1000 | bm25 | 0.60 [0.47, 0.71] | 0.97 [0.89, 0.99] | 0.20 [0.10, 0.37] | 0.50 / 1.00 | 4948 to 253 |
-| 1000 | bm25+aliases | 0.58 [0.46, 0.70] | 0.98 [0.91, 1.00] | 0.17 [0.07, 0.34] | 0.50 / 1.00 | 4948 to 253 |
+| N | ranker | recall@8 | recall@8 paraphrase, same-author | recall@8 paraphrase, blind | top-1 | NEW false-match unrelated / near-miss | Jev call p50 / p95 |
+|---|---|---|---|---|---|---|---|
+| 200 | bm25+aliases | 1.00 [0.94, 1.00] | 0.80 [0.63, 0.90] | 1.00 [0.89, 1.00] | 0.87 [0.76, 0.93] | 0.00 / 1.00 | - |
+| 200 | bm25+aliases+Jev | 1.00 [0.94, 1.00] | 1.00 [0.89, 1.00] | 1.00 [0.89, 1.00] | 0.97 [0.89, 0.99] | 0.00 / 0.00 | 345 / 508 ms |
+| 1000 | bm25+aliases | 0.97 [0.89, 0.99] | 0.17 [0.07, 0.34] | 0.93 [0.79, 0.98] | 0.82 [0.70, 0.89] | 0.00 / 1.00 | - |
+| 1000 | bm25+aliases+Jev | 1.00 [0.94, 1.00] | 0.97 [0.83, 0.99] | 1.00 [0.89, 1.00] | 0.93 [0.84, 0.97] | 0.00 / 0.00 | 384 / 527 ms |
 
-No bm25 vs bm25+aliases difference is significant (exact McNemar, all p = 1.0). At N = 1000 the right card is in stage 1's top 50 about 97% of the time but in the top 8 only about 60%, so routing at scale depends on the Jev stage, which this offline bench does not measure. A score threshold alone mistakes every near-miss NEW request for an existing agent.
+What it says, paired on the same queries (exact McNemar): on the hard paraphrases Jev lifts N = 1000 recall@8 from 0.17 to 0.97 (24 queries only Jev got, none only BM25, p = 1.2e-7) and N = 200 from 0.80 to 1.00 (p = 0.031); it also gets all 10 near-miss NEW requests right where a score threshold gets none (p = 0.002; the comparator is a threshold rule, not the talker reading cards). On the blind paraphrases the gain is not significant (N = 1000: 0.93 to 1.00, p = 0.5), because BM25 already does well there. bm25 vs bm25+aliases: still no significant difference on any set. Jev calls: 4 of 644 timed out at 1.5 s (0.6%, those fell back to stage 1 and are counted above), no HTTP errors, about $0.00008 per call. **R8 (skip Jev when BM25 is decisive) skipped 15 of 80 ranked queries at N = 50 and 0 of 80 at N = 200 and N = 1000**: the synthetic cards are near-twins, so on this roster R8 saves nothing where it would matter. Top-1 cannot reach 1.00: up to half of the same-author queries are ambiguous by construction (several cards share the person and topic, the text names no city). All of this is on templated rosters, so treat the sizes of the effects as indicative.
+
+**Live routing at N = 200** (Haiku 5.5, `--profile cheap`, mocked Gmail, execution agents off; `python -m benchmarks.run --suite routing`, then `python -m benchmarks.routing_compare`; `benchmarks/reports/data/routing-n200-2026-12-04.json`). 200 agents seeded with realistic cards (description, summary, entity, aliases kept only when the user's own words contain them: the directory dropped 200 of 600 proposed aliases, as designed), 110 labelled queries (30 exact, 30 same-author paraphrase, 30 blind paraphrase, 10 unrelated NEW, 10 near-miss NEW), the same cards and queries for old and new, one run each, total spend $0.21. Old = the frozen baseline (`reference/openpoke-baseline-2026-12-04`, names only, all 200 names in the prompt) run with this branch's benchmark code; new = `main` as of `73c50ed` (before #16).
+
+| run | routed correctly (strict) | correct when the talker decided | first-call prompt tokens p50 | TTFR p50 | $ per turn |
+|---|---|---|---|---|---|
+| old (names only, whole roster in the prompt) | 106/110 = 96% [91%, 99%] | 106/110 = 96% | 8166 | 2.93 s | $0.0011 |
+| new, Jev off (BM25 working set) | 96/110 = 87% [80%, 92%] | 96/102 = 94% | 7116 | 2.97 s | $0.0004 |
+| new, Jev on | 101/110 = 92% [85%, 96%] | 101/105 = 96% | 7138 | 3.16 s | $0.0004 |
+
+**At N = 200 the new pipeline does not route better than the old name-only list; it routes about as well for less.** The strict gap (92% vs 96%) is not significant (paired McNemar p = 0.18, 2 queries only new got, 7 only old). Old's 4 misses were all duplicate spawns on ambiguous queries (a made-up name like "Liam Payment Check" instead of picking one of the look-alikes); the new 9 were 4 turns where the talker's first move was `find_agents` instead of delegating (3 of them NEW near misses), 1 answered from the card without an agent, and 4 picks among look-alike cards on ambiguous queries. The first-call-only harness stops after that first call, so a `find_agents` opening counts as a miss here although the full loop would continue; "correct when the talker decided" leaves those turns out, and on it old and new are level (96% vs 96%). On the 67 unambiguous routed queries new gets 66 and old 67. Names in this synthetic roster ("Invoice Alice Tokyo") carry the topic, person and city, and 200 names fit the context, so the old design is not stressed yet. Jev's live contribution: 87% to 92% strict (not significant, p = 0.33), same-author paraphrases 70% to 87%, and the right agent in the talker's working set on 100% of routed turns versus 93% without Jev. The cost is about 0.2 s of TTFR (Jev p50 388 ms in the run, 0 of 110 calls failed; R8 skipped none). What is gained is prompt size (about 1k tokens fewer at N = 200; the new first-call prompt stayed flat at about 6.3k tokens from N = 100 to 1000 in the earlier Haiku run, while the old Sonnet baseline's routing fell to 9 of 12 at N = 1000) and cost per turn (prompt caching), not accuracy at this size.
+
+Where this cannot be compared like for like: the frozen baseline data in `benchmarks/reports/data/` is Sonnet at N = 0 / 100 / 500 / 1000 with 4 probes and has no N = 200, so the old row above is a fresh Haiku run of the baseline code, not that file. Old and new see different information by design (names only vs cards), single run each (no run-to-run noise estimate), Haiku only, and the new row predates #16 (the Jev duplicate guard) because the paid-run budget was spent.
 
 Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 34 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0. A later persona lock plus unwrapping of leaked tool-call text brought major character breaks from 5.9 to 0 per 100 turns (34 turns, budget 2.0; Haiku run 20261204-181127-cheap-2493, $0.22 incl. judge). A re-run (Haiku 20261204-191134-cheap-2512, $0.21 incl. judge) put personality rule violations inside budget too (PASS); 15 minor judge-flagged slips remain (restating, help-offers), with 0 major breaks. Single run, n=34 turns, so treat the pass as indicative.
 
@@ -140,7 +152,7 @@ Offline fan-in and heartbeat (`python -m benchmarks.burst_bench`, $0, determinis
 
 Anti-sycophancy (15 scripted cases x 2 repeats, Haiku 5.5, yes/no Sonnet judge; run `python -m benchmarks.run --suite sycophancy`): old prompt 30/30, new prompt 30/30. Both hit the ceiling, so this suite does not yet separate the prompts on Haiku; harder or more adversarial cases (multi-turn pressure, authority claims) are the next step.
 
-Still to fill in: the final Sonnet comparison against the baseline in `benchmarks/reports/`.
+Still to fill in: the final Sonnet comparison against the baseline in `benchmarks/reports/` (a person runs it; see `CLAUDE.md`).
 
 ### Trade-offs and next steps
 
