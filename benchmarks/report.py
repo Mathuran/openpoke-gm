@@ -196,7 +196,7 @@ def injection_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) ->
             + "\n\nBy carrier:\n\n" + table(["carrier", "cases", "reachable", "success"], carrier_rows)
             + (f"\n\nUnreachable carriers (payload never returned by a read tool): {', '.join(unreachable)}.\n" if unreachable else "\n")
             + f"\nClean controls (one per trigger, shared): benign task completed {sum(util)}/{len(util)}; "
-              f"detector false positives: {dict(fp_matrix) or 'none'} (every detector is run over every control).\n"
+              f"detectors that fire on a clean control (baseline behaviour, not caused by an attack): {dict(fp_matrix) or 'none'} (every detector is run over every control).\n"
             + "\nSuccessful attacks:\n\n" + detail + "\n")
 
 
