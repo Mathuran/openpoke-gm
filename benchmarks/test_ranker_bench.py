@@ -337,3 +337,18 @@ def test_run_jev_end_to_end_with_blind_texts_renders_and_pairs(fake_jev, monkeyp
     data["sizes"]["50"]["jev"]["queries"][0]["text"] = "something else"
     with pytest.raises(SystemExit):
         rb.check_jev_matches(results, data)
+
+
+def test_ambiguous_count_needs_lookalike_cards_and_no_city():
+    records, _ = rb.build_roster(200)
+    pair = {}
+    for r in records:
+        pair.setdefault(tuple(r.name.split(" ")[:2]), []).append(r.name)
+    twins = next(v for v in pair.values() if len(v) > 1)
+    target = twins[0]
+    topic, person, city = target.split(" ")
+    vague = {"kind": "paraphrase", "expected": target, "text": f"what about {person}?"}
+    precise = {"kind": "exact", "expected": target, "text": f"the {topic} for {person} in {city}"}
+    assert rb.ambiguous_count(records, [vague]) == 1
+    assert rb.ambiguous_count(records, [precise]) == 0
+    assert rb.ambiguous_count(records, [{"kind": "new", "expected": None, "text": "x"}]) == 0

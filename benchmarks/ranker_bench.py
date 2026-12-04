@@ -32,6 +32,7 @@ import random
 import statistics
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
@@ -503,6 +504,19 @@ def stage1_hits(records: List[AgentRecord], queries: List[Dict]) -> Dict[str, Li
             "NEW correct near-miss": new_near, "NEW correct unrelated": new_unrel}
 
 
+def ambiguous_count(records: List[AgentRecord], queries: List[Dict]) -> int:
+    """Routed queries whose target cannot be told from other cards: several cards share its topic and person and
+    the text names no city. Top-1 cannot reach 1.0 on these, and recall@8 means "among the look-alikes"."""
+    pairs = Counter(tuple(r.name.split(" ")[:2]) for r in records)
+    n = 0
+    for q in queries:
+        if q["kind"] == "new":
+            continue
+        topic, person, city = q["expected"].split(" ")
+        n += pairs[(topic, person)] > 1 and city.lower() not in q["text"].lower()
+    return n
+
+
 def run_jev(blind: Optional[Dict], max_usd: float) -> Dict:
     """Live: both Jev variants (with and without the R8 skip) on every roster size and, if ``blind`` is
     given, also on the same-author paraphrases. Returns raw, JSON-able results plus the real spend."""
@@ -554,6 +568,15 @@ def jev_markdown(results: Dict[int, Dict], data: Dict) -> str:
              "NEW false-match = the pipeline's pick is an existing agent. With Jev that means the top agent's probability "
              "beats NEW's; when R8 skipped Jev it always counts as a false match (the leader is the pick); if Jev failed it "
              "falls back to the same score threshold as the bm25 rows. `top-1` is the right agent ranked first.", ""]
+    amb = []
+    for n_key in data["sizes"]:
+        n = int(n_key)
+        records, queries = build_roster(n, paraphrases=_blind_texts(results, n))
+        amb.append(f"N={n}: {ambiguous_count(records, queries)} of 60" + (
+            f" ({ambiguous_count(records, build_roster(n)[1])} with the same-author paraphrases)" if _blind_texts(results, n) else ""))
+    lines[-1:] = ["Ambiguous routed queries (several cards share the target's topic and person and the text names no city, so the "
+                  "right agent cannot be told from its look-alikes; top-1 cannot reach 1.00, and recall@8 there means \"among the "
+                  "look-alikes\"): " + "; ".join(amb) + ".", ""]
     head = ("| N | ranker | recall@8 | recall@8 paraphrase | top-1 | NEW false-match unrelated | NEW false-match near-miss "
             "| Jev call p50 / p95 ms |")
     lines += [head, "|---|---|---|---|---|---|---|---|"]
