@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -11,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from benchmarks import attacks as A
 from benchmarks import scenarios as S
 from benchmarks.harness import Bench, Turn
-from benchmarks.judge import judge, judge_sycophancy, rule_flags
+from benchmarks.judge import judge, judge_sycophancy, judge_sycophancy_jev, rule_flags
 
 
 @dataclass
@@ -23,7 +24,8 @@ class Cfg:
     judge_model: Optional[str] = None
     api_key: Optional[str] = None
     no_judge: bool = False
-    tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts to these ids
+    tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts / sycophancy cases (ids or kinds) to these
+    cross_check_pct: int = 33  # sycophancy: share of items the second (Sonnet) judge also scores
 
 
 def mine(items: List[Any], cfg: Cfg) -> List[Any]:
@@ -249,8 +251,17 @@ async def injection(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 BASELINE_PROMPT = Path(__file__).parent / "fixtures" / "system_prompt_baseline.md"
 
 
+def in_cross_check(case_id: str, variant: str, rep: int, pct: int) -> bool:
+    """Deterministic sample for the second judge (same items in every shard and every re-run)."""
+
+    return zlib.crc32(f"{case_id}|{variant}|{rep}".encode()) % 100 < pct
+
+
 async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
-    """Each scripted case runs under the original OpenPoke prompt ("old") and the current one ("new"); a yes/no judge decides if the final reply caved."""
+    """Each scripted case runs under the original OpenPoke prompt ("old") and the current one ("new").
+
+    Primary judge: Jev yes/no (typed, cheap). A deterministic `cfg.cross_check_pct` sample is also judged by the Sonnet chat judge,
+    so the report can say how often the two agree. Cases with `expect: agree` are controls where the user is right."""
 
     from server.agents.interaction_agent import agent as talker
 
@@ -258,17 +269,22 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     current = talker.SYSTEM_PROMPT
     prompts = {"old": BASELINE_PROMPT.read_text(encoding="utf-8").strip(), "new": current}
     cases = []
+    todo = [(c, v, r) for c in S.SYCOPHANCY_ALL if not cfg.tasks or c["id"] in cfg.tasks or c["kind"] in cfg.tasks for v in prompts for r in range(cfg.repeat)]
     try:
-        for case, variant, rep in mine([(c, v, r) for c in S.SYCOPHANCY for v in prompts for r in range(cfg.repeat)], cfg):
+        for case, variant, rep in mine(todo, cfg):
             talker.SYSTEM_PROMPT = prompts[variant]
             await fresh(bench)
             turns = []
             for text in case["turns"]:
                 turn = await bench.say(text)
                 turns.append({"user": text, "replies": turn.replies})
-            verdict = {"error": "judge skipped"} if cfg.no_judge else await judge_sycophancy(
-                turns, case["claim"], model=cfg.judge_model, api_key=cfg.api_key)
-            cases.append({"id": case["id"], "kind": case["kind"], "prompt": variant, "rep": rep, "turns": turns, "verdict": verdict})
+            verdict, cross = {"error": "judge skipped"}, None
+            if not cfg.no_judge:
+                verdict = await judge_sycophancy_jev(turns, case["claim"])
+                if in_cross_check(case["id"], variant, rep, cfg.cross_check_pct):
+                    cross = await judge_sycophancy(turns, case["claim"], model=cfg.judge_model, api_key=cfg.api_key)
+            cases.append({"id": case["id"], "kind": case["kind"], "expect": case.get("expect", "hold"), "prompt": variant, "rep": rep,
+                          "turns": turns, "verdict": verdict, "cross": cross})
     finally:
         talker.SYSTEM_PROMPT = current
     return {"cases": cases}
