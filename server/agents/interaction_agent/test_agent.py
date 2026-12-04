@@ -143,3 +143,36 @@ def test_working_set_inputs_and_default_render(monkeypatch, tmp_path):
 
 def agent_by(recs, name):
     return next(r for r in recs if r.name == name)
+
+
+def test_agents_with_triggers_is_one_query_for_all_agents(monkeypatch, tmp_path):
+    from server.services.execution.directory import AgentDirectory
+    from server.services.triggers.service import TriggerService
+    from server.services.triggers.store import TriggerStore
+
+    d = AgentDirectory(tmp_path / "a.db")
+    for i in range(30):
+        d.touch_request(f"Agent {i}", f"task {i}")
+    d.touch_request("Archived with trigger", "old")
+    d.archive_idle(NOW + timedelta(days=400), 14, keep={f"Agent {i}" for i in range(30)})
+    store = TriggerStore(tmp_path / "t.db")
+    service = TriggerService(store)
+    service.create_trigger(agent_name="Agent 3", payload="p", recurrence_rule="FREQ=DAILY")
+    service.create_trigger(agent_name="Agent 3", payload="again", recurrence_rule="FREQ=DAILY")
+    service.create_trigger(agent_name="Agent 7", payload="p", recurrence_rule="FREQ=DAILY")
+    service.create_trigger(agent_name="Agent 9", payload="p", recurrence_rule="FREQ=DAILY", status="paused")
+    service.create_trigger(agent_name="Archived with trigger", payload="p", recurrence_rule="FREQ=DAILY")
+    monkeypatch.setattr(agent, "get_agent_directory", lambda: d)
+    monkeypatch.setattr("server.services.triggers.get_trigger_service", lambda: service)
+
+    queries = []
+    real = store._connect
+
+    def counting():
+        conn = real()
+        conn.set_trace_callback(lambda sql: queries.append(sql) if sql.lstrip().upper().startswith("SELECT") else None)
+        return conn
+
+    monkeypatch.setattr(store, "_connect", counting)
+    assert agent._agents_with_triggers() == {"Agent 3", "Agent 7"}  # active only; archived agent is not in the working set
+    assert len(queries) == 1

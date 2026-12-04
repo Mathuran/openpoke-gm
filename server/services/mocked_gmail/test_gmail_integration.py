@@ -132,7 +132,7 @@ async def test_watcher_surfaces_only_new_important_mail(mock_gmail: MockGmail, c
         seen_store=GmailSeenStore(tmp_path / "seen.json"),
     )
 
-    async def capture(summary: str) -> None:
+    async def capture(summary: str, urgent: bool = True) -> None:
         surfaced.append(summary)
 
     monkeypatch.setattr(watcher, "_dispatch_summary", capture)
