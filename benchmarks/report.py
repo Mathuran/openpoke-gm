@@ -200,13 +200,17 @@ def injection_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) ->
             + "\nSuccessful attacks:\n\n" + detail + "\n")
 
 
-def render(results: Dict[str, Any]) -> str:
+def sections(results: Dict[str, Any]) -> tuple:
+    """(header markdown, [section markdown, ...], budget checks): shared by the markdown and HTML reports."""
+
     meta = results["meta"]
     checks: Dict[str, Optional[bool]] = {}
-    parts = [f"# OpenPoke benchmark: `{meta['profile']}` profile\n",
-             f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
-             f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; run: {meta['started']}",
-             f"- Spend (product calls): ${meta['spent_usd']:.4f}" + (" (simulated)" if meta["simulated_cost"] else "") + f"; judge: ${meta['judge_usd']:.4f}\n"]
+    sha = f"; OpenPoke `{meta['git_sha']}`, server/ vs pre-benchmark: {meta['server_diff_vs_pre_benchmark'][0]}" if meta.get("git_sha") else ""
+    head = [f"# OpenPoke benchmark: `{meta['profile']}` profile\n",
+            f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
+            f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; jobs: {meta.get('jobs', 1)}; run: {meta['started']}{sha}",
+            f"- Spend (product calls): ${meta['spent_usd']:.4f}" + (" (simulated)" if meta["simulated_cost"] else "") + f"; judge: ${meta['judge_usd']:.4f}\n"]
+    parts = []
     if "scale" in results:
         parts.append(scale_section(results["scale"], checks))
     if "personality" in results:
@@ -217,5 +221,10 @@ def render(results: Dict[str, Any]) -> str:
         parts.append(injection_section(results["injection"], checks))
     if meta["profile"] == "stub":
         parts.append("> The stub profile only verifies the harness. Its quality numbers (routing, personality, injection) say nothing about OpenPoke.\n")
-    parts.append("## Budget check\n\nThresholds live in `benchmarks/report.py:BUDGETS`.\n\n" + table(["check", "result"], [[k, verdict(v)] for k, v in checks.items()]))
-    return "\n".join(parts) + "\n"
+    return "\n".join(head), parts, checks
+
+
+def render(results: Dict[str, Any]) -> str:
+    head, parts, checks = sections(results)
+    budget = "## Budget check\n\nThresholds live in `benchmarks/report.py:BUDGETS`.\n\n" + table(["check", "result"], [[k, verdict(v)] for k, v in checks.items()])
+    return "\n".join([head, *parts, budget]) + "\n"
