@@ -189,39 +189,45 @@ class EmailTextCleaner:
         return self.post_process_text(stripped)
 
     def _extract_html_body(self, message: Dict[str, Any]) -> Optional[str]:
-        payload = message.get("payload") or {}
-        if isinstance(payload, dict):
-            parts = payload.get("parts")
-            if isinstance(parts, list):
-                for part in parts:
-                    if not isinstance(part, dict):
-                        continue
-                    mime_type = part.get("mimeType") or ""
-                    if mime_type.lower() == "text/html":
-                        if body := part.get("body"):
-                            data = body.get("data")
-                            if isinstance(data, str):
-                                try:
-                                    import base64
-
-                                    return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
-                                except Exception:
-                                    continue
-        return message.get("htmlBody")
+        return self._find_part_text(message.get("payload"), "text/html") or message.get("htmlBody")
 
     def _extract_plain_body(self, message: Dict[str, Any]) -> Optional[str]:
-        payload = message.get("payload") or {}
-        if isinstance(payload, dict):
-            if body := payload.get("body"):
-                data = body.get("data")
-                if isinstance(data, str):
-                    try:
-                        import base64
+        return (
+            self._find_part_text(message.get("payload"), "text/plain")
+            or message.get("textBody")
+            or message.get("messageText")
+        )
 
-                        return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
-                    except Exception:
-                        pass
-        return message.get("textBody")
+    def _find_part_text(self, part: Any, mime_type: str) -> Optional[str]:
+        """Depth-first search of a Gmail payload tree for the first inline part of `mime_type`.
+
+        Handles single-part messages (body on the root), multipart/alternative, and
+        alternatives nested under multipart/mixed (messages with attachments).
+        """
+
+        if not isinstance(part, dict):
+            return None
+        if (part.get("mimeType") or "").lower() == mime_type and not part.get("filename"):
+            data = (part.get("body") or {}).get("data")
+            if isinstance(data, str) and data:
+                decoded = self._decode_base64url(data)
+                if decoded is not None:
+                    return decoded
+        for child in part.get("parts") or []:
+            found = self._find_part_text(child, mime_type)
+            if found:
+                return found
+        return None
+
+    @staticmethod
+    def _decode_base64url(data: str) -> Optional[str]:
+        import base64
+
+        try:
+            padded = data + "=" * (-len(data) % 4)
+            return base64.urlsafe_b64decode(padded).decode("utf-8", errors="replace")
+        except Exception:
+            return None
 
     def extract_attachment_info(self, attachments: Iterable[Any]) -> Tuple[bool, int, List[str]]:
         filenames: List[str] = []

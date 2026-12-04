@@ -1,0 +1,750 @@
+{
+  "input_schema": {
+    "properties": {
+      "include_other_contacts": {
+        "default": true,
+        "description": "Include 'Other Contacts' (interacted with but not explicitly saved) in addition to regular contacts. WARNING: 'Other Contacts' often have incomplete data - they may lack names, phone numbers, and other fields even when requested. These auto-generated contacts are created from email interactions and typically only have email addresses. Set to False if you need contacts with complete name information. When True, each contact will have a 'contactSource' field indicating its origin. When True, `person_fields` is restricted to `emailAddresses`, `names`, `phoneNumbers`, and `metadata` only \u2014 requesting other fields (e.g., `organizations`, `birthdays`) causes validation errors or silent omissions.",
+        "human_parameter_description": "Decide whether to include contacts you've interacted with but haven't saved. WARNING: These contacts often only have email addresses and may lack names and other requested fields.",
+        "human_parameter_name": "Include Other Contacts?",
+        "title": "Include Other Contacts",
+        "type": "boolean"
+      },
+      "page_token": {
+        "default": "",
+        "description": "Token to retrieve a specific page of results, obtained from 'nextPageToken' in a previous response. Repeat calls with each successive `nextPageToken` until it is absent \u2014 stopping early silently omits contacts.",
+        "human_parameter_description": "Use this token to fetch a specific page of results. It helps you navigate through large sets of contacts.",
+        "human_parameter_name": "Page Token",
+        "title": "Page Token",
+        "type": "string"
+      },
+      "person_fields": {
+        "default": "emailAddresses,names,birthdays,genders",
+        "description": "Comma-separated person fields to retrieve for each contact (e.g., 'names,emailAddresses').",
+        "examples": [
+          "addresses",
+          "ageRanges",
+          "biographies",
+          "birthdays",
+          "coverPhotos",
+          "emailAddresses",
+          "events",
+          "genders",
+          "imClients",
+          "interests",
+          "locales",
+          "memberships",
+          "metadata",
+          "names",
+          "nicknames",
+          "occupations",
+          "organizations",
+          "phoneNumbers",
+          "photos",
+          "relations",
+          "residences",
+          "sipAddresses",
+          "skills",
+          "urls",
+          "userDefined"
+        ],
+        "human_parameter_description": "List the fields you want to get for each contact, separated by commas. This helps you customize the information returned.",
+        "human_parameter_name": "Person Fields",
+        "title": "Person Fields",
+        "type": "string"
+      },
+      "resource_name": {
+        "default": "people/me",
+        "description": "Identifier for the person resource whose connections are listed; use 'people/me' for the authenticated user.",
+        "human_parameter_description": "Provide the identifier for the person's resource. Use 'people/me' to access your own account.",
+        "human_parameter_name": "Resource Name",
+        "title": "Resource Name",
+        "type": "string"
+      }
+    },
+    "title": "GetContactsRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "Address": {
+        "description": "An address record for a contact.",
+        "properties": {
+          "city": {
+            "description": "City",
+            "title": "City",
+            "type": "string"
+          },
+          "country": {
+            "description": "Country",
+            "title": "Country",
+            "type": "string"
+          },
+          "countryCode": {
+            "description": "Country code",
+            "title": "Country Code",
+            "type": "string"
+          },
+          "formattedType": {
+            "description": "Formatted type of the address",
+            "title": "Formatted Type",
+            "type": "string"
+          },
+          "formattedValue": {
+            "description": "Formatted string of the address",
+            "title": "Formatted Value",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the address",
+            "title": "Metadata"
+          },
+          "postalCode": {
+            "description": "Postal code",
+            "title": "Postal Code",
+            "type": "string"
+          },
+          "region": {
+            "description": "Region or state",
+            "title": "Region",
+            "type": "string"
+          },
+          "streetAddress": {
+            "description": "Street address",
+            "title": "Street Address",
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of address (e.g., home, work)",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "Address",
+        "type": "object"
+      },
+      "Biography": {
+        "description": "A biography record for a contact.",
+        "properties": {
+          "contentType": {
+            "description": "Content type of the biography (e.g., TEXT_PLAIN, TEXT_HTML)",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the biography",
+            "title": "Metadata"
+          },
+          "value": {
+            "description": "Biography text",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "Biography",
+        "type": "object"
+      },
+      "Birthday": {
+        "description": "A birthday record for a contact.",
+        "properties": {
+          "date": {
+            "additionalProperties": true,
+            "description": "Date object with year, month, day fields",
+            "title": "Date",
+            "type": "object"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the birthday",
+            "title": "Metadata"
+          },
+          "text": {
+            "description": "Free-form text representation of the birthday",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "Birthday",
+        "type": "object"
+      },
+      "Connection": {
+        "description": "A single contact entry.",
+        "properties": {
+          "addresses": {
+            "description": "List of the contact's addresses",
+            "items": {
+              "$ref": "#/$defs/Address"
+            },
+            "title": "Addresses",
+            "type": "array"
+          },
+          "ageRanges": {
+            "description": "List of the contact's age ranges",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Age Ranges",
+            "type": "array"
+          },
+          "biographies": {
+            "description": "List of the contact's biographies",
+            "items": {
+              "$ref": "#/$defs/Biography"
+            },
+            "title": "Biographies",
+            "type": "array"
+          },
+          "birthdays": {
+            "description": "List of the contact's birthdays",
+            "items": {
+              "$ref": "#/$defs/Birthday"
+            },
+            "title": "Birthdays",
+            "type": "array"
+          },
+          "contactSource": {
+            "description": "Source of the contact: 'CONTACT' for regular contacts or 'OTHER_CONTACT' for auto-generated contacts from email interactions. OTHER_CONTACT entries often lack fields like names even when requested.",
+            "title": "Contact Source",
+            "type": "string"
+          },
+          "coverPhotos": {
+            "description": "List of the contact's cover photos",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Cover Photos",
+            "type": "array"
+          },
+          "emailAddresses": {
+            "description": "List of the contact's email addresses",
+            "items": {
+              "$ref": "#/$defs/EmailAddress"
+            },
+            "title": "Email Addresses",
+            "type": "array"
+          },
+          "etag": {
+            "description": "Version tag for concurrency control",
+            "title": "Etag",
+            "type": "string"
+          },
+          "events": {
+            "description": "List of the contact's events (e.g., anniversaries)",
+            "items": {
+              "$ref": "#/$defs/Event"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "genders": {
+            "description": "List of the contact's genders",
+            "items": {
+              "$ref": "#/$defs/Gender"
+            },
+            "title": "Genders",
+            "type": "array"
+          },
+          "imClients": {
+            "description": "List of the contact's IM clients",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Im Clients",
+            "type": "array"
+          },
+          "interests": {
+            "description": "List of the contact's interests",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "locales": {
+            "description": "List of the contact's locale preferences",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Locales",
+            "type": "array"
+          },
+          "memberships": {
+            "description": "List of the contact's group memberships",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Memberships",
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "description": "Metadata about the contact",
+            "title": "Metadata",
+            "type": "object"
+          },
+          "names": {
+            "description": "List of the contact's names",
+            "items": {
+              "$ref": "#/$defs/Name"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "nicknames": {
+            "description": "List of the contact's nicknames",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Nicknames",
+            "type": "array"
+          },
+          "occupations": {
+            "description": "List of the contact's occupations",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Occupations",
+            "type": "array"
+          },
+          "organizations": {
+            "description": "List of the contact's organizations",
+            "items": {
+              "$ref": "#/$defs/Organization"
+            },
+            "title": "Organizations",
+            "type": "array"
+          },
+          "phoneNumbers": {
+            "description": "List of the contact's phone numbers",
+            "items": {
+              "$ref": "#/$defs/PhoneNumber"
+            },
+            "title": "Phone Numbers",
+            "type": "array"
+          },
+          "photos": {
+            "description": "List of the contact's photos",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "relations": {
+            "description": "List of the contact's relations",
+            "items": {
+              "$ref": "#/$defs/Relation"
+            },
+            "title": "Relations",
+            "type": "array"
+          },
+          "residences": {
+            "description": "List of the contact's residences (deprecated)",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Residences",
+            "type": "array"
+          },
+          "resourceName": {
+            "description": "Unique resource identifier for the contact",
+            "title": "Resource Name",
+            "type": "string"
+          },
+          "sipAddresses": {
+            "description": "List of the contact's SIP addresses",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sip Addresses",
+            "type": "array"
+          },
+          "skills": {
+            "description": "List of the contact's skills",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "urls": {
+            "description": "List of the contact's URLs",
+            "items": {
+              "$ref": "#/$defs/Url"
+            },
+            "title": "Urls",
+            "type": "array"
+          },
+          "userDefined": {
+            "description": "List of the contact's user-defined fields",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "User Defined",
+            "type": "array"
+          }
+        },
+        "title": "Connection",
+        "type": "object"
+      },
+      "EmailAddress": {
+        "description": "An email address record for a contact.",
+        "properties": {
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the email address",
+            "title": "Metadata"
+          },
+          "value": {
+            "description": "The email address string",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "EmailAddress",
+        "type": "object"
+      },
+      "Event": {
+        "description": "An event record for a contact (e.g., anniversary).",
+        "properties": {
+          "date": {
+            "additionalProperties": true,
+            "description": "Date object with year, month, day fields",
+            "title": "Date",
+            "type": "object"
+          },
+          "formattedType": {
+            "description": "Formatted type of the event",
+            "title": "Formatted Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the event",
+            "title": "Metadata"
+          },
+          "type": {
+            "description": "Type of event (e.g., anniversary)",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "Event",
+        "type": "object"
+      },
+      "FieldMetadata": {
+        "description": "Metadata about a contact field.",
+        "properties": {
+          "primary": {
+            "description": "Whether this field is marked as primary",
+            "title": "Primary",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/$defs/Source",
+            "description": "Origin of the field data",
+            "title": "Source"
+          },
+          "sourcePrimary": {
+            "description": "Whether this source is the primary source for the field",
+            "title": "Source Primary",
+            "type": "boolean"
+          }
+        },
+        "title": "FieldMetadata",
+        "type": "object"
+      },
+      "Gender": {
+        "description": "A gender record for a contact.",
+        "properties": {
+          "formattedValue": {
+            "description": "Formatted gender value",
+            "title": "Formatted Value",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the gender",
+            "title": "Metadata"
+          },
+          "value": {
+            "description": "Gender value",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "Gender",
+        "type": "object"
+      },
+      "GetContactsResponse": {
+        "description": "Response schema for GMAIL_GET_CONTACTS action.",
+        "properties": {
+          "composio_execution_message": {
+            "description": "Message explaining any modifications or important notes about the response.",
+            "title": "Composio Execution Message",
+            "type": "string"
+          },
+          "connections": {
+            "default": [],
+            "description": "List of contact entries",
+            "items": {
+              "$ref": "#/$defs/Connection"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
+          "display_url": {
+            "description": "Web UI link for this resource - points to Google Contacts page.",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "nextPageToken": {
+            "description": "Token to retrieve the next page of results. Omitted if no more pages.",
+            "title": "Next Page Token",
+            "type": "string"
+          },
+          "otherContactsCount": {
+            "default": 0,
+            "description": "Number of contacts from 'Other Contacts' endpoint (may lack requested fields like names).",
+            "title": "Other Contacts Count",
+            "type": "integer"
+          },
+          "regularContactsCount": {
+            "default": 0,
+            "description": "Number of contacts from regular contacts endpoint (fully support all requested fields).",
+            "title": "Regular Contacts Count",
+            "type": "integer"
+          },
+          "totalItems": {
+            "default": 0,
+            "description": "Total number of connections returned",
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "totalPeople": {
+            "default": 0,
+            "description": "Total number of distinct people returned (deprecated, use totalItems)",
+            "title": "Total People",
+            "type": "integer"
+          }
+        },
+        "title": "GetContactsResponse",
+        "type": "object"
+      },
+      "Name": {
+        "description": "A name record for a contact.",
+        "properties": {
+          "displayName": {
+            "description": "Full display name",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "displayNameLastFirst": {
+            "description": "Display name formatted as Last, First",
+            "title": "Display Name Last First",
+            "type": "string"
+          },
+          "familyName": {
+            "description": "Family (last) name",
+            "title": "Family Name",
+            "type": "string"
+          },
+          "givenName": {
+            "description": "Given (first) name",
+            "title": "Given Name",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the name field",
+            "title": "Metadata"
+          },
+          "unstructuredName": {
+            "description": "Unstructured name string",
+            "title": "Unstructured Name",
+            "type": "string"
+          }
+        },
+        "title": "Name",
+        "type": "object"
+      },
+      "Organization": {
+        "description": "An organization record for a contact.",
+        "properties": {
+          "department": {
+            "description": "Department within the organization",
+            "title": "Department",
+            "type": "string"
+          },
+          "formattedType": {
+            "description": "Formatted type of the organization",
+            "title": "Formatted Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the organization",
+            "title": "Metadata"
+          },
+          "name": {
+            "description": "Name of the organization",
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "description": "Job title at the organization",
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of organization (e.g., work, school)",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "Organization",
+        "type": "object"
+      },
+      "PhoneNumber": {
+        "description": "A phone number record for a contact.",
+        "properties": {
+          "formattedType": {
+            "description": "Formatted type of the phone number",
+            "title": "Formatted Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the phone number",
+            "title": "Metadata"
+          },
+          "type": {
+            "description": "Type of phone number (e.g., mobile, home, work)",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "description": "The phone number string",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "PhoneNumber",
+        "type": "object"
+      },
+      "Relation": {
+        "description": "A relation record for a contact.",
+        "properties": {
+          "formattedType": {
+            "description": "Formatted type of the relation",
+            "title": "Formatted Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the relation",
+            "title": "Metadata"
+          },
+          "person": {
+            "description": "Name of the related person",
+            "title": "Person",
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of relation (e.g., spouse, parent)",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "Relation",
+        "type": "object"
+      },
+      "Source": {
+        "description": "Origin of the field data.",
+        "properties": {
+          "id": {
+            "description": "Identifier of the source record",
+            "title": "Id",
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of the source",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "Source",
+        "type": "object"
+      },
+      "Url": {
+        "description": "A URL record for a contact.",
+        "properties": {
+          "formattedType": {
+            "description": "Formatted type of the URL",
+            "title": "Formatted Type",
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/$defs/FieldMetadata",
+            "description": "Metadata associated with the URL",
+            "title": "Metadata"
+          },
+          "type": {
+            "description": "Type of the URL (e.g., blog, homepage)",
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "description": "The URL string",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "Url",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/GetContactsResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "GetContactsResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_GET_CONTACTS",
+  "version": "20261125_00"
+}

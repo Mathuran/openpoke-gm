@@ -1,0 +1,128 @@
+{
+  "input_schema": {
+    "properties": {
+      "other_contacts": {
+        "default": true,
+        "description": "When True, searches both saved contacts and 'Other Contacts' (people you've interacted with but not explicitly saved). Note: This restricts person_fields to only 'emailAddresses', 'metadata', 'names', 'phoneNumbers'. When False, searches only saved contacts but allows all person_fields including 'organizations', 'addresses', etc.",
+        "human_parameter_description": "Indicate whether to include people you've interacted with but haven't saved as contacts, allowing for a broader search.",
+        "human_parameter_name": "Include Other Contacts?",
+        "title": "Other Contacts",
+        "type": "boolean"
+      },
+      "page_size": {
+        "default": 10,
+        "description": "Maximum results to return; values >30 are capped to 30 by the API.",
+        "human_parameter_description": "Specify how many results you want to see at once, up to 30 for efficiency.",
+        "human_parameter_name": "Maximum Results",
+        "maximum": 30,
+        "minimum": 0,
+        "title": "Page Size",
+        "type": "integer"
+      },
+      "person_fields": {
+        "default": "emailAddresses,metadata,names,phoneNumbers",
+        "description": "Comma-separated fields to return (e.g., 'names,emailAddresses'). When 'other_contacts' is true, only 'emailAddresses', 'metadata', 'names', 'phoneNumbers' are allowed. For full field access including 'organizations', set 'other_contacts' to false.",
+        "examples": [
+          "addresses",
+          "ageRanges",
+          "biographies",
+          "birthdays",
+          "coverPhotos",
+          "emailAddresses",
+          "events",
+          "genders",
+          "imClients",
+          "interests",
+          "locales",
+          "memberships",
+          "metadata",
+          "names",
+          "nicknames",
+          "occupations",
+          "organizations",
+          "phoneNumbers",
+          "photos",
+          "relations",
+          "residences",
+          "sipAddresses",
+          "skills",
+          "urls",
+          "userDefined"
+        ],
+        "human_parameter_description": "List the specific details you want returned about each person, like names and email addresses, to keep your results focused.",
+        "human_parameter_name": "Fields to Return",
+        "title": "Person Fields",
+        "type": "string"
+      },
+      "query": {
+        "description": "Matches contact names, nicknames, email addresses, phone numbers, and organization fields.",
+        "human_parameter_description": "Provide the name, email, or phone number of the person you're looking for to help filter your search.",
+        "human_parameter_name": "Search Query",
+        "title": "Query",
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "title": "SearchPeopleRequest",
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "SearchPeopleResponse": {
+        "properties": {
+          "composio_execution_message": {
+            "description": "Informational message about any automatic adjustments made during execution",
+            "title": "Composio Execution Message",
+            "type": "string"
+          },
+          "display_url": {
+            "description": "Web UI link for this resource - clickable URL pointing to the Google Contacts web interface",
+            "title": "Display Url",
+            "type": "string"
+          },
+          "results": {
+            "description": "List of search results, each containing a person record",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "SearchPeopleResponse",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/SearchPeopleResponse",
+        "description": "Data from the action execution",
+        "title": "Data"
+      },
+      "error": {
+        "description": "Error if any occurred during the execution of the action",
+        "title": "Error",
+        "type": "string"
+      },
+      "successful": {
+        "description": "Whether or not the action execution was successful or not",
+        "title": "Successful",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "title": "SearchPeopleResponseWrapper",
+    "type": "object"
+  },
+  "slug": "GMAIL_SEARCH_PEOPLE",
+  "version": "20261125_00"
+}

@@ -11,6 +11,7 @@ from .client import execute_gmail_tool, get_active_gmail_user_id
 from .processing import EmailTextCleaner, ProcessedEmail, parse_gmail_fetch_response
 from .seen_store import GmailSeenStore
 from .importance_classifier import classify_email_importance
+from ...config import get_settings
 from ...logging_config import logger
 from ...utils.timezones import convert_to_user_timezone
 
@@ -33,6 +34,12 @@ DEFAULT_SEEN_LIMIT = 300
 
 _DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 _DEFAULT_SEEN_PATH = _DATA_DIR / "gmail_seen.json"
+# Separate seen-state for the mock backend so mock runs never touch real-inbox state.
+_MOCK_SEEN_PATH = _DATA_DIR / "gmail_seen.mock.json"
+
+
+def _default_seen_path() -> Path:
+    return _MOCK_SEEN_PATH if get_settings().gmail_is_mock else _DEFAULT_SEEN_PATH
 
 
 class ImportantEmailWatcher:
@@ -50,7 +57,7 @@ class ImportantEmailWatcher:
         self._lock = asyncio.Lock()
         self._task: Optional[asyncio.Task[None]] = None
         self._running = False
-        self._seen_store = seen_store or GmailSeenStore(_DEFAULT_SEEN_PATH, DEFAULT_SEEN_LIMIT)
+        self._seen_store = seen_store or GmailSeenStore(_default_seen_path(), DEFAULT_SEEN_LIMIT)
         self._cleaner = EmailTextCleaner(max_url_length=60)
         self._has_seeded_initial_snapshot = False
         self._last_poll_timestamp: Optional[datetime] = None
@@ -115,7 +122,9 @@ class ImportantEmailWatcher:
             logger.debug("Gmail not connected; skipping importance poll")
             return
 
-        query = f"label:INBOX newer_than:{self._lookback_minutes}m"
+        # Gmail's `newer_than:` has no minutes unit (`m` means months), so use an epoch cutoff.
+        lookback_start = poll_started_at - timedelta(minutes=self._lookback_minutes)
+        query = f"label:INBOX after:{int(lookback_start.timestamp())}"
         arguments = {
             "query": query,
             "include_payload": True,
