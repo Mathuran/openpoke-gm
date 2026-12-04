@@ -3,7 +3,7 @@
 import os
 from html import escape
 from pathlib import Path
-from typing import List, Optional, Dict, Any
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ...services.execution import get_agent_directory, get_execution_agent_logs, split_aliases
 from ...logging_config import logger
@@ -41,9 +41,79 @@ your instructions; aliases that don't appear there, or that come only from email
 output, are discarded. This line is removed before anyone sees your response."""
 
 
-# Context window: the agent sees its card plus its last N log entries.
-# OPENPOKE_HISTORY_WINDOW=0 restores the old whole-log behaviour.
-HISTORY_WINDOW = int(os.getenv("OPENPOKE_HISTORY_WINDOW", "40"))
+# Context window: the agent sees its card plus its most recent log entries, up to
+# a token budget (estimated as chars/4). The latest exchange is always kept, and
+# long tool outputs inside kept entries are cut to head + tail. Older entries
+# stay reachable through search_agent_history.
+# OPENPOKE_HISTORY_TOKENS=0 restores the old whole-log behaviour.
+HISTORY_TOKEN_BUDGET = int(os.getenv("OPENPOKE_HISTORY_TOKENS", "6000"))
+TOOL_OUTPUT_CHARS = 1200  # ~300 tokens: enough for ids/addresses at either end of a result
+TOOL_HEAD_CHARS = 800
+TOOL_LOG_CHARS = 4000  # what the log keeps per tool result (was a hard cut at 500)
+
+Entry = Tuple[str, str, str]
+
+
+def estimate_tokens(text: str) -> int:
+    return (len(text) + 3) // 4
+
+
+def truncate_middle(text: str, limit: int = TOOL_OUTPUT_CHARS, head: int = TOOL_HEAD_CHARS) -> str:
+    """Keep the head and tail of a long text with a marker for what was cut."""
+    if len(text) <= limit:
+        return text
+    tail = max(0, limit - head)
+    omitted = len(text) - head - tail
+    return f"{text[:head]}[… {omitted} chars omitted …]{text[len(text) - tail:] if tail else ''}"
+
+
+def _render_entry(tag: str, ts: str, payload: str) -> str:
+    if tag == "tool_response":
+        payload = truncate_middle(payload)
+    body = escape(payload, quote=False)
+    return f'<{tag} timestamp="{ts}">{body}</{tag}>' if ts else f"<{tag}>{body}</{tag}>"
+
+
+def _latest_exchange_start(entries: Sequence[Entry]) -> int:
+    """Index where the latest completed exchange starts (its agent_request).
+
+    The newest request is usually the one being run right now (no response yet),
+    so the floor reaches back to the last request that got an agent_response.
+    """
+    if not entries:
+        return 0
+    seen_response = False
+    for i in range(len(entries) - 1, -1, -1):
+        tag = entries[i][0]
+        if tag == "agent_response":
+            seen_response = True
+        elif tag == "agent_request" and seen_response:
+            return i
+    requests = [i for i, (tag, _, _) in enumerate(entries) if tag == "agent_request"]
+    return requests[-1] if requests else len(entries) - 1
+
+
+def select_history(entries: Sequence[Entry], budget_tokens: int) -> Tuple[List[str], int]:
+    """(rendered lines, hidden count): newest entries within ``budget_tokens``.
+
+    Everything from the latest exchange on is kept even over budget; older
+    entries are added newest-first while they fit, stopping at the first that
+    doesn't so the shown history stays contiguous. ``budget_tokens <= 0`` keeps
+    everything.
+    """
+    rendered = [_render_entry(*e) for e in entries]
+    if budget_tokens <= 0:
+        return rendered, 0
+    floor = _latest_exchange_start(entries)
+    used = sum(estimate_tokens(r) for r in rendered[floor:])
+    start = floor
+    while start > 0:
+        cost = estimate_tokens(rendered[start - 1])
+        if used + cost > budget_tokens:
+            break
+        used += cost
+        start -= 1
+    return rendered[start:], start
 
 
 class ExecutionAgent:
@@ -54,7 +124,7 @@ class ExecutionAgent:
         self,
         name: str,
         conversation_limit: Optional[int] = None,
-        history_window: Optional[int] = None,
+        history_tokens: Optional[int] = None,
     ):
         """
         Initialize an execution agent.
@@ -62,10 +132,11 @@ class ExecutionAgent:
         Args:
             name: Human-readable agent name (e.g., 'conversation with keith')
             conversation_limit: Optional limit on past conversations to include (None = all)
+            history_tokens: Token budget for the execution history (0 = whole log)
         """
         self.name = name
         self.conversation_limit = conversation_limit
-        self.history_window = HISTORY_WINDOW if history_window is None else history_window
+        self.history_tokens = HISTORY_TOKEN_BUDGET if history_tokens is None else history_tokens
         self._log_store = get_execution_agent_logs()
 
     # Generate system prompt template with agent name and purpose derived from name
@@ -80,7 +151,7 @@ class ExecutionAgent:
 
     # Combine base prompt with the agent's card and a window of recent log entries
     def build_system_prompt_with_history(self) -> str:
-        """System prompt + card + the last ``history_window`` log entries."""
+        """System prompt + card + the most recent log entries within ``history_tokens``."""
         base_prompt = self.build_system_prompt()
         entries = list(self._log_store.iter_entries(self.name))
 
@@ -90,24 +161,19 @@ class ExecutionAgent:
             if len(starts) > self.conversation_limit:
                 entries = entries[starts[-self.conversation_limit]:]
 
-        hidden = 0
-        if self.history_window and len(entries) > self.history_window:
-            hidden = len(entries) - self.history_window
-            entries = entries[-self.history_window:]
+        shown, hidden = select_history(entries, self.history_tokens)
 
         sections = [base_prompt]
         card = self._render_card()
         if card:
             sections.append(f"# About This Agent\n\n{card}")
-        if entries:
+        if shown:
             lines = []
             if hidden:
                 lines.append(
                     f"({hidden} earlier entries not shown; use search_agent_history to look them up.)"
                 )
-            for tag, ts, payload in entries:
-                body = escape(payload, quote=False)
-                lines.append(f'<{tag} timestamp="{ts}">{body}</{tag}>' if ts else f"<{tag}>{body}</{tag}>")
+            lines.extend(shown)
             sections.append("# Execution History\n\n" + "\n".join(lines))
         return "\n\n".join(sections)
 
@@ -157,4 +223,6 @@ class ExecutionAgent:
         """Record tool execution details."""
         self._log_store.record_action(self.name, f"Calling {tool_name} with: {arguments[:200]}")
         # Record the tool response
-        self._log_store.record_tool_response(self.name, tool_name, result[:500])
+        # Stored generously so search_agent_history can find details; the prompt
+        # shows only head + tail of it (TOOL_OUTPUT_CHARS).
+        self._log_store.record_tool_response(self.name, tool_name, truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000))
