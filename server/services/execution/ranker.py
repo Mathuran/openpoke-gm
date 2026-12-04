@@ -18,8 +18,40 @@ from ..models import jev
 from .directory import AgentRecord
 
 STAGE1_K = 50
-LIKELY_MATCH_P = 0.8
 NEW = "NEW"
+
+# "Likely match" is decided by the gap between Jev's top probabilities, not a
+# fixed bar. With ~51 options Jev spreads mass across near-duplicate cards (two
+# agents about the same person, say 0.41 / 0.37), so p >= 0.8 almost never fires
+# exactly when the talker most needs the hint.
+#   LIKELY_MARGIN 0.15: options within 0.15 of the leader are ones Jev can't
+#     really tell apart (near-duplicates split mass roughly evenly), so all of
+#     them are marked and the talker decides from the text; a lead of 0.15+ (e.g.
+#     0.45 vs 0.28) is a real preference, so only the leader is marked.
+#   LIKELY_FLOOR 0.2: ten times uniform over 51 options; below it every option is
+#     noise and nothing is marked.
+#   LIKELY_MAX 3: four or more options inside the margin is no signal at all.
+#   LIKELY_NEW_FLOOR 0.4: a wrong "make a new agent" hint creates the duplicate
+#     agents this design exists to prevent, so NEW must also be a plurality-ish
+#     answer, not just lead a flat field.
+LIKELY_MARGIN = 0.15
+LIKELY_FLOOR = 0.2
+LIKELY_MAX = 3
+LIKELY_NEW_FLOOR = 0.4
+# Skip Jev when BM25 already decided (stage1 scores, which include <= 0.3 recency).
+#   JEV_SKIP_RATIO 2.0: BM25 adds up per matched query term, so a leader at twice
+#     the runner-up matched about twice the evidence (typically the person, address
+#     or subject the runner-up lacks); closer than that is the near-duplicate case
+#     Jev exists for.
+#   JEV_SKIP_MIN_SCORE 4.0: in a ~50-agent roster one distinctive term is worth
+#     about 3.5 (idf = ln(1 + 49.5/1.5)), so 4.0 means more than a one-word
+#     coincidence. A weaker leader may be a new task, and only Jev can say NEW.
+JEV_SKIP_RATIO = 2.0
+JEV_SKIP_MIN_SCORE = 4.0
+
+# Counters for the benchmark: how often ranking ran, asked Jev, or skipped it.
+stats: dict[str, int] = {"rank_calls": 0, "jev_asked": 0, "jev_skipped_decisive": 0}
+
 _BM25_K1 = 1.5
 _BM25_B = 0.75
 _RECENCY_WEIGHT = 0.3
@@ -46,10 +78,47 @@ def tokenize(text: str) -> list[str]:
 
 
 class Ranking(list):
-    """List of (record, score) with the Jev probability of NEW, if asked."""
+    """List of (record, score) with the Jev probability of NEW, if asked.
+
+    ``likely`` / ``likely_new`` are the gap-based hints (see ``likely_matches``)
+    when Jev ran, or the BM25 leader when Jev was skipped as unnecessary.
+    """
 
     p_new: Optional[float] = None
     used_jev: bool = False
+    likely: list[str] = []
+    likely_new: bool = False
+    skipped_jev: bool = False
+
+
+def bm25_decisive(first: Sequence[tuple[AgentRecord, float]]) -> bool:
+    """Stage 1's leader is strong and well clear of the runner-up."""
+    if not first:
+        return False
+    top = first[0][1]
+    second = first[1][1] if len(first) > 1 else 0.0
+    return top >= JEV_SKIP_MIN_SCORE and top >= JEV_SKIP_RATIO * second
+
+
+def likely_matches(probs: dict[str, float]) -> tuple[list[str], bool]:
+    """(agent names to mark likely, whether NEW is the likely answer).
+
+    The leader and everything within ``LIKELY_MARGIN`` of it (and above
+    ``LIKELY_FLOOR``) form the likely cluster; more than ``LIKELY_MAX`` close
+    options, or a weak leader, marks nothing. NEW is reported only when it leads
+    alone by the margin; when NEW is in a close cluster its agent rivals are
+    marked instead, so the talker checks them before creating a new agent.
+    """
+    ordered = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
+    if not ordered or ordered[0][1] < LIKELY_FLOOR:
+        return [], False
+    p1 = ordered[0][1]
+    cluster = [name for name, p in ordered if p >= LIKELY_FLOOR and p1 - p < LIKELY_MARGIN]
+    if len(cluster) > LIKELY_MAX:
+        return [], False
+    if cluster == [NEW]:
+        return [], p1 >= LIKELY_NEW_FLOOR
+    return [n for n in cluster if n != NEW], False
 
 
 def _recency(rec: AgentRecord, now: datetime) -> float:
@@ -96,11 +165,23 @@ async def rank_agents(
     k: int = 8,
     use_jev: bool = True,
 ) -> Ranking:
-    """Top-k agents for ``query``. Scores are Jev probabilities when stage 2 ran."""
+    """Top-k agents for ``query``. Scores are Jev probabilities when stage 2 ran.
+
+    Jev is skipped when stage 1 is decisive (``bm25_decisive``); the leader is
+    then the likely match and ``skipped_jev`` is set.
+    """
+    stats["rank_calls"] += 1
     first = stage1(records, query, now)
     if not first or not use_jev or not jev.available():
         out = Ranking(first[:k])
         return out
+    if bm25_decisive(first):
+        stats["jev_skipped_decisive"] += 1
+        out = Ranking(first[:k])
+        out.skipped_jev = True
+        out.likely = [first[0][0].name]
+        return out
+    stats["jev_asked"] += 1
 
     options = {rec.name: rec.one_line() or rec.name for rec, _ in first}
     options[NEW] = "None of these agents; this needs a new agent"
@@ -124,6 +205,9 @@ async def rank_agents(
     out = Ranking(rescored[:k])
     out.p_new = float(probs.get(NEW, 0.0))
     out.used_jev = True
+    full = {rec.name: p for rec, p in rescored}
+    full[NEW] = out.p_new
+    out.likely, out.likely_new = likely_matches(full)
     return out
 
 

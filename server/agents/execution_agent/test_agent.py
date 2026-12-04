@@ -1,6 +1,8 @@
-"""Execution agent context: card + last N entries, aliases stripped."""
+"""Execution agent context: card + token-budgeted recent entries, aliases stripped."""
 
 from __future__ import annotations
+
+import re
 
 import pytest
 
@@ -29,19 +31,51 @@ def _fill(logs, n):
 def test_window_and_card(stores):
     logs, d = stores
     d.touch_request("Bob", "Email Bob about the lease")
-    d.record_result("Bob", "Sent.\nALIASES: lease, landlord")
+    d.record_result("Bob", "Sent.\nALIASES: lease, landlord", grounding=["my landlord Bob"])
     _fill(logs, 100)
-    prompt = agent_mod.ExecutionAgent("Bob", history_window=40).build_system_prompt_with_history()
+    prompt = agent_mod.ExecutionAgent("Bob", history_tokens=400).build_system_prompt_with_history()
     assert "First task: Email Bob about the lease" in prompt and "Aliases: lease, landlord" in prompt
-    assert "60 earlier entries not shown" in prompt
-    assert "zebra99" in prompt and "zebra59<" not in prompt and "zebra60<" in prompt
+    history = prompt.split("# Execution History\n\n", 1)[1]
+    shown = [int(n) for n in re.findall(r"zebra(\d+)<", history)]
+    hidden = int(re.search(r"\((\d+) earlier entries not shown", history).group(1))
+    assert shown == list(range(100 - len(shown), 100)) and hidden == 100 - len(shown)  # newest, contiguous
+    body = history.split("\n", 1)[1]
+    assert agent_mod.estimate_tokens(body) <= 400 < agent_mod.estimate_tokens(body) + 30  # filled to the budget
 
 
 def test_window_off_keeps_everything(stores):
     logs, _ = stores
     _fill(logs, 50)
-    prompt = agent_mod.ExecutionAgent("Bob", history_window=0).build_system_prompt_with_history()
+    prompt = agent_mod.ExecutionAgent("Bob", history_tokens=0).build_system_prompt_with_history()
     assert "zebra0<" in prompt and "not shown" not in prompt
+    assert agent_mod.ExecutionAgent("Bob").history_tokens == agent_mod.HISTORY_TOKEN_BUDGET
+
+
+def test_latest_exchange_kept_over_budget_and_tool_output_truncated(stores):
+    logs, _ = stores
+    _fill(logs, 30)
+    logs.record_request("Bob", "find the lease email")
+    logs.record_action("Bob", "Calling gmail_search with: lease")
+    logs.record_tool_response("Bob", "gmail_search", "HEAD-id-123 " + "x" * 10_000 + " TAIL-thread-9")
+    logs.record_agent_response("Bob", "Found it: id 123.")
+    logs.record_request("Bob", "now reply to it")  # the request being run right now
+    prompt = agent_mod.ExecutionAgent("Bob", history_tokens=50).build_system_prompt_with_history()
+    history = prompt.split("# Execution History\n\n", 1)[1]
+    assert "(30 earlier entries not shown" in history  # all the older filler dropped
+    for kept in ("find the lease email", "gmail_search", "HEAD-id-123", "TAIL-thread-9", "Found it", "now reply"):
+        assert kept in history
+    omitted = len("gmail_search: HEAD-id-123 " + "x" * 10_000 + " TAIL-thread-9") - agent_mod.TOOL_OUTPUT_CHARS
+    assert f"[… {omitted} chars omitted …]" in history and "x" * 1000 not in history
+
+
+def test_truncate_middle_and_tool_log_cap(stores):
+    assert agent_mod.truncate_middle("short") == "short"
+    out = agent_mod.truncate_middle("a" * 50 + "b" * 50, limit=20, head=10)
+    assert out == "a" * 10 + "[… 80 chars omitted …]" + "b" * 10
+    logs, _ = stores
+    agent_mod.ExecutionAgent("Bob").record_tool_execution("gmail_fetch", "{}", "S" + "y" * 9000 + "E")
+    stored = list(logs.iter_entries("Bob"))[-1][2]
+    assert stored.startswith("gmail_fetch: S") and stored.endswith("E") and "chars omitted" in stored
 
 
 def test_record_response_strips_aliases(stores):

@@ -8,6 +8,8 @@ from typing import Any, Callable, Dict, List
 from server.services.execution import get_execution_agent_logs
 from server.services.execution.history import search_entries
 
+from ..agent import truncate_middle
+
 _SCHEMAS: List[Dict[str, Any]] = [
     {
         "type": "function",
@@ -38,7 +40,7 @@ def search_agent_history(agent_name: str, query: str, limit: int = 5) -> Dict[st
     return {
         "total_entries": len(entries),
         "results": [
-            {"index": i, "type": tag, "timestamp": ts, "content": payload[:800], "score": round(score, 3)}
+            {"index": i, "type": tag, "timestamp": ts, "content": truncate_middle(payload, 1500, 1000), "score": round(score, 3)}
             for i, (tag, ts, payload), score in hits
         ],
     }

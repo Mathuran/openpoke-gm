@@ -151,7 +151,7 @@ async def test_jev_order_and_likely_match_reach_render(hooks, monkeypatch):
     out = await rt.render_jev_working_set("x")
     assert out == "RENDERED"
     assert hooks["ranked"][0] == "Rent"
-    assert hooks["likely"] == "Rent" and hooks["p_new"] == pytest.approx(0.05)
+    assert hooks["likely"] == ["Rent"] and hooks["p_new"] == pytest.approx(0.05)
 
 
 async def test_jev_none_falls_back_to_bm25_order(hooks, monkeypatch):
@@ -185,6 +185,21 @@ async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkey
 def test_without_hooks_runtime_uses_sync_render(monkeypatch):
     monkeypatch.delattr(agent_mod, "working_set_inputs", raising=False)
     assert rt.jev_hooks_available() is False
+
+
+async def test_decisive_bm25_skips_jev_and_marks_the_leader(hooks, monkeypatch):
+    called = []
+
+    async def choose(state, instructions, options):
+        called.append(1)
+        return {"Rent": 0.9, "NEW": 0.1}
+
+    monkeypatch.setattr(ranker.jev, "available", lambda: True)
+    monkeypatch.setattr(ranker.jev, "choose", choose)
+    monkeypatch.setattr(ranker, "bm25_decisive", lambda first: True)
+    await rt.render_jev_working_set("x")
+    assert called == []
+    assert hooks["likely"] == [hooks["ranked"][0]] and hooks["p_new"] is None
 
 
 async def test_no_steering_into_the_last_iteration(runtime):

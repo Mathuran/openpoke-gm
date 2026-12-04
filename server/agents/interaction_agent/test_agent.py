@@ -29,7 +29,27 @@ def test_pins_come_first_and_cap():
     out = agent.render_working_set(roster(30), "alice", NOW, pinned=pins)
     lines = [l for l in out.splitlines() if l.startswith("<agent ")]
     assert len(lines) == agent.WORKING_SET_CAP
-    assert sum('pinned="true"' in l for l in lines) == 10
+    assert sum('pinned="true"' in l for l in lines) == agent.MAX_PINS
+
+
+def test_twenty_pins_leave_ranked_slots():
+    recs = roster(30)
+    results = ["Agent 25", "Agent 26"]
+    in_flight = {f"Agent {i}" for i in range(20, 25)}
+    triggered = {f"Agent {i}" for i in range(20)}
+    pinned = agent.rank_pins(recs, results, in_flight, triggered)
+    assert len(pinned) == 27
+    assert pinned[:2] == ["Agent 25", "Agent 26"]  # results first (most recent first)
+    assert pinned[2:7] == [f"Agent {i}" for i in range(20, 25)]  # then work in flight
+    assert agent.rank_pins(recs, [], [], ["Agent 3", "gone"]) == ["Agent 3"]
+    out = agent.render_working_set(recs, "alice invoice", NOW, pinned=pinned)
+    lines = [l for l in out.splitlines() if l.startswith("<agent ")]
+    pins = [l for l in lines if 'pinned="true"' in l]
+    assert len(lines) == agent.WORKING_SET_CAP and len(pins) == agent.MAX_PINS
+    assert len(lines) - len(pins) >= agent.MIN_RANKED_SLOTS
+    shown = "".join(pins)
+    assert all(f'"Agent {i}"' in shown for i in (25, 26, 20, 21, 22, 23, 24))  # results + in flight kept
+    assert 'name="Email Alice"' in lines[agent.MAX_PINS]  # the turn's real match still shows
 
 
 def test_small_roster_no_footer_and_likely():
@@ -37,6 +57,25 @@ def test_small_roster_no_footer_and_likely():
     assert "not shown" not in out
     assert 'likely_match="true"' in out
     assert "<likely_new_agent>" in out
+
+
+def test_likely_from_probability_gap_marks_close_cluster():
+    recs = roster(30)
+    by = {r.name: r for r in recs}
+    probs = [("Agent 3", 0.36), ("Agent 7", 0.33), ("Agent 9", 0.25), ("Agent 1", 0.02)]
+    ranked = [(by[n], p) for n, p in probs]
+    out = agent.render_working_set(recs, "x", NOW, ranked=ranked, p_new=0.04)
+    marked = " ".join(l for l in out.splitlines() if 'likely_match="true"' in l)
+    assert all(f'"{n}"' in marked for n in ("Agent 3", "Agent 7", "Agent 9")) and '"Agent 1"' not in marked
+    assert "<likely_new_agent>" not in out
+    # Clear leader: only it is marked. NEW leading alone: hint, no agent marked.
+    out = agent.render_working_set(recs, "x", NOW, ranked=[(by["Agent 3"], 0.6), (by["Agent 7"], 0.2)], p_new=0.1)
+    assert sum('likely_match="true"' in l for l in out.splitlines()) == 1
+    out = agent.render_working_set(recs, "x", NOW, ranked=[(by["Agent 3"], 0.1)], p_new=0.7)
+    assert 'likely_match="true"' not in out and "<likely_new_agent>" in out
+    # Several names can be passed explicitly.
+    out = agent.render_working_set(recs, "x", NOW, ranked=ranked, likely=["Agent 1", "Agent 3"])
+    assert sum('likely_match="true"' in l for l in out.splitlines()) == 2
 
 
 def test_named_in_batch():
@@ -96,7 +135,7 @@ def test_working_set_inputs_and_default_render(monkeypatch, tmp_path):
     monkeypatch.setattr(agent, "_turn_context", lambda t: ("alice " + t, [t]))
     active, query, now, pinned = agent.working_set_inputs("hi")
     assert [r.name for r in active] == ["Email Alice"]  # Old archived by the sweep
-    assert query == "alice hi" and pinned == {"Email Alice"}
+    assert query == "alice hi" and pinned == ["Email Alice"]
     assert agent._render_active_agents("hi") == agent.render_working_set(active, query, now, pinned)
     d.clear()
     assert agent._render_active_agents("hi") == "None"

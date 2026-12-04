@@ -20,7 +20,7 @@ Send Message to Agent Tool Usage
 
 Choosing an Agent
 
-- `<active_agents>` is a working set, not the full list: pinned agents (active trigger, running work, or a result in this turn) plus the best matches for this turn, each with a one-line card and when it was last active. `likely_match="true"` marks a confident match.
+- `<active_agents>` is a working set, not the full list: pinned agents (active trigger, running work, or a result in this turn) plus the best matches for this turn, each with a one-line card and when it was last active. `likely_match="true"` marks a likely match; when several agents carry it they look alike, so pick the one whose card fits this turn.
 - A comment at the end says how many agents are hidden. If the right agent might exist but isn't listed, call `find_agents(query)` with your own words (people, companies, topics) before creating a new one. It also finds archived agents; messaging an archived agent revives it.
 - If `send_message_to_agent` replies "similar agent exists: X", resend to X unless the task really is different; only then pass `force_new=true`.
 
