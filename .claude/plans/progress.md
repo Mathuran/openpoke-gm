@@ -1,4 +1,6 @@
 # Build progress
+RUNNING since 2026-12-04 17:31 UTC
+
 
 ## Done (on main)
 - [x] Phases 1-3: directory, two-stage ranker, Jev client, inbox + fan-in, steering, heartbeat, core memory/identity, context window (feat/agent-overload-core, main 04c9796, 142 tests)
