@@ -168,6 +168,12 @@ def build(paths: List[Path], title: str) -> str:
     body = [f"<h1>{html.escape(title)}</h1>", "<p class='mute'>Baseline of the current OpenPoke, measured against Mocked Gmail. Numbers marked single-sample have one repeat; "
             "budgets are editable opinions (<code>benchmarks/report.py</code>), not facts.</p>"]
     body += [md_to_html(head, 1) for head, _, _ in parsed]
+    for run in runs:  # a result assembled by `benchmarks.run combine`: say which run each suite came from
+        if run["meta"].get("parts"):
+            rows = "".join(f"<li><code>{html.escape(str(x['source']))}</code>: {html.escape(x['suites'])} (repeats {html.escape(str(x['repeat']))}, "
+                           f"OpenPoke <code>{html.escape(str(x.get('openpoke')))}</code>, ${x["spent_usd"]:.2f} spent by that whole run)</li>" for x in run["meta"]["parts"])
+            body.append(f"<p><b>{html.escape(label(run))} was assembled from {len(run['meta']['parts'])} runs</b> (suites not listed were not re-bought; "
+                        f"spend above counts only what is in the report, discarded rows were paid for too):</p><ul>{rows}</ul>")
     body += ["<h2>Scorecard</h2>", scorecard(runs, [c for _, _, c in parsed]), headline_cards(runs), "<h2>Charts</h2>", charts(runs)]
     for run, (_, parts, _) in zip(runs, parsed):
         body.append(f"<details open><summary>Full results: {html.escape(label(run))}</summary>" + "".join(md_to_html(p, 0) for p in parts) + "</details>")

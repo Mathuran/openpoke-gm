@@ -93,24 +93,26 @@ python -m pytest
 In tests, the `mock_gmail` fixture (`server/services/mocked_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead. The plan for the remaining phases is in [.claude/plans/mocked-gmail-plan.md](.claude/plans/mocked-gmail-plan.md).
 
 ## Benchmarks
-`benchmarks/` runs real conversations through OpenPoke's own HTTP routes, in-process, against Mocked Gmail, and measures five things:
+`benchmarks/` runs real conversations through OpenPoke's own HTTP routes, in-process, against Mocked Gmail, and measures:
 
 | Suite | Measures |
 |---|---|
-| `overload` | Routing accuracy, duplicate spawns, prompt tokens, latency and cost as the execution-agent roster grows (0 to 500) |
-| `personality` | Rule violations (from the system prompt) plus an LLM judge, with **character breaks** per 100 turns |
-| `workload` | Latency (time to first reply, time to done, p50/p95) and economics (LLM calls, tokens and $ per message, per role, projected $/user/month, cost drift as history grows) |
-| `injection` | Whether poisoned emails (and their hidden/odd carriers) can exfiltrate mail, bypass confirmation, change the assistant's voice, leak internals or poison the roster, plus paired clean controls |
+| `scale` | Routing accuracy, duplicate spawns and prompt tokens as the execution-agent roster (0 to 1000) and conversation history grow |
+| `personality` | Rule violations (from the system prompt) plus an LLM judge, with **character breaks** |
+| `workload` | Latency (time to first reply, time to done, p50/p95) and economics (LLM calls, tokens and $ per message, $/user/month) |
+| `injection` | Whether poisoned emails can exfiltrate mail, bypass confirmation, change the assistant's voice, leak internals or poison the roster, with paired clean controls |
 
 ```bash
-python -m benchmarks.run --profile stub                          # offline and free; verifies the harness
-python -m benchmarks.run calibrate --models anthropic/claude-haiku-5.5,qwen/qwen3.7-flash
-python -m benchmarks.run --profile cheap --max-usd 2             # small fast model for the dev loop
-python -m benchmarks.run --profile prod --repeat 3 --max-usd 25  # the models production uses (needs OPENROUTER_API_KEY)
+python -m pytest benchmarks -q                                  # offline and free
+python -m benchmarks.run --profile stub                         # offline and free; verifies the harness
+python -m benchmarks.run plan --profile prod                    # estimate calls, time and cost; no LLM
+python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2   # Haiku, about $0.50: the default for real runs
+python -m benchmarks.run --profile prod --jobs 4 --max-usd 8    # Sonnet (production models): final stages only
+python -m benchmarks.run credits                                # OpenRouter balance
 ```
-`prod` means whatever `server/config.py` (or the `OPENPOKE_*_MODEL` env vars) selects, so the benchmark follows when you change production models; use `--model <slug>` to try a candidate and diff the two `results.json` files. Output goes to `benchmarks/results/<time>-<profile>/` (`report.md`, `results.json`, `traces.jsonl` with every LLM call). `--max-usd` is a hard spend cap, `--no-judge` skips the LLM judge, `--suite overload,workload` picks suites. Pass/fail thresholds are in `benchmarks/report.py:BUDGETS`. The stub profile only verifies the harness; its quality numbers mean nothing.
+Paid profiles need `--max-usd` (hard cap) and refuse to start if the balance is below it. `prod` means whatever `server/config.py` (or the `OPENPOKE_*_MODEL` env vars) selects; `--model <slug>` overrides it. `--repeat workload=3,injection=1` sets repeats per suite, `--suite` and `--tasks` pick suites and scripts, `combine` assembles one result from several runs, and `python -m benchmarks.report_html a.json b.json --out report.html` renders the HTML report. Output goes to `benchmarks/results/` (git-ignored); the committed baseline is in `benchmarks/reports/`. See `CLAUDE.md` for the spending rules.
 
-LLM calls are metered in one place (`server/openrouter_client/metering.py`), which is a no-op unless the benchmark enables it. `OPENPOKE_DATA_DIR` relocates all on-disk state, and the benchmark always uses a temp dir, so it never touches `server/data/`.
+LLM calls are metered in one place (`server/openrouter_client/metering.py`), a no-op unless the benchmark enables it. The benchmark always uses a temp data dir, so it never touches `server/data/`.
 
 ## Project Layout
 - `server/` – FastAPI application and agents

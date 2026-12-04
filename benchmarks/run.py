@@ -39,7 +39,7 @@ ROLES = ["interaction_agent_model", "execution_agent_model", "execution_agent_se
 
 def parse_args(argv: List[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", nargs="?", choices=["run", "calibrate", "plan", "combine"], default="run")
+    p.add_argument("command", nargs="?", choices=["run", "calibrate", "plan", "combine", "credits"], default="run")
     p.add_argument("--profile", choices=["stub", "cheap", "prod"], help="default: stub (cheap for calibrate)")
     p.add_argument("--suite", default=",".join(ALL_SUITES), help="comma list of: " + ", ".join(ALL_SUITES))
     p.add_argument("--repeat", help=f"repetitions per scenario: one number for ALL suites, or per suite like workload=3,injection=1 (default: {DEFAULT_REPEAT})")
@@ -219,7 +219,7 @@ def merge_results(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
 def run_sharded(args: argparse.Namespace) -> int:
     """Launch `--jobs` child processes (each: own data dir, meter and share of the spend cap), then merge and report."""
 
-    out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}"
+    out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-{os.getpid()}"  # pid: two sharded runs may start in the same second
     procs = []
     for i in range(args.jobs):
         shard_dir = out / "shards" / str(i)
@@ -295,6 +295,22 @@ def plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def credits() -> Optional[float]:
+    """OpenRouter balance in USD (total bought minus used), or None if it can't be read. Free call, no LLM."""
+
+    import urllib.request
+
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        return None
+    try:
+        req = urllib.request.Request("https://openrouter.ai/api/v1/credits", headers={"Authorization": f"Bearer {key}"})
+        data = json.load(urllib.request.urlopen(req, timeout=15))["data"]
+        return float(data["total_credits"]) - float(data["total_usage"])
+    except Exception:
+        return None
+
+
 def combine(args: argparse.Namespace) -> int:
     """Assemble one results file from named suites of several runs (e.g. keep the clean suites of an earlier run, re-run the rest).
 
@@ -347,6 +363,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         return plan(args)
     if args.command == "combine":
         return combine(args)
+    if args.command == "credits":
+        balance = credits()
+        print("could not read the balance (is OPENROUTER_API_KEY set?)" if balance is None else f"OpenRouter balance: ${balance:.2f}")
+        return 0 if balance is not None else 1
+    if args.profile != "stub" and args.command == "run":  # paid run: needs a cap, and the cap must be affordable
+        if not args.max_usd:
+            sys.exit("paid profiles need --max-usd (hard spend cap)")
+        balance = credits()
+        print(f"OpenRouter balance ${balance:.2f}, this run's cap ${args.max_usd:.2f}" if balance is not None else "balance unknown", file=sys.stderr)
+        if balance is not None and balance < args.max_usd:
+            sys.exit(f"balance ${balance:.2f} is below the cap ${args.max_usd:.2f}: lower --max-usd or add credits")
     if args.jobs > 1 and args.command == "run":
         return run_sharded(args)
     data_dir = tempfile.mkdtemp(prefix="openpoke-bench-")
