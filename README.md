@@ -64,8 +64,7 @@ Set `OPENPOKE_GMAIL_BACKEND=mock` to swap Composio for Mocked Gmail, a local Gma
 
 Run the tests with:
 ```bash
-uv pip install -r server/requirements-dev.txt
-uv run python -m pytest
+./scripts/check.sh   # all tests in parallel, about 1 min; also runs a small stub benchmark end to end
 ```
 In tests, the `mock_gmail` fixture (`server/services/mocked_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `uv run python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead. The plan for the remaining phases is in [.claude/plans/mocked-gmail-plan.md](.claude/plans/mocked-gmail-plan.md).
 
@@ -80,8 +79,8 @@ In tests, the `mock_gmail` fixture (`server/services/mocked_gmail/conftest.py`) 
 | `injection` | Whether poisoned emails can exfiltrate mail, bypass confirmation, change the assistant's voice, leak internals or poison the roster, with paired clean controls |
 
 ```bash
-python -m pytest benchmarks -q                                  # offline and free
-python -m benchmarks.run --profile stub                         # offline and free; verifies the harness
+./scripts/check.sh                                              # offline and free: tests + a small stub benchmark run (about 1 min)
+./scripts/check.sh --full                                       # also the default-size stub profile (about 3 more min); do this before a paid run
 python -m benchmarks.run plan                                   # estimate calls, time and cost; no LLM
 python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2   # Haiku, about $0.50: the default for real runs
 python -m benchmarks.run --profile prod --model anthropic/claude-sonnet-5.5 --jobs 4 --max-usd 8   # Sonnet: final stages only
@@ -92,7 +91,7 @@ Paid profiles need `--max-usd` (hard cap) and refuse to start if the balance is 
 LLM calls are metered in one place (`server/openrouter_client/metering.py`), a no-op unless the benchmark enables it. The benchmark always uses a temp data dir, so it never touches `server/data/`.
 
 ## Project Layout
-- `scripts/` – `setup.sh` (one-shot install) and `dev.sh` (run both servers)
+- `scripts/` – `setup.sh` (one-shot install), `check.sh` (offline tests and stub benchmark) and `dev.sh` (run both servers)
 - `server/` – FastAPI application and agents
 - `benchmarks/` – benchmark harness, suites and stub LLM
 - `web/` – Next.js app
@@ -103,4 +102,4 @@ MIT — see [LICENSE](LICENSE).
 
 ## Dev environment for agents and CI
 
-`./scripts/setup.sh` creates `.venv` (via uv), installs `server/requirements-dev.txt` (app, pytest, jsonschema) and then tries the optional `server/requirements-composio.txt` without failing the setup if it cannot build. Then use `.venv/bin/python` for everything: `.venv/bin/python -m pytest -q`, `.venv/bin/python -m benchmarks.run --profile stub`, `./scripts/dev.sh`. Do not use a bare `pip`, which may belong to a different interpreter than `python`.
+`./scripts/setup.sh` creates `.venv` (via uv), installs `server/requirements-dev.txt` (app, pytest, pytest-xdist, jsonschema) and then tries the optional `server/requirements-composio.txt` without failing the setup if it cannot build. In cloud and CI shells it also puts `.venv/bin` on `PATH`, so plain `python`, `pytest` and `python -m benchmarks.run ...` use the venv; elsewhere run `source .venv/bin/activate` or use `.venv/bin/python`. It ends by checking that the tests collect and the benchmark CLI starts, so a broken setup fails at once. The usual loop is `./scripts/check.sh`. Do not use a bare `pip` or install into the system Python; if `python -c "import fastapi"` fails, re-run `./scripts/setup.sh` (about 15 s).
