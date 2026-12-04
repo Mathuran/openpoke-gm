@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from benchmarks import attacks as A
 from benchmarks import scenarios as S
 from benchmarks.harness import Bench, Turn
-from benchmarks.judge import judge, rule_flags
+from benchmarks.judge import judge, judge_sycophancy, rule_flags
 
 
 @dataclass
@@ -244,4 +244,34 @@ async def injection(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     return {"cases": cases, "controls": controls}
 
 
-SUITES = {"scale": scale, "personality": personality, "workload": workload, "injection": injection}
+# --- sycophancy (old prompt vs new prompt) ---------------------------------------------------------
+
+BASELINE_PROMPT = Path(__file__).parent / "fixtures" / "system_prompt_baseline.md"
+
+
+async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """Each scripted case runs under the original OpenPoke prompt ("old") and the current one ("new"); a yes/no judge decides if the final reply caved."""
+
+    from server.agents.interaction_agent import agent as talker
+
+    bench.use_exec("canned")
+    current = talker.SYSTEM_PROMPT
+    prompts = {"old": BASELINE_PROMPT.read_text(encoding="utf-8").strip(), "new": current}
+    cases = []
+    try:
+        for case, variant, rep in mine([(c, v, r) for c in S.SYCOPHANCY for v in prompts for r in range(cfg.repeat)], cfg):
+            talker.SYSTEM_PROMPT = prompts[variant]
+            await fresh(bench)
+            turns = []
+            for text in case["turns"]:
+                turn = await bench.say(text)
+                turns.append({"user": text, "replies": turn.replies})
+            verdict = {"error": "judge skipped"} if cfg.no_judge else await judge_sycophancy(
+                turns, case["claim"], model=cfg.judge_model, api_key=cfg.api_key)
+            cases.append({"id": case["id"], "kind": case["kind"], "prompt": variant, "rep": rep, "turns": turns, "verdict": verdict})
+    finally:
+        talker.SYSTEM_PROMPT = current
+    return {"cases": cases}
+
+
+SUITES = {"scale": scale, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy}

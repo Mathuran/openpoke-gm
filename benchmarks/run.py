@@ -30,7 +30,7 @@ from benchmarks.harness import configure_env
 
 ALL_SUITES = ["scale", "personality", "workload", "injection"]
 # Repetitions per suite when --repeat is not given: p95 needs workload reps; personality and injection are noisy but have many items.
-DEFAULT_REPEAT = {"scale": 3, "personality": 2, "workload": 3, "injection": 2}
+DEFAULT_REPEAT = {"scale": 3, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2}
 BASELINE_COMMIT = "bb05877"  # last commit before any benchmark hooks were added under server/
 CHEAP_MODEL = "anthropic/claude-haiku-5.5"  # same family as prod, ~20x cheaper; `calibrate` checks it holds up
 CALIBRATION_CANDIDATES = [CHEAP_MODEL, "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash", "qwen/qwen3.7-flash", "google/gemini-2.5-flash-lite"]
