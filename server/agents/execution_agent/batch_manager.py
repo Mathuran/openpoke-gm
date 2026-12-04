@@ -37,8 +37,9 @@ class ExecutionBatchManager:
     """Run execution agents and deliver their combined outcome."""
 
     # Initialize batch manager with timeout and coordination state for execution agents
-    def __init__(self, timeout_seconds: int = 90) -> None:
+    def __init__(self, timeout_seconds: int = 90, event_kind: str = "agent") -> None:
         self.timeout_seconds = timeout_seconds
+        self.event_kind = event_kind  # "agent" or "trigger": source tag on the inbox event
         self._pending: Dict[str, PendingExecution] = {}
         self._batch_lock = asyncio.Lock()
         self._batch_state: Optional[_BatchState] = None
@@ -177,17 +178,10 @@ class ExecutionBatchManager:
             entries.append(f"[{status}] {result.agent_name}: {response_text}")
         return "\n".join(entries)
 
-    # Forward combined execution results to interaction agent for user response generation
+    # Forward combined execution results to the conversation inbox (one talker at a time)
     async def _dispatch_to_interaction_agent(self, payload: str) -> None:
-        """Send the aggregated execution summary to the interaction agent."""
+        """Queue the aggregated execution summary for the talker."""
 
-        from ..interaction_agent.runtime import InteractionAgentRuntime
+        from ...services.conversation.inbox import InboundEvent, submit
 
-        runtime = InteractionAgentRuntime()
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            asyncio.run(runtime.handle_agent_message(payload))
-            return
-
-        loop.create_task(runtime.handle_agent_message(payload))
+        await submit(InboundEvent(kind=self.event_kind, text=payload))  # type: ignore[arg-type]

@@ -2,7 +2,8 @@
 
 import json
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set
+from html import escape
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set
 
 from .agent import build_system_prompt, prepare_message_with_history
 from .tools import ToolResult, get_tool_schemas, handle_tool_call
@@ -10,6 +11,27 @@ from ...config import get_settings
 from ...services.conversation import get_conversation_log, get_working_memory_log
 from ...openrouter_client import request_chat_completion
 from ...logging_config import logger
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ...services.conversation.inbox import InboundEvent
+
+_SOURCE_LABELS = {"agent": "agent", "trigger": "trigger", "watcher": "watcher", "heartbeat": "heartbeat"}
+
+
+def render_event_blocks(events: List["InboundEvent"]) -> str:
+    """Render one grouped turn: user messages and agent-side events as tagged blocks."""
+
+    blocks: List[str] = []
+    for event in events:
+        body = event.text.strip()
+        if event.kind == "user":
+            blocks.append(f"<new_user_message>\n{body}\n</new_user_message>")
+        else:
+            source = _SOURCE_LABELS.get(event.kind, "agent")
+            blocks.append(
+                f'<new_agent_message source="{escape(source, quote=True)}">\n{body}\n</new_agent_message>'
+            )
+    return "\n\n".join(blocks)
 
 
 @dataclass
@@ -60,6 +82,54 @@ class InteractionAgentRuntime:
             raise ValueError(
                 "OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable."
             )
+
+    # Inbox entry point: one turn for a grouped batch of inbound events
+    async def handle_events(self, events: List["InboundEvent"]) -> InteractionResult:
+        """Handle every event the inbox grouped into this turn, with mid-turn steering."""
+
+        try:
+            transcript_before = self._load_conversation_transcript()
+            for event in events:
+                self._record_inbound(event)
+
+            system_prompt = build_system_prompt()
+            messages = prepare_message_with_history("", transcript_before, message_type="user")
+            # agent.py wraps the latest text in one tag; replace that empty tag
+            # with the grouped blocks so every event keeps its own source tag.
+            content = messages[-1]["content"]
+            empty_tag = "<new_user_message>\n\n</new_user_message>"
+            grouped = render_event_blocks(events)
+            if content.endswith(empty_tag):
+                content = content[: -len(empty_tag)] + grouped
+            else:  # pragma: no cover - defensive if agent.py rendering changes
+                content = f"{content}\n\n{grouped}"
+            messages[-1]["content"] = content
+
+            from ...services.conversation.inbox import drain_user_events
+
+            logger.info("Processing inbox turn", extra={"events": len(events)})
+            summary = await self._run_interaction_loop(
+                system_prompt, messages, steer=drain_user_events
+            )
+
+            final_response = self._finalize_response(summary)
+            if final_response and not summary.user_messages:
+                self.conversation_log.record_reply(final_response)
+
+            return InteractionResult(
+                success=True,
+                response=final_response,
+                execution_agents_used=len(summary.execution_agents),
+            )
+        except Exception as exc:
+            logger.error("Interaction agent (inbox turn) failed", extra={"error": str(exc)})
+            return InteractionResult(success=False, response="", error=str(exc))
+
+    def _record_inbound(self, event: "InboundEvent") -> None:
+        if event.kind == "user":
+            self.conversation_log.record_user_message(event.text)
+        else:
+            self.conversation_log.record_agent_message(event.text)
 
     # Main entry point for processing user messages through the LLM interaction loop
     async def execute(self, user_message: str) -> InteractionResult:
@@ -136,12 +206,26 @@ class InteractionAgentRuntime:
         self,
         system_prompt: str,
         messages: List[Dict[str, Any]],
+        steer: Optional[Callable[[], List["InboundEvent"]]] = None,
     ) -> _LoopSummary:
-        """Iteratively query the LLM until it issues a final response."""
+        """Iteratively query the LLM until it issues a final response.
+
+        ``steer`` is called between iterations; any user messages it returns are
+        appended before the next LLM call so the user can redirect a running turn.
+        """
 
         summary = _LoopSummary()
 
         for iteration in range(self.MAX_TOOL_ITERATIONS):
+            if steer is not None and iteration > 0:
+                steering = steer()
+                if steering:
+                    for event in steering:
+                        self._record_inbound(event)
+                    messages.append(
+                        {"role": "user", "content": render_event_blocks(steering)}
+                    )
+                    logger.info("Steering running turn", extra={"messages": len(steering)})
             response = await self._make_llm_call(system_prompt, messages)
             assistant_message = self._extract_assistant_message(response)
 

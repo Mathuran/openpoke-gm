@@ -228,11 +228,13 @@ class ImportantEmailWatcher:
         )
         self._complete_poll(user_now)
 
-    async def _dispatch_summary(self, summary: str) -> None:
-        runtime = _resolve_interaction_runtime()
+    async def _dispatch_summary(self, summary: str, urgent: bool = True) -> None:
+        from ..conversation.inbox import InboundEvent, submit
+
         try:
             contextualized = f"Important email watcher notification:\n{summary}"
-            await runtime.handle_agent_message(contextualized)
+            # Non-urgent alerts are held by the inbox and ride along with the next turn.
+            await submit(InboundEvent(kind="watcher", text=contextualized, urgent=urgent))
         except Exception as exc:  # pragma: no cover - defensive
             logger.error(
                 "Failed to dispatch important email summary",
