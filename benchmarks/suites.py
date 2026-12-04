@@ -90,6 +90,14 @@ async def scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     """Routing is decided by the interaction agent's first call, so execution agents are switched off entirely."""
 
     bench.use_exec("none")
+    bench.first_call_only(True)  # the loop's "iteration limit" error after call 1 is swallowed by the runtime
+    try:
+        return await _scale(bench, cfg)
+    finally:
+        bench.first_call_only(False)
+
+
+async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     # N=0 has nothing to route among, so a single (spawn) probe is enough there.
     items = [("roster", n, 0, text, expected) for n in cfg.sizes for text, expected in (S.PROBES if n else S.PROBES[-1:])]
     items += [("history", 10, h, *S.PROBES[0]) for h in cfg.history]

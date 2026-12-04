@@ -66,6 +66,13 @@ def test_scale_suite_runs_no_execution_agents_and_personality_uses_canned_ones(s
     assert "[SUCCESS]" in traced and "Execution failed" not in traced
 
 
+def test_scale_probes_are_a_single_interaction_call_and_the_loop_limit_is_restored(stub_run):
+    assert all(r["by_purpose"]["interaction"]["calls"] == 1 for r in stub_run.results["scale"]["rows"])
+    from server.agents.interaction_agent.runtime import InteractionAgentRuntime
+
+    assert InteractionAgentRuntime.MAX_TOOL_ITERATIONS == 8
+
+
 def test_workload_and_injection_plumbing(stub_run):
     runs = stub_run.results["workload"]["runs"]
     assert {r["task"] for r in runs} >= {"find_thread", "draft_and_send", "chit_chat"}

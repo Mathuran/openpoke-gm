@@ -200,6 +200,17 @@ class Bench:
         runtime.ExecutionAgentRuntime.execute = execute if mode == "real" else canned
         batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent = drop if mode == "none" else dispatch
 
+    def first_call_only(self, on: bool) -> None:
+        """Limit the interaction agent to its first LLM call per turn (harness-side; OpenPoke's loop limit is restored when off).
+
+        Routing is read from that call. Models differ a lot in how many follow-up calls they make (Sonnet loops on `wait`)."""
+
+        from server.agents.interaction_agent.runtime import InteractionAgentRuntime
+
+        if not hasattr(self, "_orig_iterations"):
+            self._orig_iterations = InteractionAgentRuntime.MAX_TOOL_ITERATIONS
+        InteractionAgentRuntime.MAX_TOOL_ITERATIONS = 1 if on else self._orig_iterations
+
     def seed_history(self, messages: int) -> None:
         """Pre-existing conversation of `messages` user/assistant messages (summarisation is parked above that size)."""
 
