@@ -30,6 +30,14 @@ _load_env_file()
 
 DEFAULT_APP_NAME = "OpenPoke Server"
 DEFAULT_APP_VERSION = "0.3.0"
+# The production model for every LLM role; each role can be overridden by env (see Settings).
+PROD_MODEL = "anthropic/claude-sonnet-5.5"
+
+
+def data_dir() -> Path:
+    """Directory for all on-disk state; OPENPOKE_DATA_DIR relocates it (benchmarks use a temp dir)."""
+    override = os.getenv("OPENPOKE_DATA_DIR", "").strip()
+    return Path(override) if override else Path(__file__).parent / "data"
 
 
 def _env_int(name: str, fallback: int) -> int:
@@ -51,11 +59,11 @@ class Settings(BaseModel):
     server_port: int = Field(default=_env_int("OPENPOKE_PORT", 8001))
 
     # LLM model selection
-    interaction_agent_model: str = Field(default="anthropic/claude-sonnet-5.5")
-    execution_agent_model: str = Field(default="anthropic/claude-sonnet-5.5")
-    execution_agent_search_model: str = Field(default="anthropic/claude-sonnet-5.5")
-    summarizer_model: str = Field(default="anthropic/claude-sonnet-5.5")
-    email_classifier_model: str = Field(default="anthropic/claude-sonnet-5.5")
+    interaction_agent_model: str = Field(default=os.getenv("OPENPOKE_INTERACTION_AGENT_MODEL", PROD_MODEL))
+    execution_agent_model: str = Field(default=os.getenv("OPENPOKE_EXECUTION_AGENT_MODEL", PROD_MODEL))
+    execution_agent_search_model: str = Field(default=os.getenv("OPENPOKE_EXECUTION_AGENT_SEARCH_MODEL", PROD_MODEL))
+    summarizer_model: str = Field(default=os.getenv("OPENPOKE_SUMMARIZER_MODEL", PROD_MODEL))
+    email_classifier_model: str = Field(default=os.getenv("OPENPOKE_EMAIL_CLASSIFIER_MODEL", PROD_MODEL))
 
     # Credentials / integrations
     openrouter_api_key: Optional[str] = Field(default=os.getenv("OPENROUTER_API_KEY"))
@@ -68,7 +76,7 @@ class Settings(BaseModel):
     mock_gmail_user_name: str = Field(default=os.getenv("MOCK_GMAIL_USER_NAME", "OpenPoke Tester"))
     # JSON file the mock inbox persists to; set to "memory" to keep it in memory only.
     mock_gmail_state_path: str = Field(
-        default=os.getenv("MOCK_GMAIL_STATE_PATH", str(Path(__file__).parent / "data" / "mock_gmail.json"))
+        default=os.getenv("MOCK_GMAIL_STATE_PATH", str(data_dir() / "mock_gmail.json"))
     )
     mock_gmail_auto_connect: bool = Field(default=os.getenv("MOCK_GMAIL_AUTO_CONNECT", "1") != "0")
     mock_gmail_strict: bool = Field(default=os.getenv("MOCK_GMAIL_STRICT", "0") == "1")
@@ -82,7 +90,7 @@ class Settings(BaseModel):
     docs_url: Optional[str] = Field(default=os.getenv("OPENPOKE_DOCS_URL", "/docs"))
 
     # Summarisation controls
-    conversation_summary_threshold: int = Field(default=100)
+    conversation_summary_threshold: int = Field(default=_env_int("OPENPOKE_SUMMARY_THRESHOLD", 100))
     conversation_summary_tail_size: int = Field(default=10)
 
     @property
