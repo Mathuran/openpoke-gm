@@ -1,3 +1,5 @@
+import pytest
+
 from benchmarks import ranker_bench as rb
 from server.services.execution.ranker import tokenize
 
@@ -94,6 +96,76 @@ def test_report_flags_non_significant_differences():
         assert r["significant"] == (r["p"] < 0.05)
     if any(not r["significant"] and r["a_only"] + r["b_only"] for r in rows):
         assert "not significant" in text
+
+
+SAMPLE_FIXTURE = """{
+ "version": 1,
+ "author_model": "example/other-model",
+ "generated_at": "2026-12-04T00:00:00+00:00",
+ "prompt_template": "...",
+ "items": [
+  {"key": "invoice|Alice|Tokyo", "intent": "getting a client to pay", "person": "Alice", "city": "Tokyo",
+   "text": "  did Alice ever pay us?  "},
+  {"key": "lease|Bruno|Oslo", "intent": "paperwork for a flat", "person": "Bruno", "city": "Oslo",
+   "text": "hows the flat stuff w bruno"}
+ ]
+}
+"""
+
+
+def test_load_paraphrases_reads_the_fixture_format(tmp_path):
+    path = tmp_path / "blind.json"
+    path.write_text(SAMPLE_FIXTURE)
+    blind = rb.load_paraphrases(path)
+    assert blind["author_model"] == "example/other-model"
+    assert blind["paraphrases"] == {"invoice|Alice|Tokyo": "did Alice ever pay us?",
+                                    "lease|Bruno|Oslo": "hows the flat stuff w bruno"}
+    assert rb.load_paraphrases(tmp_path / "absent.json") is None
+    assert "blind" in rb.paraphrase_set_label(blind) and "example/other-model" in rb.paraphrase_set_label(blind)
+    assert "same-author" in rb.paraphrase_set_label(None)
+
+
+def test_load_paraphrases_rejects_malformed_items(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text('{"version": 1, "items": [{"key": "no-pipes", "text": "x"}]}')
+    with pytest.raises(ValueError):
+        rb.load_paraphrases(path)
+    path.write_text('{"version": 2, "items": []}')
+    with pytest.raises(ValueError):
+        rb.load_paraphrases(path)
+
+
+def test_blind_paraphrases_replace_only_the_paraphrase_text():
+    with pytest.raises(ValueError, match="no entry"):  # a partial fixture is an error, not a silent mix
+        rb.build_roster(50, paraphrases={"invoice|Alice|Tokyo": "x"})
+    keys = [t["key"] for t in rb.paraphrase_targets(sizes=(50,))]
+    blind = {k: f"how is the thing with {k.split('|')[1]} going" for k in keys}
+    _, same = rb.build_roster(50)
+    _, swapped = rb.build_roster(50, paraphrases=blind)
+    assert [q["expected"] for q in same] == [q["expected"] for q in swapped]  # same tasks, so paired
+    for a, b in zip(same, swapped):
+        if a["kind"] == "paraphrase":
+            assert b["text"] == blind[a["key"]]
+        else:
+            assert a == b
+
+
+def test_run_with_blind_set_labels_and_compares(tmp_path, monkeypatch):
+    monkeypatch.setattr(rb, "SIZES", (50,))
+    keys = [t["key"] for t in rb.paraphrase_targets()]
+    blind = {"author_model": "example/other-model", "path": str(tmp_path / "b.json"),
+             "paraphrases": {k: f"any news from {k.split('|')[1]}?" for k in keys}}
+    text = rb.markdown(rb.run(blind))
+    assert "Paraphrase set: blind" in text and "Same-author vs blind" in text
+    assert "Paraphrase set: same-author" in rb.markdown(rb.run(None))
+
+
+def test_paraphrase_targets_carry_intent_not_card_text():
+    targets = rb.paraphrase_targets()
+    assert 30 <= len(targets) <= 90 and len({t["key"] for t in targets}) == len(targets)
+    for t in targets:
+        topic = t["key"].split("|")[0]
+        assert t["intent"] == rb.INTENTS[topic] and topic not in t["intent"]
 
 
 def test_working_set_uses_fewer_tokens_at_scale():

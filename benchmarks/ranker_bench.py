@@ -1,6 +1,6 @@
 """Offline routing benchmark for the agent directory ranker ($0, deterministic, no LLM).
 
-Compares three stage-1 rankers on synthetic rosters (N = 50/200/1000):
+Compares two stage-1 rankers on synthetic rosters (N = 50/200/1000):
   bm25          name + description + summary + entities
   bm25+aliases  the same plus the aliases the execution agent wrote
 (The Jev stage needs live calls; it is measured by the paid suites, not here.)
@@ -10,16 +10,25 @@ false-match rate, ranking latency, and roster prompt tokens (old names-only list
 working set). Jev only re-orders stage 1's top 50, so recall@50 is the ceiling for the
 whole two-stage pipeline: whatever BM25 drops there, Jev can never recover.
 
-    python -m benchmarks.ranker_bench            # prints a markdown table
+Paraphrases: when ``fixtures/blind_paraphrases.json`` exists (written by
+``make_blind_paraphrases.py``: another model, from each task's intent only, never the card
+text) it is used and compared paired with the same-author set; otherwise the same-author set
+is used. The report says which.
+
+    python -m benchmarks.ranker_bench                    # prints a markdown report
+    python -m benchmarks.ranker_bench --same-author      # ignore the blind fixture
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import math
 import random
 import statistics
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from server.services.execution.directory import AgentRecord
@@ -28,6 +37,7 @@ from server.services.execution.ranker import STAGE1_K, stage1
 NOW = datetime(2026, 12, 4, tzinfo=timezone.utc)
 K = 8
 SIZES = (50, 200, 1000)
+BLIND_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "blind_paraphrases.json"
 # A top score below this means "nothing matches", so the ranker would hand the talker a NEW.
 NEW_SCORE_THRESHOLD = 2.5
 
@@ -129,6 +139,43 @@ def build_roster(n: int, seed: int = 11, paraphrases: Optional[Dict[str, str]] =
     return records, queries
 
 
+def paraphrase_targets(sizes=SIZES) -> List[Dict[str, str]]:
+    """Every task the paraphrase subset asks about, across all roster sizes, as intent only.
+
+    This is the generator's whole input: topic intent, person and city. No card text.
+    """
+    keys = set()
+    for n in sizes:
+        keys.update(q["key"] for q in build_roster(n)[1] if q["kind"] == "paraphrase")
+    out = []
+    for key in sorted(keys):
+        topic, person, city = key.split("|")
+        out.append({"key": key, "intent": INTENTS[topic], "person": person, "city": city})
+    return out
+
+
+def load_paraphrases(path: Path = BLIND_FIXTURE) -> Optional[Dict]:
+    """The blind-paraphrase fixture as {"author_model", "paraphrases": {key: text}}, or None if absent.
+
+    Format (written by make_blind_paraphrases.py):
+      {"version": 1, "author_model": str, "generated_at": str, "prompt_template": str,
+       "items": [{"key": "topic|Person|City", "intent": str, "person": str, "city": str, "text": str}, ...]}
+    """
+    path = Path(path)
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("version") != 1 or not isinstance(data.get("items"), list):
+        raise ValueError(f"{path}: expected version 1 with an 'items' list")
+    paraphrases: Dict[str, str] = {}
+    for item in data["items"]:
+        key, text = item.get("key"), item.get("text")
+        if not isinstance(key, str) or key.count("|") != 2 or not isinstance(text, str) or not text.strip():
+            raise ValueError(f"{path}: bad item {item!r}")
+        paraphrases[key] = text.strip()
+    return {"author_model": str(data.get("author_model", "unknown")), "paraphrases": paraphrases, "path": str(path)}
+
+
 def strip_aliases(records: List[AgentRecord]) -> List[AgentRecord]:
     return [AgentRecord(**{**r.__dict__, "aliases": []}) for r in records]
 
@@ -176,16 +223,31 @@ def prompt_tokens(records: List[AgentRecord]) -> Tuple[int, int]:
     return old, new
 
 
-def run() -> Dict[int, Dict]:
+def paraphrase_set_label(blind: Optional[Dict]) -> str:
+    if blind is None:
+        return ("same-author (written alongside the cards; no blind fixture at "
+                f"`benchmarks/fixtures/{BLIND_FIXTURE.name}`, so this may overstate or understate real wording)")
+    return (f"blind, {len(blind['paraphrases'])} paraphrases written by `{blind['author_model']}` from each task's "
+            f"intent only, never the card text (`{Path(blind['path']).name}`)")
+
+
+def run(blind: Optional[Dict] = None) -> Dict[int, Dict]:
+    """Per N: both rankers' metrics. With ``blind`` (see load_paraphrases) the paraphrase subset uses
+    the blind texts, and the same-author results on the same tasks are kept for a paired comparison."""
     out: Dict[int, Dict] = {}
     for n in SIZES:
-        records, queries = build_roster(n)
+        records, queries = build_roster(n, paraphrases=blind["paraphrases"] if blind else None)
         old, new = prompt_tokens(records)
+        plain = strip_aliases(records)
         out[n] = {
-            "bm25": evaluate(strip_aliases(records), queries),
+            "bm25": evaluate(plain, queries),
             "bm25+aliases": evaluate(records, queries),
             "tokens": (old, new),
+            "paraphrase_set": paraphrase_set_label(blind),
         }
+        if blind:
+            _, same = build_roster(n)
+            out[n]["same_author"] = {"bm25": evaluate(plain, same)["hits"], "bm25+aliases": evaluate(records, same)["hits"]}
     return out
 
 
@@ -240,8 +302,16 @@ def comparisons(results: Dict[int, Dict]) -> List[Dict]:
     return rows
 
 
+def _verdict(a_only: int, b_only: int, p: float) -> str:
+    if a_only + b_only == 0:
+        return "identical"
+    return "significant" if p < ALPHA else f"not significant (p >= {ALPHA})"
+
+
 def markdown(results: Dict[int, Dict]) -> str:
-    lines = ["Recall cells are the rate with its 95% Wilson interval; each N has 60 routed queries "
+    label = next(iter(results.values())).get("paraphrase_set", paraphrase_set_label(None))
+    lines = [f"Paraphrase set: {label}.", "",
+             "Recall cells are the rate with its 95% Wilson interval; each N has 60 routed queries "
              "(30 of them paraphrases) and 20 NEW queries (10 of them near misses).", "",
              "| N | ranker | recall@8 | recall@50 (stage-1 ceiling) | recall@8 paraphrase | recall@50 paraphrase "
              "| NEW false-match (all / near-miss) | p50 ms | roster tokens old to new |",
@@ -258,12 +328,31 @@ def markdown(results: Dict[int, Dict]) -> str:
               f"discordant = queries only one ranker got right):", "",
               "| N | metric | queries | only bm25 | only bm25+aliases | p | verdict |", "|---|---|---|---|---|---|---|"]
     for row in comparisons(results):
-        verdict = "significant" if row["significant"] else ("identical" if row["a_only"] + row["b_only"] == 0
-                                                            else f"not significant (p >= {ALPHA})")
         lines.append(f"| {row['N']} | {row['metric']} | {row['n']} | {row['a_only']} | {row['b_only']} | "
-                     f"{row['p']:.3f} | {verdict} |")
+                     f"{row['p']:.3f} | {_verdict(row['a_only'], row['b_only'], row['p'])} |")
+    if any("same_author" in res for res in results.values()):
+        lines += ["", "Same-author vs blind paraphrases on the same tasks (exact McNemar; a positive gap means the "
+                  "same-author set inflated recall):", "",
+                  "| N | ranker | metric | same-author | blind | only same-author | only blind | p | verdict |",
+                  "|---|---|---|---|---|---|---|---|---|"]
+        for n, res in results.items():
+            for name in RANKERS:
+                for key in ("@8 paraphrase", "@50 paraphrase"):
+                    same, blind = res["same_author"][name][key], res[name]["hits"][key]
+                    a_only, b_only, p = mcnemar_exact(same, blind)
+                    lines.append(f"| {n} | {name} | recall{key} | {_cell(same)} | {_cell(blind)} | {a_only} | {b_only} | "
+                                 f"{p:.3f} | {_verdict(a_only, b_only, p)} |")
     return "\n".join(lines)
 
 
+def main(argv: Optional[List[str]] = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--paraphrases", type=Path, default=BLIND_FIXTURE, help="blind-paraphrase fixture to use if present")
+    ap.add_argument("--same-author", action="store_true", help="ignore the blind fixture")
+    args = ap.parse_args(argv)
+    blind = None if args.same_author else load_paraphrases(args.paraphrases)
+    print(markdown(run(blind)))
+
+
 if __name__ == "__main__":
-    print(markdown(run()))
+    main()
