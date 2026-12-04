@@ -11,7 +11,14 @@
 | 3. Haiku | `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2` | about $0.50 a full run | The default for every real run: checking a scorer fix, trying an OpenPoke change, regression checks. |
 | 4. Sonnet | see "Sonnet runs" | about $8 to $12 for the whole slice | **Only** the final benchmark of the improved OpenPoke, compared with the baseline. Never for debugging or iteration. |
 
-Do not create scheduled tasks, loops or CI jobs that run paid profiles. Paid runs happen only when someone asks for them in a conversation. Scheduled or automatic runs, if ever added, use `--profile stub` only.
+Do not create scheduled tasks, loops or CI jobs that run paid profiles. Paid runs happen only when someone asks for them in a conversation. Scheduled or automatic runs use `--profile stub` only.
+
+**One approved exception (4 Dec 2026, until the build ends Mon 7 Dec):** the cloud scheduled task "OpenPoke upgrades hourly builder" may make **at most one Haiku run per hourly run**: `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2`. It may run it only when all of these hold:
+- the offline step (row 1) has passed first;
+- the run measures a change the builder just made, or a baseline comparison the plan calls for;
+- the balance rules below still hold, including the Sonnet reserve.
+
+The builder never runs Sonnet or `--profile prod`; that final run stays a step for a person.
 
 ### Sonnet runs (final stages only)
 
