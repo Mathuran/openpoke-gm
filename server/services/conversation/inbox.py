@@ -76,9 +76,12 @@ class Inbox:
         self._consumer: Optional[asyncio.Task] = None
         self._turn_running = False
         self.turns_started = 0  # observability / benchmark counter
+        self.last_user_at: Optional[datetime] = None
 
     # ---- producer side -------------------------------------------------
     async def submit(self, event: InboundEvent) -> None:
+        if event.kind == "user":
+            self.last_user_at = event.received_at
         async with self._lock:
             self._pending.append(event)
         self._wakeup.set()
@@ -102,6 +105,10 @@ class Inbox:
         if taken:
             self._pending = [e for e in self._pending if e.kind != "user"]
         return taken
+
+    @property
+    def turn_running(self) -> bool:
+        return self._turn_running
 
     def pending(self) -> List[InboundEvent]:
         return list(self._pending)

@@ -42,8 +42,15 @@ class TriggerScheduler:
             self._running = True
             self._task = loop.create_task(self._run(), name="trigger-scheduler")
             logger.info("Trigger scheduler started", extra={"interval": self._poll_interval})
+        # The heartbeat shares the scheduler's lifecycle (started/stopped from app.py).
+        from .conversation.heartbeat import get_heartbeat
+
+        await get_heartbeat().start()
 
     async def stop(self) -> None:
+        from .conversation.heartbeat import get_heartbeat
+
+        await get_heartbeat().stop()
         async with self._lock:
             self._running = False
             if self._task:
