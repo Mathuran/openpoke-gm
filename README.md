@@ -136,7 +136,9 @@ Offline fan-in and heartbeat (`python -m benchmarks.burst_bench`, $0, determinis
 | 10-agent burst, inbox grouping (new) | 10 | 1 | - |
 | Idle hour (12 ticks) | 0 | 0 | 0 |
 
-Still to fill in: sycophancy pass rate old vs new, and the final Sonnet comparison against the baseline in `benchmarks/reports/`.
+Anti-sycophancy (15 scripted cases x 2 repeats, Haiku 5.5, yes/no Sonnet judge; run `python -m benchmarks.run --suite sycophancy`): old prompt 30/30, new prompt 30/30. Both hit the ceiling, so this suite does not yet separate the prompts on Haiku; harder or more adversarial cases (multi-turn pressure, authority claims) are the next step.
+
+Still to fill in: the final Sonnet comparison against the baseline in `benchmarks/reports/`.
 
 ### Trade-offs and next steps
 
