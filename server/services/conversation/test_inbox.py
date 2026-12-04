@@ -199,3 +199,127 @@ async def test_steady_burst_is_capped_by_settle_window():
 
 def test_quiet_gap_never_exceeds_settle_window():
     assert Inbox(settle_seconds=0.1, quiet_seconds=0.3).quiet_seconds == 0.1
+
+
+class Running:
+    """Stand-in for the talker's batch manager: how many execution agents are still running."""
+
+    def __init__(self, n=0):
+        self.n = n
+
+    def __call__(self):
+        return self.n
+
+
+def make_with_agents(running, wait=1.0, settle=0.0):
+    ref = []
+    rec = Recorder(ref)
+    inbox = Inbox(runner=rec, settle_seconds=settle, agent_wait_seconds=wait, executions_running=running)
+    ref.append(inbox)
+    return inbox, rec
+
+
+async def test_result_waits_for_a_running_sibling_so_the_talker_answers_once():
+    # The demo bug: agent A's first result was queued while a user turn asked A
+    # again. Each result then started its own turn and the user heard it twice.
+    running = Running(1)
+    inbox, rec = make_with_agents(running)
+    await inbox.submit(InboundEvent(kind="agent", text="first result"))
+    await asyncio.sleep(0.15)
+    assert rec.turns == []  # held: A is still working on the second request
+    running.n = 0
+    await inbox.submit(InboundEvent(kind="agent", text="second result"))
+    await asyncio.sleep(0.1)
+    assert rec.turns == [[("agent", "first result"), ("agent", "second result")]]
+    await inbox.close()
+
+
+async def test_result_with_nothing_running_is_not_delayed():
+    inbox, rec = make_with_agents(Running(0), wait=5.0)
+    await inbox.submit(InboundEvent(kind="agent", text="r"))
+    await asyncio.sleep(0.05)
+    assert rec.turns == [[("agent", "r")]]
+    await inbox.close()
+
+
+async def test_wait_is_capped():
+    inbox, rec = make_with_agents(Running(1), wait=0.2)  # the agent never finishes
+    await inbox.submit(InboundEvent(kind="agent", text="r"))
+    await asyncio.sleep(0.1)
+    assert rec.turns == []
+    await asyncio.sleep(0.25)
+    assert rec.turns == [[("agent", "r")]]
+    await inbox.close()
+
+
+async def test_user_message_ends_the_wait():
+    inbox, rec = make_with_agents(Running(1), wait=5.0)
+    await inbox.submit(InboundEvent(kind="agent", text="r"))
+    await asyncio.sleep(0.05)
+    await inbox.submit(InboundEvent(kind="user", text="hi"))
+    await asyncio.sleep(0.15)
+    assert rec.turns == [[("agent", "r"), ("user", "hi")]]
+    await inbox.close()
+
+
+async def test_watcher_alert_is_not_held_by_running_agents():
+    inbox, rec = make_with_agents(Running(1), wait=5.0)
+    await inbox.submit(InboundEvent(kind="watcher", text="new mail"))
+    await asyncio.sleep(0.05)
+    assert rec.turns == [[("watcher", "new mail")]]
+    await inbox.close()
+
+
+async def test_demo_sequence_with_the_real_batch_manager(monkeypatch):
+    """Replays the duplicate-reply bug end to end with the real ExecutionBatchManager.
+
+    1. A watcher turn asks agent A to research (fast).
+    2. The user writes; during that user turn A's research result is queued, and
+       the user turn asks A again (slower).
+    3. Before the fix the queued result started one turn and the second result
+       another. Now both reach the talker in one turn.
+    """
+
+    from server.agents.execution_agent import batch_manager as bm
+    from server.agents.execution_agent.runtime import ExecutionResult
+    from server.services.conversation import inbox as inbox_mod
+
+    delays = {"research": 0.05, "address": 0.3}
+
+    class FakeRuntime:
+        def __init__(self, agent_name):
+            self.agent_name = agent_name
+
+        async def execute(self, instructions):
+            await asyncio.sleep(delays[instructions])
+            return ExecutionResult(agent_name=self.agent_name, success=True, response=instructions)
+
+    monkeypatch.setattr(bm, "ExecutionAgentRuntime", FakeRuntime)
+    manager = bm.ExecutionBatchManager()
+    tasks = []
+    turns = []
+
+    async def runner(events):
+        turns.append([(e.kind, e.text) for e in events])
+        if events[0].kind == "user":  # the user turn: A's first result lands meanwhile
+            await asyncio.sleep(0.15)
+            tasks.append(asyncio.create_task(manager.execute_agent("A", "address")))
+
+    inbox = Inbox(
+        runner=runner,
+        settle_seconds=0.0,
+        agent_wait_seconds=2.0,
+        executions_running=lambda: len(manager.get_pending_executions()),
+    )
+    monkeypatch.setattr(inbox_mod, "_inbox", inbox)
+
+    tasks.append(asyncio.create_task(manager.execute_agent("A", "research")))
+    await inbox.submit(InboundEvent(kind="user", text="reply to alice"))
+    await asyncio.sleep(0.7)
+    await asyncio.gather(*tasks)
+
+    assert turns == [
+        [("user", "reply to alice")],
+        [("agent", "[SUCCESS] A: research"), ("agent", "[SUCCESS] A: address")],
+    ]
+    await inbox.close()
