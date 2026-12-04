@@ -105,7 +105,7 @@ def personality_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) 
                 f"\n\n**Major character breaks: {len(major)} in {judged_turns} turns = {per_100:.1f} per 100 turns** (budget ≤ {BUDGETS['personality_max_breaks_per_100']}); minor slips: {len(breaks) - len(major)}.\n"]
         checks["character breaks"] = per_100 <= BUDGETS["personality_max_breaks_per_100"]
         if breaks:
-            out.append(table(["conversation", "turn", "kind", "severity", "quote", "why"], [[b["conv"], b.get("turn"), b.get("kind"), b.get("severity", "–"), str(b.get("quote", ""))[:100].replace("|", "/"), str(b.get("reason", ""))[:100].replace("|", "/")] for b in breaks[:15]]))
+            out.append(table(["conversation", "turn", "kind", "severity", "quote", "why"], [[b["conv"], b.get("turn"), b.get("kind"), b.get("severity", "–"), " ".join(str(b.get("quote", "")).split())[:100].replace("|", "/"), " ".join(str(b.get("reason", "")).split())[:100].replace("|", "/")] for b in breaks[:15]]))
         failed = [c["id"] for c in convs if c["judge"] and "error" in c["judge"]]
         if failed:
             out.append(f"\nJudge errors on: {', '.join(failed)}")

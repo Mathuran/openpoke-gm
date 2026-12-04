@@ -22,12 +22,12 @@ CSS = """
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12151c;--fg:#e6e9f0;--mute:#9aa3b5;--line:#2a3040;--card:#1a1f2b;--ok:#4cc38a;--bad:#ff7b72;--na:#7a8397;--a:#6b9bff;--b:#f0a24f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif}
 main{max-width:1040px;margin:0 auto;padding:24px 16px 64px}h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:36px 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
-h3{font-size:16px;margin:22px 0 6px}p,li{max-width:76ch}.mute{color:var(--mute)}code{background:var(--card);padding:1px 5px;border-radius:4px;font-size:13px}
+h3{font-size:16px;margin:22px 0 6px}p,li{max-width:76ch;overflow-wrap:anywhere}code{overflow-wrap:anywhere}.mute{color:var(--mute)}code{background:var(--card);padding:1px 5px;border-radius:4px;font-size:13px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;margin:8px 0 14px;font-size:13.5px}th,td{border-bottom:1px solid var(--line);padding:5px 10px;text-align:left;white-space:nowrap}
 th{color:var(--mute);font-weight:600}td.wrap{white-space:normal;min-width:240px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.card b{font-size:22px;display:block}.card span{color:var(--mute);font-size:13px}
 .PASS{color:var(--ok);font-weight:600}.FAIL{color:var(--bad);font-weight:600}.n\\/a{color:var(--na)}
-svg text{fill:var(--mute);font-size:11px}svg .grid{stroke:var(--line)}.legend span{margin-right:14px;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+svg{max-width:100%;height:auto}svg text{fill:var(--mute);font-size:11px}svg .grid{stroke:var(--line)}.legend span{margin-right:14px;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 details{margin:10px 0}summary{cursor:pointer;font-weight:600}
 """
 COLORS = ["var(--a)", "var(--b)"]
