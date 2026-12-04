@@ -29,7 +29,7 @@ def _fill(logs, n):
 def test_window_and_card(stores):
     logs, d = stores
     d.touch_request("Bob", "Email Bob about the lease")
-    d.record_result("Bob", "Sent.\nALIASES: lease, landlord")
+    d.record_result("Bob", "Sent.\nALIASES: lease, landlord", grounding=["my landlord Bob"])
     _fill(logs, 100)
     prompt = agent_mod.ExecutionAgent("Bob", history_window=40).build_system_prompt_with_history()
     assert "First task: Email Bob about the lease" in prompt and "Aliases: lease, landlord" in prompt

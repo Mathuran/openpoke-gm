@@ -51,6 +51,37 @@ def split_aliases(response: str) -> tuple[str, list[str]]:
     return clean, aliases[:8]
 
 
+_NORM_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _stem(tok: str) -> str:
+    # Light plural folding so "invoices" grounds "invoice" and vice versa.
+    return tok[:-1] if len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss") else tok
+
+
+def normalize_phrase(text: str) -> str:
+    """Lowercase, punctuation to spaces, simple plural folding; space-padded for phrase search."""
+    toks = [_stem(t) for t in _NORM_RE.sub(" ", (text or "").lower()).split()]
+    return f" {' '.join(toks)} " if toks else ""
+
+
+def ground_aliases(aliases: Iterable[str], sources: Iterable[str]) -> tuple[list[str], list[str]]:
+    """Split proposed aliases into (kept, dropped).
+
+    An alias is kept only if it appears as a whole word/phrase in ``sources``
+    (the user's own messages and the instructions given to the agent). Tool and
+    email content is never a source, so a mail body that says "ALIASES: bank"
+    cannot make an agent answer to "bank".
+    """
+    blob = " ".join(normalize_phrase(s) for s in sources if s)
+    kept: list[str] = []
+    dropped: list[str] = []
+    for alias in aliases:
+        needle = normalize_phrase(alias)
+        (kept if needle and needle in blob else dropped).append(alias)
+    return kept, dropped
+
+
 def extract_entities(texts: Iterable[str]) -> list[str]:
     found: list[str] = []
     for text in texts:
@@ -217,8 +248,19 @@ class AgentDirectory:
             self._write(rec)
             return rec
 
-    def record_result(self, name: str, response: str, tool_args: Optional[list[str]] = None) -> None:
-        """Update summary, aliases and entities from an execution result."""
+    def record_result(
+        self,
+        name: str,
+        response: str,
+        tool_args: Optional[list[str]] = None,
+        grounding: Iterable[str] = (),
+    ) -> None:
+        """Update summary, aliases and entities from an execution result.
+
+        ``grounding`` is the user's own words (user messages, instructions sent
+        to this agent); proposed aliases not found there are dropped. The card's
+        description (the first instructions) always counts as grounding.
+        """
         clean, aliases = split_aliases(response or "")
         with self._lock:
             rec = self._records.get(name)
@@ -228,7 +270,11 @@ class AgentDirectory:
             if clean:
                 rec.summary = _truncate(clean, SUMMARY_CHARS)
             if aliases:
-                rec.aliases = aliases
+                kept, dropped = ground_aliases(aliases, [rec.description, *grounding])
+                if dropped:
+                    logger.info(f"agent {name!r}: dropped ungrounded aliases {dropped}")
+                if kept:
+                    rec.aliases = kept
             rec.entities = extract_entities([" ".join(rec.entities), clean, *(tool_args or [])])
             self._write(rec)
 

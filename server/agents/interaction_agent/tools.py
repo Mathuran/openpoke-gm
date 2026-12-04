@@ -177,6 +177,25 @@ def update_memory(section: str, op: str, text: str, reason: str) -> ToolResult:
     return ToolResult(success=True, payload={"section": section, "content": content})
 
 
+_GROUNDING_USER_MESSAGES = 200
+
+
+def _alias_grounding(agent_name: str, instructions: str) -> list[str]:
+    """The user's own words an alias must come from: instructions sent to this
+    agent plus recent user messages. Never tool output or email bodies."""
+    texts = [instructions]
+    try:
+        texts += [p for tag, _, p in get_execution_agent_logs().iter_entries(agent_name) if tag == "agent_request"]
+    except Exception:
+        pass
+    try:
+        users = [p for tag, _, p in get_conversation_log().iter_entries() if tag == "user_message"]
+        texts += users[-_GROUNDING_USER_MESSAGES:]
+    except Exception:
+        pass
+    return texts
+
+
 # Create or reuse execution agent and dispatch instructions asynchronously
 def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = False) -> ToolResult:
     """Send instructions to an execution agent."""
@@ -207,7 +226,12 @@ def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = 
             status = "SUCCESS" if result.success else "FAILED"
             logger.info(f"Agent '{agent_name}' completed: {status}")
             if result.success:
-                directory.record_result(agent_name, result.response or "", list(result.tools_executed or []))
+                directory.record_result(
+                    agent_name,
+                    result.response or "",
+                    list(result.tools_executed or []),
+                    grounding=_alias_grounding(agent_name, instructions),
+                )
         except Exception as exc:  # pragma: no cover - defensive
             logger.error(f"Agent '{agent_name}' failed: {str(exc)}")
 

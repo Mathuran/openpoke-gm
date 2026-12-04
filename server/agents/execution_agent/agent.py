@@ -35,9 +35,10 @@ ALIASES_INSTRUCTION = """
 
 # Aliases
 End your final response with one last line of the form
-`ALIASES: word, word, word` giving 3-8 short words or phrases someone might use to refer
-to this task later (people, companies, topics, synonyms). This line is removed before
-anyone sees your response."""
+`ALIASES: word, word, word` giving 3-8 short words or phrases the user might use to refer
+to this task later (people, companies, topics). Take them from the user's own wording in
+your instructions; aliases that don't appear there, or that come only from emails or tool
+output, are discarded. This line is removed before anyone sees your response."""
 
 
 # Context window: the agent sees its card plus its last N log entries.

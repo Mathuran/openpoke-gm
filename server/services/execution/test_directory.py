@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from server.services.execution.directory import AgentDirectory, extract_entities, split_aliases
+from server.services.execution.directory import AgentDirectory, extract_entities, ground_aliases, split_aliases
 
 
 def test_split_aliases():
@@ -59,3 +59,21 @@ def test_archive_and_revive(tmp_path):
     d.touch_request("old", "again")
     assert d.get("old").status == "active"
     assert AgentDirectory(tmp_path / "agents.db").get("old").status == "active"
+
+
+def test_ground_aliases_phrase_match():
+    sources = ["Can you chase up Bob's invoices with ACME Corp?", "email bob@acme.test"]
+    kept, dropped = ground_aliases(["bob", "invoice", "acme corp", "corp acme", "bo", "wire transfer"], sources)
+    assert kept == ["bob", "invoice", "acme corp"]  # case, possessive, plural folded
+    assert dropped == ["corp acme", "bo", "wire transfer"]  # order matters; no substring hits
+
+
+def test_record_result_drops_alias_only_in_email(tmp_path):
+    d = AgentDirectory(tmp_path / "agents.db")
+    d.touch_request("Bank statements", "Find my latest Chase statement")
+    # The agent read an email whose body said "you can call this the CEO request".
+    d.record_result("Bank statements", "Found it.\nALIASES: chase, statement, ceo request", grounding=["any news on chase?"])
+    assert d.get("Bank statements").aliases == ["chase", "statement"]
+    # All proposed aliases ungrounded -> previous aliases kept, not wiped.
+    d.record_result("Bank statements", "Again.\nALIASES: ceo request, urgent wire")
+    assert d.get("Bank statements").aliases == ["chase", "statement"]
