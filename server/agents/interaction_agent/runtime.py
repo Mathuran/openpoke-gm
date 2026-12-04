@@ -2,6 +2,7 @@
 
 import inspect
 import json
+import re
 from dataclasses import dataclass, field
 from html import escape
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set
@@ -544,4 +545,26 @@ class InteractionAgentRuntime:
         if summary.user_messages:
             return summary.user_messages[-1]
 
-        return summary.last_assistant_text
+        return unwrap_leaked_tool_call(summary.last_assistant_text)
+
+
+_LEAKED_CALL = re.compile(r"^\s*send_message_to_user\s*[:(]\s*(.*?)\s*\)?\s*$", re.DOTALL)
+
+
+def unwrap_leaked_tool_call(text: str) -> str:
+    """If the model wrote `send_message_to_user: "hi"` or `send_message_to_user({"message": "hi"})` as plain text,
+    return just the message so tool names never reach the user."""
+
+    match = _LEAKED_CALL.match(text or "")
+    if not match:
+        return text
+    body = match.group(1)
+    try:
+        value = json.loads(body)
+        if isinstance(value, dict):
+            value = value.get("message", "")
+        if isinstance(value, str):
+            return value
+    except ValueError:
+        pass
+    return body.strip().strip('"')
