@@ -272,11 +272,13 @@ class Bench:
         action: Callable[[], Awaitable[Any]],
         *,
         label: str = "",
-        settle: float = 0.4,
+        settle: Optional[float] = None,
         timeout: float = 300.0,
     ) -> Turn:
         """Run `action`, then wait until all LLM calls, execution agents and log writes have gone quiet."""
 
+        # Quiet time that ends a turn. 0.4 s for real runs; the stub profile lowers it (its calls return in ~50 ms).
+        settle = float(os.environ.get("OPENPOKE_BENCH_SETTLE", "0.4")) if settle is None else settle
         mark, events_mark, audit_mark = self.meter.mark(), len(_EVENTS), len(self.mock.audit)
         t0 = time.monotonic()
         mode_before, runaway = self._mode, False

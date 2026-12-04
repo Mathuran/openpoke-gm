@@ -1,12 +1,16 @@
 # Working in this repo
 
+## Setup and offline checks
+
+`./scripts/setup.sh` (the cloud environment runs it) installs everything: `.venv` with the app and test dependencies, `web/` packages, `.env`, and it puts `.venv/bin` on `PATH` in cloud/CI shells. It ends by checking that the tests collect and the benchmark CLI starts. Do not `pip install` into the system Python; if `python -c "import fastapi"` fails, run `./scripts/setup.sh` (about 15 s). Do not poll for other processes with `pgrep -f` loops; run commands in the foreground (or `run_in_background`) and wait for them.
+
 ## Benchmarks: spend money last
 
 `benchmarks/` measures OpenPoke with real LLM calls. Every paid call comes out of one OpenRouter balance that we do **not** top up, so follow the ladder below and stop at the first rung that answers the question.
 
 | Step | Command | Cost | Use it for |
 |---|---|---|---|
-| 1. Offline | `python -m pytest benchmarks -q` and `python -m benchmarks.run --profile stub` | $0 | Any change to the harness, scenarios, detectors or reports. Always do this first. |
+| 1. Offline | `./scripts/check.sh` (all tests in parallel, including an end-to-end stub benchmark; about 1 min). Before a paid run add `--full` (also runs the default-size stub profile; about 3 more min) | $0 | Any change to the harness, scenarios, detectors or reports. Always do this first. |
 | 2. Plan | `python -m benchmarks.run plan` | $0 | Estimated calls, time and cost before a paid run; flags redundant scenarios. |
 | 3. Haiku | `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2` | about $0.50 a full run | The default for every real run: checking a scorer fix, trying an OpenPoke change, regression checks. |
 | 4. Sonnet | see "Sonnet runs" | about $8 to $12 for the whole slice | **Only** the final benchmark of the improved OpenPoke, compared with the baseline. Never for debugging or iteration. |
@@ -55,4 +59,4 @@ curl -s -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api
 
 The baseline of the original OpenPoke (before the agent-directory, ranker, inbox and memory work) is frozen on the `reference/openpoke-baseline-2026-12-04` branch (pre-benchmark commit `bb05877` plus env-gated benchmark hooks): its report is `benchmarks/reports/openpoke-baseline-2026-12-04.html` with raw results in `benchmarks/reports/data/` (Haiku 5.5 and Sonnet 5.5). `main` has the improvements. The final benchmark of `main` uses the same suites and repeats as the baseline so the comparison is like for like; diff its `results.json` against the files in `benchmarks/reports/data/`.
 
-The only benchmark hooks in `server/` are env-gated no-ops (LLM metering, `OPENROUTER_BASE_URL`, `OPENPOKE_*_MODEL`, `OPENPOKE_DATA_DIR`). New on-disk state must use `data_dir()` from `server/config.py`, never a hard-coded path, or the benchmark would touch real data. If OpenPoke's turn plumbing changes (inbox, batching, execution agents), re-run `python -m pytest benchmarks -q` (free): it catches harness patches that no longer fit.
+The only benchmark hooks in `server/` are env-gated no-ops (LLM metering, `OPENROUTER_BASE_URL`, `OPENPOKE_*_MODEL`, `OPENPOKE_DATA_DIR`). New on-disk state must use `data_dir()` from `server/config.py`, never a hard-coded path, or the benchmark would touch real data. If OpenPoke's turn plumbing changes (inbox, batching, execution agents), re-run `./scripts/check.sh` (free): it catches harness patches that no longer fit.
