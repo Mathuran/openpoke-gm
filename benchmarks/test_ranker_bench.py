@@ -172,3 +172,168 @@ def test_working_set_uses_fewer_tokens_at_scale():
     records, _ = rb.build_roster(1000)
     old, new = rb.prompt_tokens(records)
     assert new < old
+
+
+# --- Jev row ---------------------------------------------------------------------------------------
+
+import asyncio  # noqa: E402
+
+import httpx  # noqa: E402
+
+from server.services.execution import ranker  # noqa: E402
+from server.services.models import jev  # noqa: E402
+
+
+def _reply(probs, cost=0.0001):
+    return httpx.Response(200, json={"answers": {"q": {"type": "choice", "probabilities": probs}}, "usage": {"cost": cost}},
+                          request=httpx.Request("POST", jev.DECISIONS_URL))
+
+
+@pytest.fixture
+def fake_jev(monkeypatch):
+    """An oracle Jev: puts 0.9 on the query's expected agent (or NEW). ``behaviour`` can break it."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.delenv("OPENPOKE_JEV", raising=False)
+    expected: dict = {}
+    behaviour = {"mode": "ok", "calls": 0}
+
+    async def post(self, url, json=None, headers=None, **kw):
+        behaviour["calls"] += 1
+        if behaviour["mode"] == "timeout":
+            raise httpx.ReadTimeout("slow")
+        if behaviour["mode"] == "http500":
+            return httpx.Response(500, json={}, request=httpx.Request("POST", url))
+        options = json["questions"]["q"]["criteria"]
+        want = expected.get(json["state"])
+        probs = {name: 0.0 for name in options}
+        probs[want if want in options else "NEW"] = 0.9
+        return _reply(probs)
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    return expected, behaviour
+
+
+def _setup(fake, n=200):
+    expected, behaviour = fake
+    records, queries = rb.build_roster(n)
+    texts = [q["text"] for q in queries]
+    queries = [q for q in queries if texts.count(q["text"]) == 1]  # two paraphrases can share a text; the oracle is keyed by text
+    expected.update({q["text"]: q["expected"] for q in queries})
+    return records, queries, behaviour
+
+
+def test_percentile_nearest_rank():
+    assert rb.percentile([], 50) == 0.0
+    assert rb.percentile([5.0], 95) == 5.0
+    assert rb.percentile(list(range(1, 101)), 50) == 50 and rb.percentile(list(range(1, 101)), 95) == 95
+
+
+def test_meter_records_ok_error_and_timeout_calls(fake_jev):
+    records, queries, behaviour = _setup(fake_jev, 50)
+    meter = rb.JevMeter()
+    q = next(x for x in queries if x["kind"] == "exact")
+    with meter.attach():
+        asyncio.run(jev.choose("hello", "pick", {"A": "a", "NEW": "n"}))
+        behaviour["mode"] = "http500"
+        asyncio.run(jev.choose("hello", "pick", {"A": "a"}))
+        behaviour["mode"] = "timeout"
+        asyncio.run(jev.choose("hello", "pick", {"A": "a"}))
+    assert [c["outcome"] for c in meter.calls] == ["ok", "http_500", "timeout"]
+    assert meter.calls[0]["cost"] == pytest.approx(0.0001) and meter.spent == pytest.approx(0.0001)
+    assert httpx.AsyncClient.post is not None and q  # patched back by the fixture's monkeypatch teardown
+
+
+def test_jev_oracle_gets_every_query_right_and_stats_add_up(fake_jev):
+    records, queries, _ = _setup(fake_jev, 50)
+    meter = rb.JevMeter()
+    original = ranker.JEV_SKIP_MIN_SCORE
+    ranker.JEV_SKIP_MIN_SCORE = float("inf")  # no skip: every query asks Jev
+    try:
+        with meter.attach():
+            res = asyncio.run(rb.evaluate_jev(records, queries, meter, max_usd=1.0))
+    finally:
+        ranker.JEV_SKIP_MIN_SCORE = original
+    h = rb.jev_hits(res)
+    assert all(h["@8"]) and all(h["top1"]) and all(h["NEW correct"])
+    assert len(h["@8"]) >= 55 and len(h["@8 paraphrase"]) >= 27
+    assert len(h["NEW correct unrelated"]) == 10 and len(h["NEW correct near-miss"]) == 10
+    assert res["stats"]["jev_asked"] == len(queries) and res["stats"]["jev_skipped_decisive"] == 0
+    assert len(meter.calls) == len(queries) and not any(x["fallback"] for x in res["queries"])
+
+
+def test_r8_skip_is_counted_and_a_skipped_new_query_is_a_false_match(fake_jev, monkeypatch):
+    records, queries, _ = _setup(fake_jev, 50)
+    meter = rb.JevMeter()
+    with meter.attach():
+        res = asyncio.run(rb.evaluate_jev(records, queries, meter, max_usd=1.0))
+    skipped = [x for x in res["queries"] if x["skipped"]]
+    assert skipped, "at N=50 BM25 is decisive for some exact queries (person and city both match)"
+    assert res["stats"]["jev_skipped_decisive"] == len(skipped)
+    assert len(meter.calls) == res["stats"]["jev_asked"]  # a skipped query makes no HTTP call
+    # force every query to look decisive: Jev never runs, so no NEW query can be recognised
+    monkeypatch.setattr(ranker, "JEV_SKIP_MIN_SCORE", 0.0)
+    monkeypatch.setattr(ranker, "JEV_SKIP_RATIO", 0.0)
+    meter2 = rb.JevMeter()
+    with meter2.attach():
+        res2 = asyncio.run(rb.evaluate_jev(records, queries, meter2, max_usd=1.0))
+    assert not meter2.calls and all(x["skipped"] for x in res2["queries"])
+    assert not any(rb.jev_hits(res2)["NEW correct"])
+
+
+def test_failed_jev_falls_back_to_stage1_and_is_counted(fake_jev):
+    records, queries, behaviour = _setup(fake_jev, 50)
+    behaviour["mode"] = "timeout"
+    meter = rb.JevMeter()
+    original = ranker.JEV_SKIP_MIN_SCORE
+    ranker.JEV_SKIP_MIN_SCORE = float("inf")
+    try:
+        with meter.attach():
+            res = asyncio.run(rb.evaluate_jev(records, queries, meter, max_usd=1.0))
+    finally:
+        ranker.JEV_SKIP_MIN_SCORE = original
+    assert all(x["fallback"] and not x["used_jev"] for x in res["queries"])
+    assert all(c["outcome"] == "timeout" for c in meter.calls)
+    base = rb.stage1_hits(records, queries)
+    assert rb.jev_hits(res)["@8"] == base["@8"]  # same as stage 1 alone
+    assert rb.jev_hits(res)["NEW correct"] == base["NEW correct"]
+
+
+def test_spend_cap_stops_the_run(fake_jev):
+    records, queries, _ = _setup(fake_jev, 50)
+    meter = rb.JevMeter()
+    original = ranker.JEV_SKIP_MIN_SCORE
+    ranker.JEV_SKIP_MIN_SCORE = float("inf")
+    try:
+        with meter.attach(), pytest.raises(rb.SpendCapReached):
+            asyncio.run(rb.evaluate_jev(records, queries, meter, max_usd=0.0003))  # three calls at $0.0001
+    finally:
+        ranker.JEV_SKIP_MIN_SCORE = original
+    assert len(meter.calls) == 3
+
+
+def test_run_jev_refuses_when_jev_is_unavailable(monkeypatch):
+    monkeypatch.setenv("OPENPOKE_JEV", "off")
+    with pytest.raises(SystemExit):
+        rb.run_jev(None, 0.1)
+
+
+def test_run_jev_end_to_end_with_blind_texts_renders_and_pairs(fake_jev, monkeypatch):
+    expected, _ = fake_jev
+    monkeypatch.setattr(rb, "SIZES", (50,))
+    blind = {"author_model": "test-model", "path": "x/blind.json",
+             "paraphrases": {t["key"]: f"how is the thing for {t['person']} going, in {t['city']}-ish terms" for t in rb.paraphrase_targets((50,))}}
+    for n_queries in (rb.build_roster(50, paraphrases=blind["paraphrases"])[1], rb.build_roster(50)[1]):
+        expected.update({q["text"]: q["expected"] for q in n_queries})
+    results = rb.run(blind)
+    data = rb.run_jev(blind, max_usd=1.0)
+    assert set(data["sizes"]) == {"50"} and data["meta"]["http_calls"] > 0
+    assert data["meta"]["spent_usd"] == pytest.approx(data["meta"]["http_calls"] * 0.0001)
+    assert len(data["sizes"]["50"]["jev"]["same_author_paraphrases"]) == 30
+    rb.check_jev_matches(results, data)
+    text = rb.jev_markdown(results, data)
+    for needle in (rb.JEV_RANKER, rb.JEV_NO_SKIP, "McNemar", "only Jev right", "same-author", "R8 skipped Jev"):
+        assert needle in text
+    # a different query set must be refused, not silently paired
+    data["sizes"]["50"]["jev"]["queries"][0]["text"] = "something else"
+    with pytest.raises(SystemExit):
+        rb.check_jev_matches(results, data)

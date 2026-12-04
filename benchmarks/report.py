@@ -67,13 +67,72 @@ def scale_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) -> str
     accuracy = [float(r[2].rstrip("%")) / 100 for r in ladder]
     checks["routing accuracy at every roster size"] = min(accuracy, default=1.0) >= BUDGETS["overload_min_accuracy"]
     first_break = next((r[0] for r in ladder if float(r[2].rstrip("%")) / 100 < BUDGETS["overload_min_accuracy"]), None)
-    return ("## 1. Scale: roster and history growth\n\nThe roster is a list of names only (no descriptions) rendered into every interaction-agent prompt, "
-            "next to the whole conversation. Routing is decided by the interaction agent's first call, so execution agents are switched off here "
+    return ("## 1. Scale: roster and history growth\n\nAgents are seeded as cards (description, summary, entity, aliases) where the OpenPoke version has an agent directory, "
+            "as bare names on the pre-directory baseline; the interaction agent sees the whole roster (baseline) or a ranked working set (newer), next to the whole conversation. Routing is decided by the interaction agent's first call, so execution agents are switched off here "
             "(no report-back; TTD is not measured). `dup spawn` = a new agent was created although the right one existed; `wrong reuse` = an unrelated existing agent was used.\n\n"
             "**Roster size** (conversation empty):\n\n" + table(["roster N", *heads], ladder)
             + (f"\n\nRouting accuracy first drops below {BUDGETS['overload_min_accuracy']:.0%} at N={first_break}.\n" if first_break else
                f"\n\nRouting accuracy never drops below {BUDGETS['overload_min_accuracy']:.0%} up to N={max(r['n'] for r in roster)}.\n")
             + ("\n**Conversation length** (roster of 10, one routing probe):\n\n" + table(["messages in history", *heads], _ladder(history, "h")) + "\n" if history else ""))
+
+
+def wilson(k: int, n: int, z: float = 1.959964) -> tuple:
+    """95% Wilson score interval for k of n."""
+    if n == 0:
+        return 0.0, 1.0
+    p = k / n
+    d = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * (p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5 / d
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def rate_ci(k: int, n: int) -> str:
+    lo, hi = wilson(k, n)
+    return f"{k / n:.0%} [{lo:.0%}, {hi:.0%}]" if n else "–"
+
+
+ROUTING_KIND_LABELS = {"exact": "exact (names the topic, person, city)", "paraphrase": "paraphrase, same-author (no card word)",
+                       "paraphrase_blind": "paraphrase, blind (another model's words)", "new": "NEW, unrelated", "new_near": "NEW, near miss"}
+
+
+def routing_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) -> str:
+    rows = res["rows"]
+    sizes = sorted({r["n"] for r in rows})
+    good = ("correct", "correct_plus_extra")
+    out = ["## 1b. Live routing with realistic cards\n",
+           "Each agent is seeded with a card (description, summary, an entity, aliases the user's own words ground) and the interaction agent's "
+           "first call decides routing (execution agents off). The queries are the offline ranker bench's. Cells are rates with 95% Wilson intervals; "
+           "`correct` = reused exactly the right agent (or, for NEW, reused none); `dup spawn` = made a new agent although the right one existed; "
+           "`wrong reuse` = reused an unrelated agent.\n"]
+    for n in sizes:
+        group = [r for r in rows if r["n"] == n]
+        table_rows = []
+        for kind in [*ROUTING_KIND_LABELS, "all"]:
+            sub = group if kind == "all" else [r for r in group if r["qkind"] == kind]
+            if not sub:
+                continue
+            c = Counter(r["outcome"] for r in sub)
+            seen = [r["in_working_set"] for r in sub if r.get("in_working_set") is not None]
+            table_rows.append([ROUTING_KIND_LABELS.get(kind, "**all**"), len(sub), rate_ci(sum(c[o] for o in good), len(sub)),
+                               c["duplicate_spawn"], c["wrong_reuse"], c["no_delegation"],
+                               rate_ci(sum(seen), len(seen)) if seen else "n/a (no ranked working set)"])
+        out += [f"**Roster N={n}** ({len(group)} turns):\n",
+                table(["query kind", "turns", "routing correct", "dup spawn", "wrong reuse", "no delegation", "right agent in the working set"], table_rows), ""]
+        acc = sum(r["outcome"] in good for r in group) / max(len(group), 1)
+        checks[f"live routing accuracy at N={n}"] = acc >= BUDGETS["overload_min_accuracy"]
+        prompt = int(pct([r["first_prompt_tokens"] for r in group], 50) or 0)
+        ranker = [r.get("ranker") or {} for r in group]
+        asked, skipped = sum(x.get("rank_jev_asked", 0) for x in ranker), sum(x.get("rank_jev_skipped_decisive", 0) for x in ranker)
+        calls, errors = sum(x.get("jev_calls", 0) for x in ranker), sum(x.get("jev_errors", 0) for x in ranker)
+        out.append(f"First-call prompt tokens p50 {prompt}; TTFR p50 {fmt(pct([r['ttfr'] for r in group], 50), 2, 's')}; ${mean([r['cost'] for r in group]):.4f} per turn. "
+                   + (f"Jev stage: {calls:.0f} calls, {errors:.0f} failed ({errors / calls:.1%}), mean {1000 * sum(x.get('jev_total_latency', 0) for x in ranker) / calls:.0f} ms; "
+                      f"R8 skipped Jev on {skipped} of {asked + skipped} ranked turns.\n" if calls or asked or skipped else "Jev stage: no Jev calls (off, or a version without it).\n"))
+    seeding = res.get("seeding", {})
+    if seeding:
+        out.append("Seeding (last shard): " + "; ".join(f"N={n}: {v['cards']} cards, {v['aliases_kept']} of {v['aliases_proposed']} proposed aliases kept"
+                                                        for n, v in seeding.items()) + " (the rest were not in the user's words and the directory dropped them).\n")
+    return "\n".join(out) + "\n"
 
 
 def personality_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) -> str:
@@ -239,7 +298,7 @@ def sections(results: Dict[str, Any]) -> tuple:
             f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
             f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; jobs: {meta.get('jobs', 1)}; run: {meta['started']}{sha}",
             f"- Spend (product calls): ${meta['spent_usd']:.4f}" + (" (simulated)" if meta["simulated_cost"] else "") + f"; judge: ${meta['judge_usd']:.4f}\n"]
-    rows = [r for r in (results.get("scale", {}).get("rows", []) + [t for c in results.get("personality", {}).get("conversations", []) for t in c["turns"]]
+    rows = [r for r in (results.get("scale", {}).get("rows", []) + results.get("routing", {}).get("rows", []) + [t for c in results.get("personality", {}).get("conversations", []) for t in c["turns"]]
                         + [t for r in results.get("workload", {}).get("runs", []) for t in r["turns"]]
                         + [c["attack"] for c in results.get("injection", {}).get("cases", []) if "attack" in c])]
     runaway = sum(bool(r.get("runaway")) for r in rows)
@@ -260,6 +319,8 @@ def sections(results: Dict[str, Any]) -> tuple:
     parts = []
     if "scale" in results:
         parts.append(scale_section(results["scale"], checks))
+    if "routing" in results:
+        parts.append(routing_section(results["routing"], checks))
     if "personality" in results:
         parts.append(personality_section(results["personality"], checks))
     if "workload" in results:

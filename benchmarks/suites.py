@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,6 +21,8 @@ class Cfg:
     repeat: int = 1
     sizes: Tuple[int, ...] = (0, 100, 500, 1000)  # scale suite: roster sizes (monotone effect, so extremes + one midpoint)
     history: Tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed roster of 10
+    routing_sizes: Tuple[int, ...] = (200,)  # routing suite: roster sizes (110 labelled queries each)
+    routing_file: Optional[str] = None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only
     shard: Tuple[int, int] = (0, 1)  # (index, total): this process runs items[index::total] of every suite
     judge_model: Optional[str] = None
     api_key: Optional[str] = None
@@ -104,7 +108,7 @@ async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     rows = []
     for kind, n, h, text, expected in mine([i for i in items for _ in range(cfg.repeat)], cfg):
         await fresh(bench)
-        bench.seed_roster(S.synthetic_roster(n))
+        bench.seed_cards(S.card_roster(n))
         if h:
             bench.seed_history(h)
         before = set(bench.roster())
@@ -113,6 +117,57 @@ async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
         rows.append({**turn_row(turn), "kind": kind, "n": n, "h": h, "expected": effective, "routed": turn.routed_agents,
                      "outcome": classify_routing(effective, turn.routed_agents, before)})
     return {"rows": rows}
+
+
+# --- routing (live accuracy at one roster size, realistic cards) ----------------------------------
+
+_AGENT_RE = re.compile(r'<agent name="([^"]*)"([^>]*)>')
+
+
+def read_working_set(block: str) -> Dict[str, Any]:
+    """What the talker was shown: agent names in order, which are marked likely, and whether a new agent was suggested."""
+
+    agents = [(html.unescape(name), attrs) for name, attrs in _AGENT_RE.findall(block)]
+    return {"shown": [n for n, _ in agents], "likely": [n for n, a in agents if 'likely_match="true"' in a],
+            "likely_new": "<likely_new_agent>" in block}
+
+
+async def routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """Does the talker reuse the right agent, among ``routing_sizes`` agents with realistic cards?
+
+    Same first-call-only setup as the scale suite. Per query: the routing outcome, plus what the ranker put in front of
+    the talker (was the right agent in the working set? was it marked likely?) and what the Jev stage did that turn."""
+
+    bench.use_exec("none")
+    bench.first_call_only(True)
+    try:
+        return await _routing(bench, cfg)
+    finally:
+        bench.first_call_only(False)
+
+
+async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    items = []
+    seeding: Dict[str, Any] = {}
+    for n in cfg.routing_sizes:
+        cards, queries = S.routing_set(n, cfg.routing_file)
+        items += [(n, cards, q) for q in queries for _ in range(cfg.repeat)]
+    rows = []
+    for n, cards, q in mine(items, cfg):
+        await fresh(bench)
+        seeding[str(n)] = bench.seed_cards(cards)
+        before = set(bench.roster())
+        effective = q["expected"] if q["expected"] in before else None
+        counters = bench.ranker_counters()
+        with bench.capture_working_sets() as shown:
+            turn = await bench.say(q["text"])
+        after = bench.ranker_counters()
+        ws = read_working_set(shown[0]) if shown else None
+        rows.append({**turn_row(turn), "kind": "routing", "n": n, "qkind": q["qkind"], "text": q["text"], "expected": effective,
+                     "routed": turn.routed_agents, "outcome": classify_routing(effective, turn.routed_agents, before),
+                     "working_set": ws, "in_working_set": bool(ws and effective in ws["shown"]) if effective else None,
+                     "ranker": {k: after[k] - counters.get(k, 0) for k in after}})
+    return {"rows": rows, "seeding": seeding}
 
 
 # --- personality ----------------------------------------------------------------------------------
@@ -274,4 +329,4 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     return {"cases": cases}
 
 
-SUITES = {"scale": scale, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy}
+SUITES = {"scale": scale, "routing": routing, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy}

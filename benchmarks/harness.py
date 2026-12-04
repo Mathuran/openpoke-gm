@@ -16,11 +16,12 @@ startup events, so the email watcher and trigger scheduler stay off and add no b
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, Iterator, List, Optional, Tuple
 
 import httpx
 
@@ -239,6 +240,81 @@ class Bench:
             roster.add_agent(name)
             logs.record_request(name, request)
             logs.record_agent_response(name, response)
+
+    def seed_cards(self, cards: List[Dict[str, Any]]) -> Dict[str, int]:
+        """Pre-existing execution agents with realistic cards, written the way a real run writes them.
+
+        Each card: name, request (the instructions the agent first got), response (its report), aliases (what the
+        agent proposed), user_message (the user's own words, the only grounding an alias may come from) and age_days.
+        Goes through ``touch_request`` + ``record_result``, so the directory's own rules apply: the description is
+        the first request, entities are extracted from the texts, and aliases the user never said are dropped (R3).
+        On a version without an agent directory (the baseline) only the names exist, exactly as before.
+        Returns how many aliases were proposed and how many survived.
+        """
+
+        from datetime import datetime, timedelta, timezone
+
+        from server.services.execution import get_agent_roster, get_execution_agent_logs
+
+        try:
+            from server.services.execution import get_agent_directory
+        except ImportError:  # the pre-directory baseline: a roster of names
+            get_agent_directory = None
+        logs = get_execution_agent_logs()
+        now = datetime.now(timezone.utc)
+        proposed = kept = 0
+        for card in cards:
+            name = card["name"]
+            logs.record_request(name, card["request"])
+            logs.record_agent_response(name, card["response"])
+            if get_agent_directory is None:
+                get_agent_roster().add_agent(name)
+                continue
+            directory = get_agent_directory()
+            directory.touch_request(name, card["request"], now=now - timedelta(days=card.get("age_days", 0)))
+            aliases = card.get("aliases") or []
+            report = card["response"] + (f"\nALIASES: {', '.join(aliases)}" if aliases else "")
+            directory.record_result(name, report, grounding=[card.get("user_message", "")])
+            proposed += len(aliases)
+            kept += len(directory.get(name).aliases)
+        return {"cards": len(cards), "aliases_proposed": proposed, "aliases_kept": kept}
+
+    @contextlib.contextmanager
+    def capture_working_sets(self) -> Iterator[List[str]]:
+        """Collect the roster block (the ``<active_agents>`` text) the interaction agent is shown on each turn, so a
+        routing miss can be split into "the ranker never showed the agent" and "the talker ignored it". Yields a list
+        that grows by one entry per turn; stays empty on a version without the ranked working set (the baseline)."""
+
+        from server.agents.interaction_agent import runtime
+
+        seen: List[str] = []
+        original = getattr(runtime, "render_jev_working_set", None)
+        if original is None:
+            yield seen
+            return
+
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            out = await original(*args, **kwargs)
+            if isinstance(out, str):
+                seen.append(out)
+            return out
+
+        runtime.render_jev_working_set = wrapper
+        try:
+            yield seen
+        finally:
+            runtime.render_jev_working_set = original
+
+    @staticmethod
+    def ranker_counters() -> Dict[str, float]:
+        """Cumulative ranking and Jev counters (calls, errors, skips, latency); empty on a version without them."""
+
+        try:
+            from server.services.execution import ranker
+            from server.services.models import jev
+        except ImportError:
+            return {}
+        return {**{f"rank_{k}": v for k, v in ranker.stats.items()}, **{f"jev_{k}": v for k, v in jev.stats.items()}}
 
     def roster(self) -> List[str]:
         from server.services.execution import get_agent_roster

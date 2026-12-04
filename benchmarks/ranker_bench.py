@@ -1,9 +1,9 @@
 """Offline routing benchmark for the agent directory ranker ($0, deterministic, no LLM).
 
-Compares two stage-1 rankers on synthetic rosters (N = 50/200/1000):
-  bm25          name + description + summary + entities
-  bm25+aliases  the same plus the aliases the execution agent wrote
-(The Jev stage needs live calls; it is measured by the paid suites, not here.)
+Compares rankers on synthetic rosters (N = 50/200/1000):
+  bm25              name + description + summary + entities
+  bm25+aliases      the same plus the aliases the execution agent wrote
+  bm25+aliases+Jev  the real two-stage ``rank_agents`` (needs live Jev calls: ``--jev``, a few cents)
 
 Metrics: recall@8 and stage-1 recall@50 overall and on the paraphrase subset, NEW
 false-match rate, ranking latency, and roster prompt tokens (old names-only list vs new
@@ -17,22 +17,31 @@ is used. The report says which.
 
     python -m benchmarks.ranker_bench                    # prints a markdown report
     python -m benchmarks.ranker_bench --same-author      # ignore the blind fixture
+    python -m benchmarks.ranker_bench --jev --max-usd 0.5   # also run the Jev stage live (paid, cents); saves its raw results
+    python -m benchmarks.ranker_bench --jev-results benchmarks/reports/data/ranker-jev-2026-12-04.json   # re-render, $0
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
+import contextlib
 import json
 import math
 import random
 import statistics
+import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
+import httpx
+
+from server.services.execution import ranker
 from server.services.execution.directory import AgentRecord
 from server.services.execution.ranker import STAGE1_K, stage1
+from server.services.models import jev
 
 NOW = datetime(2026, 12, 4, tzinfo=timezone.utc)
 K = 8
@@ -244,6 +253,7 @@ def run(blind: Optional[Dict] = None) -> Dict[int, Dict]:
             "bm25+aliases": evaluate(records, queries),
             "tokens": (old, new),
             "paraphrase_set": paraphrase_set_label(blind),
+            "blind_texts": blind["paraphrases"] if blind else None,
         }
         if blind:
             _, same = build_roster(n)
@@ -345,13 +355,328 @@ def markdown(results: Dict[int, Dict]) -> str:
     return "\n".join(lines)
 
 
+# --- Jev stage (live, paid: a few cents) ----------------------------------------------------------
+
+JEV_RANKER = "bm25+aliases+Jev"
+JEV_NO_SKIP = "bm25+aliases+Jev, no R8 skip"
+JEV_RESULTS = Path(__file__).resolve().parent / "reports" / "data" / "ranker-jev-2026-12-04.json"
+
+
+class SpendCapReached(RuntimeError):
+    pass
+
+
+class JevMeter:
+    """Records every HTTP call ``server.services.models.jev`` makes: latency, outcome and the cost OpenRouter reports.
+
+    Wraps ``httpx.AsyncClient.post`` so the real ``jev`` code (timeout, parsing, fallback) is what gets measured.
+    ``timeout`` covers both httpx's own timeout and ``rank_agents`` cancelling the call at ``jev.TIMEOUT_SECONDS``.
+    """
+
+    def __init__(self) -> None:
+        self.calls: List[Dict] = []
+
+    @property
+    def spent(self) -> float:
+        return sum(c["cost"] for c in self.calls)
+
+    @contextlib.contextmanager
+    def attach(self) -> Iterator["JevMeter"]:
+        original = httpx.AsyncClient.post
+        meter = self
+
+        async def post(client, *args, **kwargs):
+            t0 = time.perf_counter()
+            outcome, cost = "error", 0.0
+            try:
+                resp = await original(client, *args, **kwargs)
+                if resp.status_code >= 400:
+                    outcome = f"http_{resp.status_code}"
+                else:
+                    outcome = "ok"
+                    try:
+                        cost = float((resp.json().get("usage") or {}).get("cost") or 0.0)
+                    except Exception:
+                        pass
+                return resp
+            except (asyncio.CancelledError, httpx.TimeoutException):
+                outcome = "timeout"
+                raise
+            finally:
+                meter.calls.append({"ms": (time.perf_counter() - t0) * 1000, "outcome": outcome, "cost": cost})
+
+        httpx.AsyncClient.post = post
+        try:
+            yield self
+        finally:
+            httpx.AsyncClient.post = original
+
+
+def percentile(values: List[float], p: float) -> float:
+    """Nearest-rank percentile; 0.0 for no values."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, max(0, math.ceil(p / 100 * len(ordered)) - 1))]
+
+
+async def _rank_once(records: List[AgentRecord], q: Dict, meter: JevMeter) -> Dict:
+    """One query through the real ``rank_agents``; what happened, as a JSON-able dict."""
+    before = len(meter.calls)
+    t0 = time.perf_counter()
+    ranking = await ranker.rank_agents(records, q["text"], NOW, k=K, use_jev=True)
+    ms = (time.perf_counter() - t0) * 1000
+    names = [r.name for r, _ in ranking]
+    asked = bool(ranking) and not ranking.skipped_jev
+    rec = {"text": q["text"], "kind": q["kind"], "near_miss": bool(q.get("near_miss")), "ms": ms,
+           "skipped": ranking.skipped_jev, "used_jev": ranking.used_jev, "fallback": asked and not ranking.used_jev,
+           "jev_calls": len(meter.calls) - before, "likely": list(ranking.likely), "likely_new": ranking.likely_new,
+           "p_new": ranking.p_new}
+    if q["kind"] == "new":
+        top_score = ranking[0][1] if ranking else 0.0
+        if ranking.used_jev:  # the pipeline's pick is an agent unless NEW has at least as much probability
+            rec["new_false"] = top_score > (ranking.p_new or 0.0)
+        elif ranking.skipped_jev:  # BM25 was decisive: the leader is the pick, Jev never gets to say NEW
+            rec["new_false"] = True
+        else:  # Jev failed: back to the stage-1 score threshold, like the bm25 rows
+            rec["new_false"] = top_score >= NEW_SCORE_THRESHOLD
+        rec["hint_false"] = bool(ranking.likely)  # the talker is told "likely match: X" for a request that is new
+    else:
+        rec["hit8"] = q["expected"] in names[:K]
+        rec["top1"] = bool(names) and names[0] == q["expected"]
+        rec["hint"] = bool(ranking.likely)
+        rec["hint_right"] = q["expected"] in ranking.likely
+    return rec
+
+
+async def evaluate_jev(records: List[AgentRecord], queries: List[Dict], meter: JevMeter, max_usd: float,
+                       cache: Optional[Dict[str, Dict]] = None) -> Dict:
+    """Run the real two-stage ranker on every query, sequentially (clean latency). ``cache`` (keyed by text and
+    expected agent, since two paraphrases can share a text) lets two query sets that share most queries reuse
+    calls. Stops with SpendCapReached once the cap is spent."""
+    cache = {} if cache is None else cache
+    start_stats = dict(ranker.stats)
+    start_calls = len(meter.calls)
+    out = []
+    for q in queries:
+        key = f"{q['text']}\x00{q['expected']}"
+        if key not in cache:
+            if meter.spent >= max_usd:
+                raise SpendCapReached(f"Jev spend reached the ${max_usd:.2f} cap after {len(meter.calls)} calls")
+            cache[key] = await _rank_once(records, q, meter)
+        out.append({**cache[key], "kind": q["kind"], "near_miss": bool(q.get("near_miss"))})
+    delta = {k: ranker.stats[k] - start_stats[k] for k in ranker.stats}
+    return {"queries": out, "stats": delta, "calls": meter.calls[start_calls:]}
+
+
+def jev_hits(res: Dict) -> Dict[str, List[bool]]:
+    """Per-query outcomes of an ``evaluate_jev`` result, in the same shape the bm25 rows use (True = right)."""
+    q = res["queries"]
+    routed = [x for x in q if x["kind"] != "new"]
+    new = [x for x in q if x["kind"] == "new"]
+    return {"@8": [x["hit8"] for x in routed],
+            "@8 paraphrase": [x["hit8"] for x in routed if x["kind"] == "paraphrase"],
+            "top1": [x["top1"] for x in routed],
+            "NEW correct": [not x["new_false"] for x in new],
+            "NEW correct near-miss": [not x["new_false"] for x in new if x["near_miss"]],
+            "NEW correct unrelated": [not x["new_false"] for x in new if not x["near_miss"]]}
+
+
+def stage1_hits(records: List[AgentRecord], queries: List[Dict]) -> Dict[str, List[bool]]:
+    """The bm25+aliases counterpart of ``jev_hits`` (stage 1 only, score threshold for NEW)."""
+    hit8, top1, hit8_para = [], [], []
+    new_all, new_near, new_unrel = [], [], []
+    for q in queries:
+        ranked = stage1(records, q["text"], NOW, k=STAGE1_K)
+        names = [r.name for r, _ in ranked]
+        if q["kind"] == "new":
+            correct = not (bool(ranked) and ranked[0][1] >= NEW_SCORE_THRESHOLD)
+            new_all.append(correct)
+            (new_near if q.get("near_miss") else new_unrel).append(correct)
+            continue
+        hit = q["expected"] in names[:K]
+        hit8.append(hit)
+        top1.append(bool(names) and names[0] == q["expected"])
+        if q["kind"] == "paraphrase":
+            hit8_para.append(hit)
+    return {"@8": hit8, "@8 paraphrase": hit8_para, "top1": top1, "NEW correct": new_all,
+            "NEW correct near-miss": new_near, "NEW correct unrelated": new_unrel}
+
+
+def run_jev(blind: Optional[Dict], max_usd: float) -> Dict:
+    """Live: both Jev variants (with and without the R8 skip) on every roster size and, if ``blind`` is
+    given, also on the same-author paraphrases. Returns raw, JSON-able results plus the real spend."""
+    if not jev.available():
+        raise SystemExit("Jev is unavailable (no OPENROUTER_API_KEY, or OPENPOKE_JEV=off): refusing to report numbers "
+                         "that would silently be stage 1 only")
+    meter = JevMeter()
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    sizes: Dict[str, Dict] = {}
+    original_min = ranker.JEV_SKIP_MIN_SCORE
+    with meter.attach():
+        for n in SIZES:
+            records, queries = build_roster(n, paraphrases=blind["paraphrases"] if blind else None)
+            same_para = [q for q in build_roster(n)[1] if q["kind"] == "paraphrase"] if blind else []
+            entry: Dict = {}
+            for name, min_score in (("jev", original_min), ("jev_no_skip", float("inf"))):
+                ranker.JEV_SKIP_MIN_SCORE = min_score  # inf: bm25_decisive is never true, so Jev answers every query
+                try:
+                    cache: Dict[str, Dict] = {}
+                    entry[name] = asyncio.run(evaluate_jev(records, queries, meter, max_usd, cache))
+                    if same_para:
+                        entry[name]["same_author_paraphrases"] = asyncio.run(
+                            evaluate_jev(records, same_para, meter, max_usd, cache))["queries"]
+                finally:
+                    ranker.JEV_SKIP_MIN_SCORE = original_min
+            sizes[str(n)] = entry
+    calls = meter.calls
+    return {"version": 1, "meta": {
+        "started": started, "jev_model": jev.MODEL, "timeout_seconds": jev.TIMEOUT_SECONDS, "max_usd": max_usd,
+        "spent_usd": meter.spent, "http_calls": len(calls), "paraphrase_set": paraphrase_set_label(blind),
+        "blind_author": blind["author_model"] if blind else None, "skip_ratio": ranker.JEV_SKIP_RATIO,
+        "skip_min_score": ranker.JEV_SKIP_MIN_SCORE, "likely_margin": ranker.LIKELY_MARGIN}, "sizes": sizes}
+
+
+def _rate(k: int, n: int) -> str:
+    lo, hi = wilson(k, n)
+    return f"{k / n:.2f} [{lo:.2f}, {hi:.2f}]" if n else "n/a"
+
+
+def jev_markdown(results: Dict[int, Dict], data: Dict) -> str:
+    """Tables for the Jev row(s), from ``run_jev`` output and the offline results (same queries, paired)."""
+    meta = data["meta"]
+    lines = [f"## Jev stage (`{meta['jev_model']}`, live, {meta['started']})", "",
+             f"Real `rank_agents`, sequential, {meta['timeout_seconds']} s timeout, k=8. Two variants: **{JEV_RANKER}** "
+             f"(the shipped pipeline: R8 skips Jev when BM25's leader is >= {meta['skip_ratio']}x the runner-up and scores >= "
+             f"{meta['skip_min_score']}) and **{JEV_NO_SKIP}** (Jev answers every query; the ablation). "
+             f"Real spend ${meta['spent_usd']:.4f} over {meta['http_calls']} HTTP calls (cap ${meta['max_usd']:.2f}). "
+             f"Paraphrase set: {meta['paraphrase_set']}.", "",
+             "NEW false-match = the pipeline's pick is an existing agent. With Jev that means the top agent's probability "
+             "beats NEW's; when R8 skipped Jev it always counts as a false match (the leader is the pick); if Jev failed it "
+             "falls back to the same score threshold as the bm25 rows. `top-1` is the right agent ranked first.", ""]
+    head = ("| N | ranker | recall@8 | recall@8 paraphrase | top-1 | NEW false-match unrelated | NEW false-match near-miss "
+            "| Jev call p50 / p95 ms |")
+    lines += [head, "|---|---|---|---|---|---|---|---|"]
+    paired, reliab, hints = [], [], []
+    for n_key, entry in data["sizes"].items():
+        n = int(n_key)
+        res = results[n]
+        records, queries = build_roster(n, paraphrases=_blind_texts(results, n))
+        base = stage1_hits(records, queries)
+        rows = [("bm25+aliases", base, None)] + [(label, jev_hits(entry[key]), entry[key])
+                                                  for label, key in ((JEV_RANKER, "jev"), (JEV_NO_SKIP, "jev_no_skip"))]
+        for label, h, raw in rows:
+            lat = ""
+            if raw is not None:
+                ok = [c["ms"] for c in raw["calls"] if c["outcome"] == "ok"]
+                lat = f"{percentile(ok, 50):.0f} / {percentile(ok, 95):.0f}"
+            nn = lambda key: len(h[key])  # noqa: E731
+            lines.append(f"| {n} | {label} | {_rate(sum(h['@8']), nn('@8'))} | {_rate(sum(h['@8 paraphrase']), nn('@8 paraphrase'))} | "
+                         f"{_rate(sum(h['top1']), nn('top1'))} | "
+                         f"{_rate(nn('NEW correct unrelated') - sum(h['NEW correct unrelated']), nn('NEW correct unrelated'))} | "
+                         f"{_rate(nn('NEW correct near-miss') - sum(h['NEW correct near-miss']), nn('NEW correct near-miss'))} | {lat} |")
+        for label, key in ((JEV_RANKER, "jev"), (JEV_NO_SKIP, "jev_no_skip")):
+            jh = jev_hits(entry[key])
+            for metric, hkey in (("recall@8", "@8"), ("recall@8 paraphrase", "@8 paraphrase"), ("top-1", "top1"),
+                                 ("NEW correct (all 20)", "NEW correct"), ("NEW correct near-miss", "NEW correct near-miss")):
+                a_only, b_only, p = mcnemar_exact(base[hkey], jh[hkey])
+                paired.append(f"| {n} | {label} | {metric} | {len(jh[hkey])} | {a_only} | {b_only} | {p:.3f} | {_verdict(a_only, b_only, p)} |")
+            raw = entry[key]
+            calls = raw["calls"]
+            fails = [c for c in calls if c["outcome"] != "ok"]
+            timeouts = [c for c in calls if c["outcome"] == "timeout"]
+            q = raw["queries"]
+            asked = [x for x in q if not x["skipped"]]
+            new_q = [x for x in q if x["kind"] == "new"]
+            st = raw["stats"]
+            skip_den = st["jev_asked"] + st["jev_skipped_decisive"]
+            skip_rate = f"{st['jev_skipped_decisive']} of {skip_den} ({st['jev_skipped_decisive'] / max(skip_den, 1):.0%})"
+            reliab.append(f"| {n} | {label} | {len(calls)} | {len(fails)} ({len(timeouts)} timeouts) | "
+                          f"{sum(x['fallback'] for x in asked)} of {len(asked)} | {skip_rate} | "
+                          f"{sum(x['skipped'] for x in new_q)} of {len(new_q)} | {sum(c['cost'] for c in calls):.4f} |")
+            routed = [x for x in q if x["kind"] != "new"]
+            shown = [x for x in routed if x["hint"]]
+            hints.append(f"| {n} | {label} | {len(shown)} of {len(routed)} | {sum(x['hint_right'] for x in shown)} of {len(shown)} | "
+                         f"{sum(x['likely_new'] for x in routed)} of {len(routed)} | "
+                         f"{sum(x['hint_false'] for x in new_q)} of {len(new_q)} | {sum(x['likely_new'] for x in new_q)} of {len(new_q)} |")
+    lines += ["", "Paired comparison against bm25+aliases on the same queries (exact McNemar, two-sided; for NEW, "
+              "\"right\" = not matched to an existing agent):", "",
+              "| N | Jev variant | metric | queries | only bm25+aliases right | only Jev right | p | verdict |", "|---|---|---|---|---|---|---|---|"]
+    lines += paired
+    lines += ["", "Reliability and the R8 skip (`ranker.stats` deltas):", "",
+              "| N | ranker | Jev HTTP calls | failed calls | rank calls that fell back to stage 1 | R8 skipped Jev | of the 20 NEW queries, skipped | Jev $ |",
+              "|---|---|---|---|---|---|---|---|"]
+    lines += reliab
+    lines += ["", "What the talker is told (the `likely_match` hints):", "",
+              "| N | ranker | routed queries with a hint | hint contains the right agent | routed queries wrongly told `likely_new_agent` (would spawn a duplicate) "
+              "| NEW queries given a wrong `likely_match` | NEW queries given `likely_new_agent` |",
+              "|---|---|---|---|---|---|---|"]
+    lines += hints
+    same = [(int(n), e) for n, e in data["sizes"].items() if "same_author_paraphrases" in e["jev"]]
+    if same:
+        lines += ["", "Paraphrase recall@8 on both paraphrase sets (30 tasks each, same tasks). Same-author paraphrases share no word with "
+                  "any card (the hard set); blind ones were written by another model from the task's intent plus the person and city, "
+                  "so they often repeat the topic word, person and city. McNemar pairs Jev against bm25+aliases on the same set:", "",
+                  "| N | paraphrase set | bm25+aliases | Jev variant | with Jev | only bm25+aliases right | only Jev right | p | verdict |",
+                  "|---|---|---|---|---|---|---|---|---|"]
+        for n, e in same:
+            for set_name in ("same-author", "blind"):
+                if set_name == "same-author":
+                    base_hits = results[n]["same_author"]["bm25+aliases"]["@8 paraphrase"]
+                else:
+                    base_hits = results[n]["bm25+aliases"]["hits"]["@8 paraphrase"]
+                for label, key in ((JEV_RANKER, "jev"), (JEV_NO_SKIP, "jev_no_skip")):
+                    jh = ([x["hit8"] for x in e[key]["same_author_paraphrases"]] if set_name == "same-author"
+                          else jev_hits(e[key])["@8 paraphrase"])
+                    a_only, b_only, p = mcnemar_exact(base_hits, jh)
+                    lines.append(f"| {n} | {set_name} | {_rate(sum(base_hits), len(base_hits))} | {label} | {_rate(sum(jh), len(jh))} | "
+                                 f"{a_only} | {b_only} | {p:.3g} | {_verdict(a_only, b_only, p)} |")
+    return "\n".join(lines)
+
+
+def _blind_texts(results: Dict[int, Dict], n: int) -> Optional[Dict[str, str]]:
+    """The blind paraphrases the offline run used (None when same-author), for rebuilding the same queries."""
+    return results[n].get("blind_texts")
+
+
+def check_jev_matches(results: Dict[int, Dict], data: Dict) -> None:
+    """Saved Jev results must be for the query set that is being rendered, or the pairing is meaningless."""
+    for n_key, entry in data["sizes"].items():
+        n = int(n_key)
+        _, queries = build_roster(n, paraphrases=_blind_texts(results, n))
+        saved = [q["text"] for q in entry["jev"]["queries"]]
+        if saved != [q["text"] for q in queries]:
+            raise SystemExit(f"saved Jev results for N={n} were run on a different query set than the current one "
+                             f"(fixture or generator changed); re-run with --jev")
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--paraphrases", type=Path, default=BLIND_FIXTURE, help="blind-paraphrase fixture to use if present")
     ap.add_argument("--same-author", action="store_true", help="ignore the blind fixture")
+    ap.add_argument("--jev", action="store_true", help="also run the Jev stage live (PAID, cents; needs --max-usd); writes --jev-out")
+    ap.add_argument("--max-usd", type=float, help="hard cap on Jev spend for --jev")
+    ap.add_argument("--jev-out", type=Path, default=JEV_RESULTS, help="where --jev saves its raw results (default %(default)s)")
+    ap.add_argument("--jev-results", type=Path, help="render saved Jev results (from an earlier --jev run), no network")
     args = ap.parse_args(argv)
+    if args.jev and args.jev_results:
+        ap.error("--jev runs live and --jev-results re-renders; pick one")
+    if args.jev and args.max_usd is None:
+        ap.error("--jev is a paid run: pass --max-usd (a full run costs about $0.1)")
     blind = None if args.same_author else load_paraphrases(args.paraphrases)
-    print(markdown(run(blind)))
+    results = run(blind)
+    data = None
+    if args.jev:
+        data = run_jev(blind, args.max_usd)
+        args.jev_out.parent.mkdir(parents=True, exist_ok=True)
+        args.jev_out.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {args.jev_out} (spent ${data['meta']['spent_usd']:.4f})", file=sys.stderr)
+    elif args.jev_results:
+        data = json.loads(args.jev_results.read_text(encoding="utf-8"))
+    print(markdown(results))
+    if data is not None:
+        check_jev_matches(results, data)
+        print("\n" + jev_markdown(results, data))
 
 
 if __name__ == "__main__":
