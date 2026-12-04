@@ -15,6 +15,7 @@ whole two-stage pipeline: whatever BM25 drops there, Jev can never recover.
 
 from __future__ import annotations
 
+import math
 import random
 import statistics
 import time
@@ -188,17 +189,79 @@ def run() -> Dict[int, Dict]:
     return out
 
 
+RANKERS = ("bm25", "bm25+aliases")
+ALPHA = 0.05
+
+
+def wilson(k: int, n: int, z: float = 1.959964) -> Tuple[float, float]:
+    """95% Wilson score interval for k successes out of n (stays inside [0, 1], sane at 0 and n)."""
+    if n == 0:
+        return 0.0, 1.0
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def mcnemar_exact(a: List[bool], b: List[bool]) -> Tuple[int, int, float]:
+    """Exact two-sided McNemar test on paired outcomes of the same queries.
+
+    Returns (a-only hits, b-only hits, p). Only discordant pairs carry information; under H0
+    each is equally likely to go either way, so the a-only count is Binomial(b01 + b10, 1/2).
+    """
+    if len(a) != len(b):
+        raise ValueError("paired outcomes must have the same length")
+    a_only = sum(1 for x, y in zip(a, b) if x and not y)
+    b_only = sum(1 for x, y in zip(a, b) if y and not x)
+    n = a_only + b_only
+    if n == 0:
+        return 0, 0, 1.0
+    tail = sum(math.comb(n, i) for i in range(min(a_only, b_only) + 1)) / 2 ** n
+    return a_only, b_only, min(1.0, 2 * tail)
+
+
+def _cell(hits: List[bool]) -> str:
+    lo, hi = wilson(sum(hits), len(hits))
+    return f"{sum(hits) / len(hits):.2f} [{lo:.2f}, {hi:.2f}]" if hits else "n/a"
+
+
+def comparisons(results: Dict[int, Dict]) -> List[Dict]:
+    """Paired bm25 vs bm25+aliases on the same queries, per N and metric."""
+    rows = []
+    for n, res in results.items():
+        a, b = res[RANKERS[0]], res[RANKERS[1]]
+        series = [(f"recall{key}", a["hits"][key], b["hits"][key]) for key in a["hits"]]
+        series.append(("NEW false-match", a["new_false"], b["new_false"]))
+        for metric, xa, xb in series:
+            a_only, b_only, p = mcnemar_exact(xa, xb)
+            rows.append({"N": n, "metric": metric, "n": len(xa), "a_only": a_only, "b_only": b_only, "p": p,
+                         "significant": p < ALPHA})
+    return rows
+
+
 def markdown(results: Dict[int, Dict]) -> str:
-    lines = ["| N | ranker | recall@8 | recall@50 (stage-1 ceiling) | recall@8 paraphrase | recall@50 paraphrase "
+    lines = ["Recall cells are the rate with its 95% Wilson interval; each N has 60 routed queries "
+             "(30 of them paraphrases) and 20 NEW queries (10 of them near misses).", "",
+             "| N | ranker | recall@8 | recall@50 (stage-1 ceiling) | recall@8 paraphrase | recall@50 paraphrase "
              "| NEW false-match (all / near-miss) | p50 ms | roster tokens old to new |",
              "|---|---|---|---|---|---|---|---|---|"]
     for n, res in results.items():
         old, new = res["tokens"]
-        for name in ("bm25", "bm25+aliases"):
+        for name in RANKERS:
             m = res[name]
-            lines.append(f"| {n} | {name} | {m['recall@8']:.2f} | {m['recall@50']:.2f} | {m['recall@8 paraphrase']:.2f} | "
-                         f"{m['recall@50 paraphrase']:.2f} | {m['NEW false-match']:.2f} / {m['NEW false-match near-miss']:.2f} | "
+            h = m["hits"]
+            lines.append(f"| {n} | {name} | {_cell(h['@8'])} | {_cell(h['@50'])} | {_cell(h['@8 paraphrase'])} | "
+                         f"{_cell(h['@50 paraphrase'])} | {m['NEW false-match']:.2f} / {m['NEW false-match near-miss']:.2f} | "
                          f"{m['p50 ms']:.1f} | {old} to {new} |")
+    lines += ["", f"Paired comparison, {RANKERS[0]} vs {RANKERS[1]} on the same queries (exact McNemar, two-sided; "
+              f"discordant = queries only one ranker got right):", "",
+              "| N | metric | queries | only bm25 | only bm25+aliases | p | verdict |", "|---|---|---|---|---|---|---|"]
+    for row in comparisons(results):
+        verdict = "significant" if row["significant"] else ("identical" if row["a_only"] + row["b_only"] == 0
+                                                            else f"not significant (p >= {ALPHA})")
+        lines.append(f"| {row['N']} | {row['metric']} | {row['n']} | {row['a_only']} | {row['b_only']} | "
+                     f"{row['p']:.3f} | {verdict} |")
     return "\n".join(lines)
 
 

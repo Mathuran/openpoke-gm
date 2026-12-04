@@ -62,6 +62,40 @@ def test_recall_at_50_is_the_stage1_ceiling():
     assert rb.evaluate(rb.strip_aliases(records), queries)["recall@50"] == 1.0
 
 
+def test_wilson_interval_matches_known_values():
+    lo, hi = rb.wilson(15, 30)  # textbook: 0.5 at n = 30 is about [0.332, 0.668]
+    assert abs(lo - 0.3315) < 1e-3 and abs(hi - 0.6685) < 1e-3
+    assert rb.wilson(0, 30)[0] == 0.0 and rb.wilson(30, 30)[1] == 1.0
+    assert 0.0 < rb.wilson(0, 30)[1] < 0.15 and rb.wilson(30, 30)[0] > 0.85
+    lo, hi = rb.wilson(48, 60)  # about 80 queries gives about +-10 points
+    assert 0.18 < hi - lo < 0.22
+
+
+def test_mcnemar_exact_matches_binomial():
+    # 0 vs 6 discordant: p = 2 * 0.5**6 = 0.03125
+    a = [False] * 6 + [True] * 10
+    b = [True] * 6 + [True] * 10
+    assert rb.mcnemar_exact(a, b) == (0, 6, 0.03125)
+    # 1 vs 4: p = 2 * (C(5,0) + C(5,1)) / 32 = 0.375
+    a = [True, False, False, False, False, True]
+    b = [False, True, True, True, True, True]
+    assert rb.mcnemar_exact(a, b) == (1, 4, 0.375)
+    assert rb.mcnemar_exact([True, False], [True, False]) == (0, 0, 1.0)
+    assert rb.mcnemar_exact([True] * 3 + [False] * 3, [False] * 3 + [True] * 3)[2] == 1.0
+
+
+def test_report_flags_non_significant_differences():
+    results = rb.run()
+    rows = rb.comparisons(results)
+    assert {r["metric"] for r in rows} >= {"recall@8", "recall@50", "recall@8 paraphrase", "NEW false-match"}
+    text = rb.markdown(results)
+    assert "[" in text and "McNemar" in text
+    for r in rows:
+        assert r["significant"] == (r["p"] < 0.05)
+    if any(not r["significant"] and r["a_only"] + r["b_only"] for r in rows):
+        assert "not significant" in text
+
+
 def test_working_set_uses_fewer_tokens_at_scale():
     records, _ = rb.build_roster(1000)
     old, new = rb.prompt_tokens(records)
