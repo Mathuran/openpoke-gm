@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# One-shot, idempotent setup for OpenPoke: Python venv + backend deps,
+# frontend deps, and a .env file. Safe to re-run at any time.
+#
+#   ./scripts/setup.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+# --- Prerequisites -----------------------------------------------------------
+command -v node >/dev/null || die "Node.js 18+ is required (https://nodejs.org)"
+command -v npm  >/dev/null || die "npm 9+ is required"
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+[ "$NODE_MAJOR" -ge 18 ] || die "Node.js 18+ required (found $(node --version))"
+
+# uv manages the Python interpreter, the virtualenv and all Python packages.
+if ! command -v uv >/dev/null 2>&1; then
+  log "Installing uv (https://docs.astral.sh/uv/)"
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+  command -v uv >/dev/null 2>&1 || die "uv install failed; see https://docs.astral.sh/uv/getting-started/installation/"
+fi
+
+# --- Backend -----------------------------------------------------------------
+if [ ! -x .venv/bin/python ]; then
+  # uv finds a local Python 3.10+ or downloads one if none is available.
+  log "Creating virtualenv (.venv) with Python >=3.10"
+  uv venv --quiet --python ">=3.10" .venv
+fi
+
+log "Installing backend dependencies"
+uv pip install --quiet --python .venv/bin/python -r server/requirements.txt
+
+# --- Frontend ----------------------------------------------------------------
+log "Installing frontend dependencies"
+if [ -f web/package-lock.json ]; then
+  npm ci --prefix web --no-audit --no-fund --loglevel=error
+else
+  npm install --prefix web --no-audit --no-fund --loglevel=error
+fi
+
+# --- Environment file --------------------------------------------------------
+if [ ! -f .env ]; then
+  cp .env.example .env
+  log "Created .env from .env.example"
+  # Prefill any keys already exported in the shell (e.g. cloud environments).
+  for key in OPENROUTER_API_KEY COMPOSIO_API_KEY COMPOSIO_GMAIL_AUTH_CONFIG_ID; do
+    value="${!key:-}"
+    if [ -n "$value" ]; then
+      # Use a temp file instead of sed -i so values with special chars/BSD sed are safe.
+      awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1==k{print k"="v; next} {print}' .env > .env.tmp && mv .env.tmp .env
+      log "  filled $key from environment"
+    fi
+  done
+fi
+
+missing=()
+for key in OPENROUTER_API_KEY COMPOSIO_API_KEY COMPOSIO_GMAIL_AUTH_CONFIG_ID; do
+  value="${!key:-$(grep -E "^${key}=" .env 2>/dev/null | head -1 | cut -d= -f2- || true)}"
+  case "$value" in ""|your_*_here) missing+=("$key");; esac
+done
+
+log "Setup complete."
+if [ "${#missing[@]}" -gt 0 ]; then
+  printf '\033[1;33mnote:\033[0m add these to .env (or export them) before chatting: %s\n' "${missing[*]}"
+fi
+echo "Run the app with:  ./scripts/dev.sh"
