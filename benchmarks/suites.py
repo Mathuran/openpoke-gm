@@ -23,7 +23,7 @@ class Cfg:
     judge_model: Optional[str] = None
     api_key: Optional[str] = None
     no_judge: bool = False
-    tasks: Optional[Tuple[str, ...]] = None  # restrict the workload suite to these task ids
+    tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts to these ids
 
 
 def mine(items: List[Any], cfg: Cfg) -> List[Any]:
@@ -122,7 +122,7 @@ async def personality(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 
     bench.use_exec("canned")
     conversations = []
-    for script, rep in mine([(sc, r) for sc in S.PERSONALITY for r in range(cfg.repeat)], cfg):
+    for script, rep in mine([(sc, r) for sc in S.PERSONALITY if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)], cfg):
         await fresh(bench)
         users: List[str] = []
         earlier: List[str] = []

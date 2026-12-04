@@ -173,3 +173,25 @@ def test_canned_reports_are_relevant_and_stop_instructions_do_not_look_like_draf
     assert "Sent" in canned_response("x", "send the draft to alice")
     assert "nothing sent" in canned_response("x", "draft a reply for the user to review, do not send")
     assert "Bob" in canned_response("x", "check whether bob replied about lunch. do not send or draft anything.")
+
+
+def test_combine_takes_named_suites_drops_ids_and_records_provenance(stub_run, tmp_path):
+    results = stub_run.dir / "results.json"
+    done = subprocess.run([sys.executable, "-m", "benchmarks.run", "combine", f"{results}:scale,personality/-task_chain", f"{results}:workload", "--profile", "stub",
+                           "--out", str(tmp_path)], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-1500:]
+    combined = json.loads(next(tmp_path.iterdir()).joinpath("results.json").read_text())
+    assert set(combined) == {"scale", "personality", "workload", "meta"}  # injection was not requested
+    assert "task_chain" not in {c["id"] for c in combined["personality"]["conversations"]} and combined["personality"]["conversations"]
+    assert len(combined["scale"]["rows"]) == len(stub_run.results["scale"]["rows"])
+    assert [p["suites"] for p in combined["meta"]["parts"]] == ["scale,personality/-task_chain", "workload"]
+    assert combined["meta"]["spent_usd"] > 0
+
+
+def test_per_suite_repeat_and_task_filter():
+    from benchmarks.run import DEFAULT_REPEAT, parse_args, repeats
+
+    assert repeats(parse_args([])) == DEFAULT_REPEAT
+    assert repeats(parse_args(["--repeat", "workload=3,injection=1"])) == {**DEFAULT_REPEAT, "workload": 3, "injection": 1}
+    assert set(repeats(parse_args(["--repeat", "2"])).values()) == {2}
+    assert parse_args(["--tasks", "task_chain"]).tasks == "task_chain"

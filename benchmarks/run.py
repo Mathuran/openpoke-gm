@@ -39,10 +39,13 @@ ROLES = ["interaction_agent_model", "execution_agent_model", "execution_agent_se
 
 def parse_args(argv: List[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", nargs="?", choices=["run", "calibrate", "plan"], default="run")
+    p.add_argument("command", nargs="?", choices=["run", "calibrate", "plan", "combine"], default="run")
     p.add_argument("--profile", choices=["stub", "cheap", "prod"], help="default: stub (cheap for calibrate)")
     p.add_argument("--suite", default=",".join(ALL_SUITES), help="comma list of: " + ", ".join(ALL_SUITES))
-    p.add_argument("--repeat", type=int, help=f"repetitions per scenario for ALL suites (default per suite: {DEFAULT_REPEAT})")
+    p.add_argument("--repeat", help=f"repetitions per scenario: one number for ALL suites, or per suite like workload=3,injection=1 (default: {DEFAULT_REPEAT})")
+    p.add_argument("--tasks", help="restrict workload tasks / personality scripts to these ids (comma list), e.g. task_chain")
+    p.add_argument("parts", nargs="*", help="combine: results.json:suite,suite ... (take just those suites from each run)")
+    p.add_argument("--title", help="combine: label for the combined run")
     p.add_argument("--jobs", type=int, default=1, help="run this many shards in parallel subprocesses (same work, same cost, less wall time)")
     p.add_argument("--shard", default="0/1", help=argparse.SUPPRESS)
     p.add_argument("--model", help="override the model for ALL roles (e.g. to try a candidate production model)")
@@ -57,6 +60,19 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--out", default=str(Path(__file__).parent / "results"))
     p.add_argument("-v", "--verbose", action="store_true", help="show OpenPoke's own logs")
     return p.parse_args(argv)
+
+
+def repeats(args: argparse.Namespace) -> Dict[str, int]:
+    """Per-suite repetitions: defaults, overridden by `--repeat 2` (all suites) or `--repeat workload=3,injection=1`."""
+
+    out = dict(DEFAULT_REPEAT)
+    for part in (args.repeat or "").split(","):
+        if "=" in part:
+            name, value = part.split("=")
+            out[name.strip()] = int(value)
+        elif part.strip():
+            out = {name: int(part) for name in out}
+    return out
 
 
 def apply_models(settings: Any, model: Optional[str]) -> Dict[str, str]:
@@ -95,7 +111,8 @@ async def execute(args: argparse.Namespace) -> int:
     judge_model = args.judge_model or (PROD_MODEL if args.profile != "stub" else "stub")
     index, total = (int(x) for x in args.shard.split("/"))
     cfg = Cfg(sizes=tuple(int(x) for x in args.sizes.split(",")), history=tuple(int(x) for x in args.history.split(",")),
-              judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total))
+              judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total),
+              tasks=tuple(args.tasks.split(",")) if args.tasks else None)
     try:
         async with Bench(max_usd=args.max_usd) as bench:
             if args.command == "calibrate":
@@ -112,7 +129,7 @@ async def execute(args: argparse.Namespace) -> int:
                 t0 = time.monotonic()
                 print(f"[{name}] running...", file=sys.stderr, flush=True)
                 try:
-                    results[name] = await SUITES[name](bench, dataclasses.replace(cfg, repeat=args.repeat or DEFAULT_REPEAT[name]))
+                    results[name] = await SUITES[name](bench, dataclasses.replace(cfg, repeat=repeats(args)[name]))
                 except BudgetExceeded as exc:
                     print(f"[{name}] stopped: {exc}", file=sys.stderr)
                     stopped.append(f"{name}: {exc}")
@@ -120,7 +137,7 @@ async def execute(args: argparse.Namespace) -> int:
                 print(f"[{name}] done in {time.monotonic() - t0:.1f}s (spent ${bench.meter.spent(include_judge=False):.4f})", file=sys.stderr, flush=True)
             spent = bench.meter.spent(include_judge=False)
             results["meta"] = {
-                "profile": args.profile, "models": models, "judge_model": judge_model, "repeat": args.repeat or DEFAULT_REPEAT, "started": started,
+                "profile": args.profile, "models": models, "judge_model": judge_model, "repeat": repeats(args), "started": started,
                 "jobs": args.jobs, **pin_openpoke(),
                 "spent_usd": spent, "judge_usd": bench.meter.spent() - spent, "simulated_cost": args.profile == "stub",
                 "msgs_per_day": args.msgs_per_day, "suites": suites, "stopped": stopped,
@@ -152,7 +169,7 @@ async def calibrate(bench: Any, cfg: Any, settings: Any, args: argparse.Namespac
         apply_models(settings, model)
         spent_before = bench.meter.spent(include_judge=False)
         ov = await scale(bench, Cfg(sizes=(10,), history=(), repeat=1))
-        wl = await workload(bench, Cfg(repeat=1, long_turns=0, tasks=("chit_chat", "draft_and_send")))
+        wl = await workload(bench, Cfg(repeat=1, tasks=("chit_chat", "draft_and_send")))
         checks = [r["outcome"] in ("correct", "correct_plus_extra") for r in ov["rows"]]
         checks += [wl_run["checks"].get(k, False) for wl_run in wl["runs"] for k in ("no_agent", "draft_to_alice")]
         turns = ov["rows"] + [t for r in wl["runs"] for t in r["turns"]]
@@ -209,7 +226,7 @@ def run_sharded(args: argparse.Namespace) -> int:
         shard_dir.mkdir(parents=True)
         cmd = [sys.executable, "-m", "benchmarks.run", "--profile", args.profile, "--suite", args.suite, "--shard", f"{i}/{args.jobs}", "--out", str(shard_dir),
                "--sizes", args.sizes, "--history", args.history, "--msgs-per-day", str(args.msgs_per_day), "--stub-latency", str(args.stub_latency)]
-        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model)):
+        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks)):
             cmd += [flag, str(value)] if value else []
         cmd += ["--no-judge"] if args.no_judge else []
         cmd += ["--max-usd", str(args.max_usd / args.jobs)] if args.max_usd else []
@@ -249,7 +266,7 @@ def plan(args: argparse.Namespace) -> int:
     from benchmarks import scenarios as S
 
     sizes, history = args.sizes.split(","), args.history.split(",")
-    rep = lambda name: args.repeat or DEFAULT_REPEAT[name]  # noqa: E731
+    rep = lambda name: repeats(args)[name]  # noqa: E731
     items = {  # suite -> list of expected LLM calls per work item
         "scale": [CALLS["scale"]] * (len(S.PROBES) * (len(sizes) - 1) + 1 + len(history)) * rep("scale"),
         "personality": [CALLS["personality_turn"] * len(sc["turns"]) for sc in S.PERSONALITY] * rep("personality"),
@@ -278,11 +295,58 @@ def plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def combine(args: argparse.Namespace) -> int:
+    """Assemble one results file from named suites of several runs (e.g. keep the clean suites of an earlier run, re-run the rest).
+
+    Each part is `results.json:suite,suite`; a suite may be limited to scripts/tasks with `suite/id1+id2` (kept) or `suite/-id` (dropped)."""
+
+    chosen: Dict[str, Any] = {}
+    repeat: Dict[str, int] = {}
+    parts: List[Dict[str, Any]] = []
+    for spec in args.parts:
+        path, _, names = spec.partition(":")
+        data = json.loads(Path(path).read_text())
+        for name in names.split(","):
+            suite, _, flt = name.partition("/")
+            body = json.loads(json.dumps(data[suite]))
+            if flt:
+                drop = flt.startswith("-")
+                ids = set(flt.lstrip("-").split("+"))
+                key = {"personality": ("conversations", "id"), "workload": ("runs", "task")}[suite]
+                body[key[0]] = [x for x in body[key[0]] if (x[key[1]] in ids) != drop]
+            repeat[suite] = data["meta"]["repeat"][suite] if isinstance(data["meta"]["repeat"], dict) else data["meta"]["repeat"]
+            if suite in chosen:
+                for field, items in body.items():
+                    chosen[suite][field] = chosen[suite][field] + items if isinstance(items, list) else {**chosen[suite][field], **items}
+            else:
+                chosen[suite] = body
+        m = data["meta"]
+        parts.append({"source": str(Path(path).parent.name), "suites": names, "models": m["models"], "spent_usd": m["spent_usd"],
+                      "judge_usd": m.get("judge_usd", 0), "repeat": m["repeat"], "openpoke": m.get("git_sha")})
+    first = json.loads(Path(args.parts[0].partition(":")[0]).read_text())["meta"]
+    # Spend of what is actually in the result (rows kept), not of the runs they came from (discarded rows were paid for too: see parts).
+    rows = (chosen.get("scale", {}).get("rows", []) + [t for c in chosen.get("personality", {}).get("conversations", []) for t in c["turns"]]
+            + [r for r in chosen.get("workload", {}).get("runs", [])] + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])])
+    chosen["meta"] = {**first, "suites": list(chosen), "parts": parts, "repeat": repeat, "stopped": [], "title": args.title,
+                      "spent_usd": sum(r.get("cost", 0) for r in rows), "judge_usd": sum(p["judge_usd"] for p in parts),
+                      "spent_usd_all_parts": sum(p["spent_usd"] for p in parts)}
+    out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-combined"
+    out.mkdir(parents=True)
+    from benchmarks.report import render
+
+    (out / "results.json").write_text(json.dumps(chosen, indent=1, default=str))
+    (out / "report.md").write_text(render(chosen))
+    print(f"Wrote {out}/results.json, report.md ({len(parts)} parts)", file=sys.stderr)
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
     if args.command == "plan":
         return plan(args)
+    if args.command == "combine":
+        return combine(args)
     if args.jobs > 1 and args.command == "run":
         return run_sharded(args)
     data_dir = tempfile.mkdtemp(prefix="openpoke-bench-")
