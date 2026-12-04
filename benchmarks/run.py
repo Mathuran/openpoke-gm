@@ -361,6 +361,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
     if args.profile == "stub":  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
         os.environ.setdefault("OPENPOKE_INBOX_SETTLE_SECONDS", "0.05")
+        os.environ.setdefault("OPENPOKE_BENCH_SETTLE", "0.1")  # the stub answers in ~50 ms, so a turn is over sooner
     if args.command == "plan":
         return plan(args)
     if args.command == "combine":

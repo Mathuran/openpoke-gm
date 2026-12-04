@@ -69,8 +69,26 @@ for key in OPENROUTER_API_KEY COMPOSIO_API_KEY COMPOSIO_GMAIL_AUTH_CONFIG_ID; do
   case "$value" in ""|your_*_here) missing+=("$key");; esac
 done
 
+# --- Test and benchmark infrastructure --------------------------------------
+# Make `python`, `pytest` and `python -m benchmarks.run` resolve to .venv in later shells of a
+# cloud/CI container (agents otherwise fall back to the system Python and reinstall everything).
+# Only done where nobody has a personal shell to protect: cloud sessions and CI.
+if [ -n "${CLAUDE_CODE_REMOTE:-}${CI:-}" ]; then
+  hook='export PATH="'"$ROOT"'/.venv/bin:$PATH"  # openpoke-gm venv'
+  for rc in "$HOME/.bashrc" "$HOME/.profile"; do
+    grep -qF "# openpoke-gm venv" "$rc" 2>/dev/null || printf '%s\n' "$hook" >> "$rc"
+  done
+fi
+mkdir -p benchmarks/results  # gitignored; paid runs write here
+
+# Fail now, not an hour later: the tests must import and be collectable, and the benchmark CLI must start.
+log "Verifying test and benchmark infrastructure"
+.venv/bin/python -m pytest --collect-only -q >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest --collect-only -q)"
+.venv/bin/python -m benchmarks.run plan >/dev/null || die "benchmarks.run plan failed"
+
 log "Setup complete."
 if [ "${#missing[@]}" -gt 0 ]; then
   printf '\033[1;33mnote:\033[0m add these to .env (or export them) before chatting: %s\n' "${missing[*]}"
 fi
 echo "Run the app with:  ./scripts/dev.sh"
+echo "Offline checks:     ./scripts/check.sh   (tests + stub benchmark, free; --full for the default-size stub run)"
