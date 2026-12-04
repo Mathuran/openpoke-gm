@@ -164,3 +164,14 @@ def test_bm25_decisive_thresholds():
     assert not ranker.bm25_decisive([(a, 8.0), (b, 4.1)])  # not 2x clear
     assert not ranker.bm25_decisive([(a, 3.9)])  # alone but weak
     assert ranker.bm25_decisive([(a, 4.0)])
+
+
+def test_bm25_cache_follows_card_changes():
+    """The token cache is keyed by card text, so an edited card is re-tokenized."""
+    a, b = rec("Agent A", "plan workouts"), rec("Agent B", "book flights")
+    assert ranker.stage1([a, b], "pelican", NOW)[0][1] < 0.5  # no match: recency only
+    a.description = "feed the pelican"
+    top = ranker.stage1([a, b], "pelican", NOW)
+    assert top[0][0] is a and top[0][1] > 0.5
+    a.description = "plan workouts"
+    assert ranker.stage1([a, b], "pelican", NOW)[0][1] < 0.5

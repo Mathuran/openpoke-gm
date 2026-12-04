@@ -213,7 +213,8 @@ class ImportantEmailWatcher:
                 continue
 
             summaries_sent += 1
-            await self._dispatch_summary(summary)
+            # Non-urgent (FYI) mail is held by the inbox until the next turn.
+            await self._dispatch_summary(summary, urgent=getattr(summary, "urgent", True))
 
         if processed_ids:
             self._seen_store.mark_seen(processed_ids)
