@@ -14,6 +14,13 @@ Grouping rules:
   message arriving during the window ends it early.
 - Non-urgent events (low-urgency watcher alerts) never start a turn on their
   own; they ride along with the next turn that does start.
+- Agent results wait for sibling work: if the only things queued are
+  execution-agent results and another execution agent is still running, the
+  turn waits for it (at most ``agent_wait_seconds``, default 10 s) so both
+  results reach the talker together. Without this, a result that queued up
+  during a user turn starts one talker turn, and a request that turn made to
+  the same agent finishes a second later and starts another, so the user is
+  told the same thing twice. A user message or any other event ends the wait.
 
 Mid-turn steering: while a turn runs, ``drain_user_events()`` hands the running
 turn any user messages that arrived since it started. Only the running turn may
@@ -83,6 +90,24 @@ def _default_quiet() -> float:
     return _env_float("OPENPOKE_INBOX_QUIET_SECONDS", 0.3)
 
 
+def _default_agent_wait() -> float:
+    return _env_float("OPENPOKE_INBOX_AGENT_WAIT_SECONDS", 10.0)
+
+
+def _default_executions_running() -> int:
+    """Execution agents the talker started that have not finished yet."""
+
+    try:
+        from ...agents.interaction_agent.tools import _EXECUTION_BATCH_MANAGER
+
+        return len(_EXECUTION_BATCH_MANAGER.get_pending_executions())
+    except Exception:  # pragma: no cover - defensive: never block a turn on this
+        return 0
+
+
+_AGENT_WAIT_POLL_SECONDS = 0.1
+
+
 class Inbox:
     """Queue plus single consumer for one conversation."""
 
@@ -91,8 +116,12 @@ class Inbox:
         runner: Optional[TurnRunner] = None,
         settle_seconds: Optional[float] = None,
         quiet_seconds: Optional[float] = None,
+        agent_wait_seconds: Optional[float] = None,
+        executions_running: Optional[Callable[[], int]] = None,
     ) -> None:
         self._runner: TurnRunner = runner or _default_runner
+        self.agent_wait_seconds = _default_agent_wait() if agent_wait_seconds is None else agent_wait_seconds
+        self._executions_running = executions_running or _default_executions_running
         self.settle_seconds = _default_settle() if settle_seconds is None else settle_seconds
         quiet = _default_quiet() if quiet_seconds is None else quiet_seconds
         # The quiet gap can never exceed the window itself.
@@ -167,6 +196,31 @@ class Inbox:
     def _has_urgent(self) -> bool:
         return any(e.urgent for e in self._pending)
 
+    def _only_agent_results(self) -> bool:
+        urgent = [e for e in self._pending if e.urgent]
+        return bool(urgent) and all(e.kind == "agent" for e in urgent)
+
+    async def _wait_for_running_agents(self) -> None:
+        """Hold a results-only turn while sibling execution agents finish (capped)."""
+
+        if self.agent_wait_seconds <= 0 or not self._only_agent_results():
+            return
+        # send_message_to_agent starts each execution as a task; give tasks the
+        # last turn just created one loop step to register as running.
+        await asyncio.sleep(0)
+        if self._executions_running() <= 0:
+            return
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.agent_wait_seconds
+        while self._only_agent_results() and self._executions_running() > 0:
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                logger.info("inbox: agent results waited the full cap; starting the turn")
+                return
+            # A finishing agent submits its result in the same event-loop step
+            # that clears it from the running set, so polling cannot miss it.
+            await self._wait_for_change(min(_AGENT_WAIT_POLL_SECONDS, remaining))
+
     async def _wait_for_change(self, timeout: Optional[float]) -> bool:
         """Wait for a submit; True if one arrived, False on timeout."""
 
@@ -198,6 +252,8 @@ class Inbox:
                     gap = min(self.quiet_seconds or remaining, remaining)
                     if not await self._wait_for_change(gap):
                         break  # quiet for a full gap: the burst is over
+
+            await self._wait_for_running_agents()
 
             async with self._lock:
                 batch = self._pending
