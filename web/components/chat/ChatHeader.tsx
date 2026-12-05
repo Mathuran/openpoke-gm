@@ -3,11 +3,13 @@ interface ChatHeaderProps {
   onClearHistory: () => void;
   // The Gmail backend in use; undefined until the server's settings have loaded.
   gmailBackend?: 'composio' | 'mock';
+  panelOpen: boolean;
+  onTogglePanel: () => void;
 }
 
-export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend }: ChatHeaderProps) {
+export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panelOpen, onTogglePanel }: ChatHeaderProps) {
   return (
-    <header className="mb-4 flex items-center justify-between">
+    <header className="mb-3 flex shrink-0 items-center justify-between">
       <div className="flex items-center">
         <h1 className="text-lg font-semibold">OpenPoke 🌴</h1>
       </div>
@@ -24,6 +26,15 @@ export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend }: Cha
             Gmail: {gmailBackend === 'mock' ? 'Mock' : 'Real'}
           </span>
         )}
+        <button
+          className={`rounded-md border px-3 py-2 text-sm ${
+            panelOpen ? 'border-gray-900 bg-gray-900 text-white hover:bg-gray-800' : 'border-gray-200 hover:bg-gray-50'
+          }`}
+          onClick={onTogglePanel}
+          title="Activity feed, mock inbox and state"
+        >
+          QA panel
+        </button>
         <button
           className="rounded-md border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
           onClick={onOpenSettings}
