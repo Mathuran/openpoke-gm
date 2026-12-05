@@ -8,6 +8,7 @@ import { ChatMessages } from '@/components/chat/ChatMessages';
 import { ErrorBanner } from '@/components/chat/ErrorBanner';
 import { useAutoScroll } from '@/components/chat/useAutoScroll';
 import type { ChatBubble } from '@/components/chat/types';
+import { QaPanel } from '@/components/qa/QaPanel';
 
 const POLL_INTERVAL_MS = 1500;
 
@@ -44,6 +45,23 @@ export default function Page() {
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [feedResetKey, setFeedResetKey] = useState(0);
+
+  useEffect(() => {
+    if (window.localStorage.getItem('openpoke:qa-panel') === 'closed') setPanelOpen(false);
+  }, []);
+
+  const togglePanel = useCallback(() => {
+    setPanelOpen((open) => {
+      window.localStorage.setItem('openpoke:qa-panel', open ? 'closed' : 'open');
+      return !open;
+    });
+  }, []);
+
+  const switchToMockGmail = useCallback(() => {
+    void saveRuntime({ gmail_backend: 'mock' });
+  }, [saveRuntime]);
   const { scrollContainerRef, handleScroll } = useAutoScroll({
     items: messages,
     isWaiting: isWaitingForResponse,
@@ -202,6 +220,7 @@ export default function Page() {
         return;
       }
       setMessages([]);
+      setFeedResetKey((k) => k + 1);
     } catch (err) {
       console.error('Failed to clear chat history', err);
     }
@@ -229,33 +248,48 @@ export default function Page() {
   const clearError = useCallback(() => setError(null), [setError]);
 
   return (
-    <main className="chat-bg min-h-screen p-4 sm:p-6">
-      <div className="chat-wrap flex flex-col">
+    <main className="chat-bg flex h-screen flex-col p-4 sm:p-6">
+      {/* The header spans the page either way, so its buttons stay put when the panel toggles. */}
+      <div className="flex min-h-0 flex-1 flex-col">
         <ChatHeader
           onOpenSettings={openSettings}
           onClearHistory={triggerClearHistory}
           gmailBackend={runtime?.gmail_backend}
+          panelOpen={panelOpen}
+          onTogglePanel={togglePanel}
         />
 
-        <div className="card flex-1 overflow-hidden">
-          <ChatMessages
-            messages={messages}
-            isWaitingForResponse={isWaitingForResponse}
-            scrollContainerRef={scrollContainerRef}
-            onScroll={handleScroll}
-          />
-
-          <div className="border-t border-gray-200 p-3">
-            {error && <ErrorBanner message={error} onDismiss={clearError} />}
-
-            <ChatInput
-              value={input}
-              canSubmit={canSubmit}
-              placeholder={inputPlaceholder}
-              onChange={handleInputChange}
-              onSubmit={handleSubmit}
+        <div className="flex min-h-0 flex-1 gap-4">
+          <div
+            className={`card flex min-h-0 flex-col overflow-hidden ${
+              panelOpen ? 'w-[40%] min-w-[340px] max-w-2xl' : 'mx-auto w-full max-w-2xl'
+            }`}
+          >
+            <ChatMessages
+              messages={messages}
+              isWaitingForResponse={isWaitingForResponse}
+              scrollContainerRef={scrollContainerRef}
+              onScroll={handleScroll}
             />
+
+            <div className="border-t border-gray-200 p-3">
+              {error && <ErrorBanner message={error} onDismiss={clearError} />}
+
+              <ChatInput
+                value={input}
+                canSubmit={canSubmit}
+                placeholder={inputPlaceholder}
+                onChange={handleInputChange}
+                onSubmit={handleSubmit}
+              />
+            </div>
           </div>
+
+          {panelOpen && (
+            <div className="min-h-0 min-w-0 flex-1">
+              <QaPanel resetKey={feedResetKey} gmailBackend={runtime?.gmail_backend} onUseMock={switchToMockGmail} />
+            </div>
+          )}
         </div>
 
         <SettingsModal
