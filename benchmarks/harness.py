@@ -172,8 +172,8 @@ class Bench:
             return
         original = log_cls._append
 
-        def probe(self: Any, tag: str, payload: str) -> str:
-            result = original(self, tag, payload)
+        def probe(self: Any, tag: str, payload: str, *args: Any, **kwargs: Any) -> str:
+            result = original(self, tag, payload, *args, **kwargs)
             _EVENTS.append((time.monotonic(), tag, str(payload)))
             return result
 

@@ -82,6 +82,7 @@ class MailStore:
         self.path = path
         self.lock = threading.RLock()
         self.state = StoreState()
+        self._save_timer: Optional[threading.Timer] = None
         if path is not None:
             self._load()
 
@@ -95,6 +96,28 @@ class MailStore:
         with self.lock:
             yield self.state
             self.save()
+
+    def save_soon(self, delay: float = 1.0) -> None:
+        """Persist within ``delay`` seconds; bursts of calls share one write.
+
+        For changes that do not go through ``mutate`` (the audit of read-only
+        tool calls), so a busy agent does not rewrite the whole state per call.
+        """
+
+        if self.path is None:
+            return
+        with self.lock:
+            if self._save_timer is not None:
+                return
+            timer = threading.Timer(delay, self._flush_soon)
+            timer.daemon = True
+            self._save_timer = timer
+        timer.start()
+
+    def _flush_soon(self) -> None:
+        with self.lock:
+            self._save_timer = None
+        self.save()
 
     def save(self) -> None:
         if self.path is None:

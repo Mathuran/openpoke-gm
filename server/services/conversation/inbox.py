@@ -37,6 +37,7 @@ from datetime import datetime, timezone
 from typing import Awaitable, Callable, List, Literal, Optional
 
 from ...logging_config import logger
+from ...utils.turn_context import turn_scope
 
 EventKind = Literal["user", "agent", "trigger", "watcher", "heartbeat"]
 
@@ -207,7 +208,10 @@ class Inbox:
 
             self.turns_started += 1
             try:
-                await self._runner(batch)
+                # Everything the turn does, and every execution agent it spawns
+                # (asyncio tasks copy the context), carries this turn id.
+                with turn_scope():
+                    await self._runner(batch)
             except Exception as exc:  # pragma: no cover - defensive
                 logger.error("inbox turn failed", extra={"error": str(exc)})
             finally:

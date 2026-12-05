@@ -42,6 +42,18 @@ def clear_history() -> ChatHistoryClearResponse:
     trigger_service = get_trigger_service()
     trigger_service.clear_all()
 
+    # Clear what the activity feed reads beyond the logs above: the LLM trace and
+    # prompts, and the mock Gmail audit (its mail stays).
+    from ..openrouter_client.metering import METER
+
+    METER.clear_files()
+    from ..config import get_settings
+
+    if get_settings().gmail_is_mock:
+        from ..services.mocked_gmail import get_mock_gmail
+
+        get_mock_gmail().clear_audit()
+
     return ChatHistoryClearResponse()
 
 
