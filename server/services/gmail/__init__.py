@@ -7,6 +7,7 @@ from .client import (
     get_active_gmail_user_id,
     initiate_connect,
     prepare_gmail_backend,
+    switch_gmail_backend,
 )
 from .importance_classifier import classify_email_importance
 from .importance_watcher import ImportantEmailWatcher, get_important_email_watcher
@@ -20,6 +21,7 @@ __all__ = [
     "disconnect_account",
     "get_active_gmail_user_id",
     "prepare_gmail_backend",
+    "switch_gmail_backend",
     "classify_email_importance",
     "ImportantEmailWatcher",
     "get_important_email_watcher",

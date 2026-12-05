@@ -83,7 +83,7 @@ def test_agent_contact_tools(mock_gmail: MockGmail, alice: str, ok) -> None:
 def test_agent_tools_report_not_connected(mock_gmail: MockGmail, monkeypatch) -> None:
     from server.services.gmail import client
 
-    monkeypatch.setattr(client, "_ACTIVE_USER_ID", None)
+    monkeypatch.setattr(client, "_ACTIVE_USER_IDS", {})
     assert "not connected" in gmail_tools.gmail_list_drafts()["error"]
 
 

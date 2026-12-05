@@ -5,6 +5,73 @@ export type Settings = {
   timezone: string;
 };
 
+export type GmailBackend = 'composio' | 'mock';
+
+// Server-side settings (GET/PUT /api/settings): live backend and watcher rate, unlike the browser-local Settings above.
+export type RuntimeSettings = {
+  gmail_backend: GmailBackend;
+  watcher_poll_seconds: number;
+  min_watcher_poll_seconds: number;
+};
+
+export type RuntimeSettingsUpdate = Partial<Pick<RuntimeSettings, 'gmail_backend' | 'watcher_poll_seconds'>>;
+
+const FALLBACK_MIN_POLL_SECONDS = 5;
+
+function toRuntimeSettings(payload: any): RuntimeSettings | null {
+  if (!payload || (payload.gmail_backend !== 'composio' && payload.gmail_backend !== 'mock')) return null;
+  const poll = Number(payload.watcher_poll_seconds);
+  const min = Number(payload.min_watcher_poll_seconds);
+  return {
+    gmail_backend: payload.gmail_backend,
+    watcher_poll_seconds: Number.isFinite(poll) ? poll : 60,
+    min_watcher_poll_seconds: Number.isFinite(min) && min > 0 ? min : FALLBACK_MIN_POLL_SECONDS,
+  };
+}
+
+export function useRuntimeSettings() {
+  const [runtime, setRuntime] = useState<RuntimeSettings | null>(null);
+
+  const refresh = useCallback(async (): Promise<RuntimeSettings | null> => {
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const next = toRuntimeSettings(await res.json());
+      if (next) setRuntime(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Resolves to an error message, or '' when the server accepted the change.
+  const save = useCallback(async (update: RuntimeSettingsUpdate): Promise<string> => {
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(update),
+      });
+      const data = await res.json().catch(() => ({}));
+      const next = res.ok ? toRuntimeSettings(data) : null;
+      if (!next) {
+        const detail = Array.isArray(data?.detail) ? data.detail[0]?.msg : '';
+        return data?.error && data.error !== 'Invalid request' ? String(data.error) : detail || `Failed (${res.status})`;
+      }
+      setRuntime(next);
+      return '';
+    } catch (e: any) {
+      return e?.message || 'Failed to save settings';
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return { runtime, refresh, save } as const;
+}
+
 export function useSettings() {
   const [settings, setSettings] = useState<Settings>({ timezone: '' });
 
@@ -103,13 +170,25 @@ export default function SettingsModal({
   onClose,
   settings,
   onSave,
+  runtime,
+  onRuntimeRefresh,
+  onRuntimeSave,
 }: {
   open: boolean;
   onClose: () => void;
   settings: Settings;
   onSave: (s: Settings) => void;
+  runtime: RuntimeSettings | null;
+  onRuntimeRefresh: () => Promise<RuntimeSettings | null>;
+  onRuntimeSave: (update: RuntimeSettingsUpdate) => Promise<string>;
 }) {
   const [timezone, setTimezone] = useState(settings.timezone);
+  const [pollSeconds, setPollSeconds] = useState('');
+  const [switchingBackend, setSwitchingBackend] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [runtimeError, setRuntimeError] = useState('');
+  const isMock = runtime?.gmail_backend === 'mock';
+  const minPollSeconds = runtime?.min_watcher_poll_seconds ?? FALLBACK_MIN_POLL_SECONDS;
   const [connectingGmail, setConnectingGmail] = useState(false);
   const [isRefreshingGmail, setIsRefreshingGmail] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
@@ -237,7 +316,7 @@ export default function SettingsModal({
       setGmailConnected(false);
       setGmailProfile(null);
       setGmailEmail('');
-      setGmailStatusMessage('Connect Gmail to get started.');
+      setGmailStatusMessage(isMock ? 'Connect mock Gmail to get started.' : 'Connect Gmail to get started.');
       return;
     }
 
@@ -304,7 +383,7 @@ export default function SettingsModal({
     } finally {
       setIsRefreshingGmail(false);
     }
-  }, [gmailConnId, readStoredConnectionRequestId, readStoredUserId]);
+  }, [gmailConnId, isMock, readStoredConnectionRequestId, readStoredUserId]);
 
   const handleDisconnectGmail = useCallback(async () => {
     if (typeof window !== 'undefined') {
@@ -357,9 +436,70 @@ export default function SettingsModal({
     void refreshGmailStatus();
   }, [open, refreshGmailStatus]);
 
+  // Load the server-side settings each time the modal opens, and show the stored rate in the input.
+  useEffect(() => {
+    if (!open) return;
+    setRuntimeError('');
+    void onRuntimeRefresh().then((next) => {
+      if (next) setPollSeconds(String(next.watcher_poll_seconds));
+    });
+  }, [open, onRuntimeRefresh]);
+
+  // Switching the Gmail backend is live on the server, so it applies at once (not on Save).
+  const handleSelectBackend = useCallback(
+    async (backend: GmailBackend) => {
+      if (!runtime || backend === runtime.gmail_backend || switchingBackend) return;
+      setSwitchingBackend(true);
+      setRuntimeError('');
+      const error = await onRuntimeSave({ gmail_backend: backend });
+      setSwitchingBackend(false);
+      if (error) {
+        setRuntimeError(error);
+        return;
+      }
+      // The connection card now describes the other backend: drop what we showed for the old one and re-check.
+      setGmailConnected(false);
+      setGmailEmail('');
+      setGmailProfile(null);
+      setGmailStatusMessage('');
+      try {
+        localStorage.removeItem('gmail_connected');
+        localStorage.removeItem('gmail_email');
+      } catch {}
+      void refreshGmailStatus();
+    },
+    [runtime, switchingBackend, onRuntimeSave, refreshGmailStatus],
+  );
+
+  const handleSave = useCallback(async () => {
+    const parsed = Number(pollSeconds);
+    if (pollSeconds.trim() === '' || !Number.isFinite(parsed) || parsed < minPollSeconds) {
+      setRuntimeError(`Check inbox every: enter at least ${minPollSeconds} seconds.`);
+      return;
+    }
+    setRuntimeError('');
+    if (runtime && parsed !== runtime.watcher_poll_seconds) {
+      setSavingSettings(true);
+      const error = await onRuntimeSave({ watcher_poll_seconds: parsed });
+      setSavingSettings(false);
+      if (error) {
+        setRuntimeError(error);
+        return;
+      }
+    }
+    onSave({ timezone });
+    onClose();
+  }, [pollSeconds, minPollSeconds, runtime, onRuntimeSave, onSave, timezone, onClose]);
+
   if (!open) return null;
 
-  const connectButtonLabel = connectingGmail ? 'Opening…' : gmailConnected ? 'Reconnect' : 'Connect Gmail';
+  const connectButtonLabel = connectingGmail
+    ? 'Opening…'
+    : gmailConnected
+      ? 'Reconnect'
+      : isMock
+        ? 'Connect mock Gmail'
+        : 'Connect Gmail';
   const refreshButtonLabel = isRefreshingGmail ? 'Refreshing…' : 'Refresh status';
   const disconnectButtonLabel = isDisconnecting ? 'Disconnecting…' : 'Disconnect';
 
@@ -387,14 +527,79 @@ export default function SettingsModal({
               {timezone ? 'Auto-detected from browser. Edit to override.' : 'Will be auto-detected on next page load.'}
             </p>
           </div>
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-sm font-medium text-gray-700" id="gmail-backend-label">Gmail</span>
+              <div
+                role="radiogroup"
+                aria-labelledby="gmail-backend-label"
+                className="inline-flex overflow-hidden rounded-md border border-gray-200 text-sm"
+              >
+                {([['composio', 'Real'], ['mock', 'Mock']] as const).map(([value, label]) => {
+                  const selected = runtime?.gmail_backend === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={!runtime || switchingBackend}
+                      onClick={() => void handleSelectBackend(value)}
+                      className={`px-3 py-1.5 font-medium disabled:cursor-not-allowed ${
+                        selected ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-60'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              {runtime
+                ? isMock
+                  ? 'Mock: a local fake inbox. No Google account or Composio needed; nothing real is sent. Applies immediately.'
+                  : 'Real: your Gmail through Composio. Applies immediately.'
+                : 'Could not load server settings. Is the Python server running?'}
+            </p>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor="watcher-poll-seconds">
+              Check inbox every
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="watcher-poll-seconds"
+                className="input w-28"
+                type="number"
+                inputMode="numeric"
+                min={minPollSeconds}
+                step={1}
+                value={pollSeconds}
+                onChange={(e) => setPollSeconds(e.target.value)}
+                disabled={!runtime}
+              />
+              <span className="text-sm text-gray-600">s</span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              How often OpenPoke looks for important new email (minimum {minPollSeconds} s). Applied on Save.
+            </p>
+          </div>
+          {runtimeError && (
+            <p className="text-sm text-red-600" role="alert">{runtimeError}</p>
+          )}
           <div className="pt-2">
             <div className="mb-1 text-sm font-medium text-gray-700">Integrations</div>
             <div className="rounded-xl border border-gray-200 bg-white/70 p-4 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <div className="text-sm font-semibold text-gray-900">Gmail (via Composio)</div>
+                  <div className="text-sm font-semibold text-gray-900">
+                    {isMock ? 'Gmail (mock inbox)' : 'Gmail (via Composio)'}
+                  </div>
                   <p className="mt-1 text-sm text-gray-600">
-                    Connect Gmail to unlock email search, drafting, and automations inside OpenPoke.
+                    {isMock
+                      ? 'Using the local mock inbox, so no Composio account is involved. Connecting only simulates the consent screen.'
+                      : 'Connect Gmail to unlock email search, drafting, and automations inside OpenPoke.'}
                   </p>
                 </div>
                 <span
@@ -471,14 +676,8 @@ export default function SettingsModal({
 
         <div className="mt-6 flex justify-end gap-2">
           <button onClick={onClose} className="rounded-md px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Cancel</button>
-          <button
-            className="btn"
-            onClick={() => {
-              onSave({ timezone });
-              onClose();
-            }}
-          >
-            Save
+          <button className="btn" onClick={() => void handleSave()} disabled={savingSettings} aria-busy={savingSettings}>
+            {savingSettings ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>

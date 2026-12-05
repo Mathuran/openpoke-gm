@@ -21,23 +21,38 @@ _CLIENT: Optional[Any] = None
 _PROFILE_CACHE: Dict[str, Dict[str, Any]] = {}
 _PROFILE_CACHE_LOCK = threading.Lock()
 _ACTIVE_USER_ID_LOCK = threading.Lock()
-_ACTIVE_USER_ID: Optional[str] = None
+# One active Gmail user id per backend, so switching Mock -> Real -> Mock restores each side's connection.
+_ACTIVE_USER_IDS: Dict[str, str] = {}
 
 
 def _normalized(value: Optional[str]) -> str:
     return (value or "").strip()
 
 
+def _current_backend(settings: Optional[Settings] = None) -> str:
+    """The backend Gmail calls go to right now: "mock" or "composio"."""
+
+    return "mock" if (settings or get_settings()).gmail_is_mock else "composio"
+
+
 def _set_active_gmail_user_id(user_id: Optional[str]) -> None:
+    """Set the active user id for the current backend (None clears it)."""
+
     sanitized = _normalized(user_id)
+    backend = _current_backend()
     with _ACTIVE_USER_ID_LOCK:
-        global _ACTIVE_USER_ID
-        _ACTIVE_USER_ID = sanitized or None
+        if sanitized:
+            _ACTIVE_USER_IDS[backend] = sanitized
+        else:
+            _ACTIVE_USER_IDS.pop(backend, None)
 
 
 def get_active_gmail_user_id() -> Optional[str]:
+    """The active user id for the current backend, or None when it is not connected."""
+
+    backend = _current_backend()
     with _ACTIVE_USER_ID_LOCK:
-        return _ACTIVE_USER_ID
+        return _ACTIVE_USER_IDS.get(backend)
 
 
 def _gmail_import_client():
@@ -76,7 +91,9 @@ MOCK_DEFAULT_USER_ID = "mock-user"
 
 
 def prepare_gmail_backend(settings: Optional[Settings] = None) -> None:
-    """Startup hook: in mock mode with auto-connect, make Gmail usable without the Settings flow."""
+    """Startup hook (and run on switching to mock): with auto-connect, make mock Gmail usable without the Settings flow.
+
+    Only fills in a missing id, so a connection the user already made on the mock side is kept."""
 
     resolved = settings or get_settings()
     if not resolved.gmail_is_mock:
@@ -521,3 +538,28 @@ def execute_gmail_tool(
             extra={"tool": tool_name, "user_id": composio_user_id},
         )
         raise RuntimeError(f"{tool_name} invocation failed: {exc}") from exc
+
+
+def switch_gmail_backend(kind: str) -> str:
+    """Persist ``kind`` ("composio" | "mock") as the Gmail backend and apply it to the running process.
+
+    Drops the cached client so the next call builds one for the new backend, keeps each backend's
+    active user id (see ``_ACTIVE_USER_IDS``), prepares the mock when switching to it, and points the
+    importance watcher at that backend's seen-store. Returns the backend now in effect.
+    Raises ``ValueError`` for an unknown ``kind``.
+    """
+
+    from ..runtime_settings import update_runtime_settings
+
+    global _CLIENT
+    with _CLIENT_LOCK:
+        backend = update_runtime_settings({"gmail_backend": kind}).gmail_backend
+        _CLIENT = None
+    _clear_cached_profile()
+    prepare_gmail_backend()  # no-op unless the mock is now selected
+
+    from .importance_watcher import get_important_email_watcher
+
+    get_important_email_watcher().on_backend_changed()
+    logger.info("Gmail backend switched", extra={"backend": backend})
+    return backend

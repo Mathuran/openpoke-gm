@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import SettingsModal, { useSettings } from '@/components/SettingsModal';
+import SettingsModal, { useRuntimeSettings, useSettings } from '@/components/SettingsModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import { ChatInput } from '@/components/chat/ChatInput';
 import { ChatMessages } from '@/components/chat/ChatMessages';
@@ -38,6 +38,7 @@ const toBubbles = (payload: any): ChatBubble[] => {
 
 export default function Page() {
   const { settings, setSettings } = useSettings();
+  const { runtime, refresh: refreshRuntime, save: saveRuntime } = useRuntimeSettings();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatBubble[]>([]);
@@ -230,7 +231,11 @@ export default function Page() {
   return (
     <main className="chat-bg min-h-screen p-4 sm:p-6">
       <div className="chat-wrap flex flex-col">
-        <ChatHeader onOpenSettings={openSettings} onClearHistory={triggerClearHistory} />
+        <ChatHeader
+          onOpenSettings={openSettings}
+          onClearHistory={triggerClearHistory}
+          gmailBackend={runtime?.gmail_backend}
+        />
 
         <div className="card flex-1 overflow-hidden">
           <ChatMessages
@@ -253,7 +258,15 @@ export default function Page() {
           </div>
         </div>
 
-        <SettingsModal open={open} onClose={closeSettings} settings={settings} onSave={setSettings} />
+        <SettingsModal
+          open={open}
+          onClose={closeSettings}
+          settings={settings}
+          onSave={setSettings}
+          runtime={runtime}
+          onRuntimeRefresh={refreshRuntime}
+          onRuntimeSave={saveRuntime}
+        />
       </div>
     </main>
   );
