@@ -145,3 +145,38 @@ async def test_jev_gate_times_out_to_none(monkeypatch):
     monkeypatch.setattr(jev, "yes_no", slow)
     monkeypatch.setattr(hbmod, "JEV_GATE_TIMEOUT", 0.05)
     assert await hbmod._jev_gate("state") is None
+
+
+def _signals_with_triggers(monkeypatch, triggers):
+    from types import SimpleNamespace
+
+    from server.services import triggers as trig
+    from server.services.conversation.heartbeat import collect_signals
+
+    monkeypatch.setattr(trig, "get_trigger_service", lambda: SimpleNamespace(get_due_triggers=lambda before: triggers))
+    return collect_signals(Inbox(runner=None, settle_seconds=0.0))
+
+
+def test_recurring_trigger_is_not_a_reason(monkeypatch):
+    # Each occurrence of a recurring trigger used to read as a new reason (fire time in
+    # the text): one Jev call (or talker turn) per occurrence while the user was idle.
+    from types import SimpleNamespace
+
+    every5 = SimpleNamespace(id=1, agent_name="Standup", next_trigger="2026-12-05T10:00:00Z", recurrence_rule="FREQ=MINUTELY;INTERVAL=5")
+    assert _signals_with_triggers(monkeypatch, [every5]).triggers_due_soon == []
+
+
+def test_one_shot_trigger_reason_is_keyed_by_id_not_time(monkeypatch):
+    from types import SimpleNamespace
+
+    first = SimpleNamespace(id=7, agent_name="Dentist", next_trigger="2026-12-05T10:00:00Z", recurrence_rule=None)
+    moved = SimpleNamespace(id=7, agent_name="Dentist", next_trigger="2026-12-05T10:05:00Z", recurrence_rule=None)
+    assert _signals_with_triggers(monkeypatch, [first]).triggers_due_soon == ["Dentist (trigger 7)"]
+    assert _signals_with_triggers(monkeypatch, [moved]).triggers_due_soon == ["Dentist (trigger 7)"]
+
+
+def test_stall_threshold_is_reachable_before_the_execution_timeout():
+    from server.agents.execution_agent.batch_manager import ExecutionBatchManager
+    from server.services.conversation.heartbeat import STALL_SECONDS
+
+    assert STALL_SECONDS < ExecutionBatchManager().timeout_seconds

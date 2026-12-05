@@ -115,6 +115,7 @@ class _LoopSummary:
     user_messages: List[str] = field(default_factory=list)
     tool_names: List[str] = field(default_factory=list)
     execution_agents: Set[str] = field(default_factory=set)
+    shown: Set[str] = field(default_factory=set)  # normalized texts already shown to the user this turn
 
 
 class InteractionAgentRuntime:
@@ -344,7 +345,19 @@ class InteractionAgentRuntime:
                     if isinstance(agent_name, str) and agent_name:
                         summary.execution_agents.add(agent_name)
 
-                result = await self._execute_tool(tool_call)
+                repeat = self._repeated_user_text(tool_call, summary)
+                if repeat:
+                    # The model re-sent text it already sent this turn (seen live after
+                    # update_memory): don't show the user the same message twice.
+                    result = ToolResult(
+                        success=True,
+                        payload={"status": "not sent", "reason": "this exact message was already sent this turn"},
+                    )
+                else:
+                    result = await self._execute_tool(tool_call)
+                    shown = self._user_visible_text(tool_call)
+                    if shown and result.success:
+                        summary.shown.add(shown)
 
                 if result.user_message:
                     summary.user_messages.append(result.user_message)
@@ -362,6 +375,23 @@ class InteractionAgentRuntime:
             logger.warning("Interaction loop exited without assistant content")
 
         return summary
+
+    @staticmethod
+    def _user_visible_text(tool_call: _ToolCall) -> str:
+        """Normalized text a user-facing tool would show, or "" for other tools."""
+
+        args = tool_call.arguments
+        if tool_call.name == "send_message_to_user":
+            text = args.get("message")
+        elif tool_call.name == "send_draft":
+            text = "\n".join(str(args.get(k, "")) for k in ("to", "subject", "body"))
+        else:
+            return ""
+        return " ".join(str(text or "").split()).lower()
+
+    def _repeated_user_text(self, tool_call: _ToolCall, summary: _LoopSummary) -> bool:
+        text = self._user_visible_text(tool_call)
+        return bool(text) and text in summary.shown
 
     # Load conversation history, preferring summarized version if available
     def _load_conversation_transcript(self) -> str:

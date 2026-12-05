@@ -252,3 +252,33 @@ async def test_failed_turn_requeues_steered_messages_once(runtime, monkeypatch):
     before = list(runtime.conversation_log.entries)
     runtime._record_inbound(requeued[0])
     assert runtime.conversation_log.entries == before
+
+
+async def test_same_user_message_twice_in_a_turn_is_sent_once(runtime, monkeypatch):
+    # Seen live: after update_memory the model re-sent its confirmation on the next iteration.
+    sent = []
+
+    def handle(name, args):
+        if name == "send_message_to_user":
+            sent.append(args["message"])
+            return rt.ToolResult(success=True, payload="ok", user_message=args["message"])
+        return rt.ToolResult(success=True, payload="ok")
+
+    monkeypatch.setattr(rt, "handle_tool_call", handle)
+    msg = '{"message": "got it, dropped the 10am rule."}'
+    replies = iter(
+        [
+            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("update_memory"), _tool_call("send_message_to_user", msg)]}}]},
+            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("send_message_to_user", '{"message": "Got it,  dropped the 10am rule."}')]}}]},
+            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("send_message_to_user", '{"message": "and one more thing"}')]}}]},
+            {"choices": [{"message": {"content": "done"}}]},
+        ]
+    )
+
+    async def fake_llm(system_prompt, messages):
+        return next(replies)
+
+    runtime._make_llm_call = fake_llm
+    summary = await runtime._run_interaction_loop("sys", [{"role": "user", "content": "forget the 10am rule"}])
+    assert sent == ["got it, dropped the 10am rule.", "and one more thing"]
+    assert summary.user_messages == sent

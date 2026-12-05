@@ -103,7 +103,9 @@ class TriggerScheduler:
                 instructions,
             )
             try:
-                record_execution_result(trigger.agent_name, instructions, result)
+                # Ground aliases in the user's words only: the trigger payload was written
+                # by an execution agent (possibly from email text), so it is not passed (R3).
+                record_execution_result(trigger.agent_name, "", result)
             except Exception:  # pragma: no cover - the card is best effort; never fail the trigger
                 logger.warning("Could not update agent card after trigger", extra={"agent": trigger.agent_name})
             if result.success:

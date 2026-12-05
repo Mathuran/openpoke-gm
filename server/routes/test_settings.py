@@ -181,3 +181,18 @@ async def test_mock_consent_after_switching_to_mock_and_back(http, isolated):
         await http.put(SETTINGS_URL, json={"gmail_backend": backend})
         pending = isolated.link("web-1", "ac")
         assert (await http.get(CONSENT_URL, params={"connection_id": pending.id})).status_code == 200
+
+
+@pytest.mark.parametrize("raw", ['{"watcher_poll_seconds": 1e309}', '{"watcher_poll_seconds": NaN}'])
+async def test_non_finite_number_is_422_not_500(http, raw):
+    # The validation handler used to put the raw input (inf) into the JSON response and fail itself.
+    response = await http.put(SETTINGS_URL, content=raw, headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "watcher_poll_seconds"]
+
+
+async def test_custom_validator_error_is_422_not_500(http):
+    # A field_validator's ValueError sits in the error ctx; it is not JSON-serializable.
+    response = await http.post("/api/v1/mock-gmail/compose", json={"from": "not-an-email", "subject": "x", "body": "y"})
+    assert response.status_code == 422
+    assert "not an email address" in response.json()["detail"][0]["msg"]

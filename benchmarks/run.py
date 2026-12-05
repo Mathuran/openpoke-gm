@@ -305,12 +305,29 @@ def plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _env_file_value(name: str, path: Optional[Path] = None) -> Optional[str]:
+    """``name`` from the repo's .env, read the way server/config.py reads it (without touching os.environ).
+
+    The server loads .env on import, but `credits` runs before any server import, so
+    without this the balance read as unknown and the paid-run cap check was skipped."""
+
+    path = path or Path(__file__).resolve().parent.parent / ".env"
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.strip().partition("=")
+            if sep and not key.startswith("#") and key.strip() == name:
+                return value.strip().strip("'\"") or None
+    except OSError:
+        return None
+    return None
+
+
 def credits() -> Optional[float]:
     """OpenRouter balance in USD (total bought minus used), or None if it can't be read. Free call, no LLM."""
 
     import urllib.request
 
-    key = os.environ.get("OPENROUTER_API_KEY")
+    key = os.environ.get("OPENROUTER_API_KEY") or _env_file_value("OPENROUTER_API_KEY")
     if not key:
         return None
     try:
@@ -385,8 +402,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not args.max_usd:
             sys.exit("paid profiles need --max-usd (hard spend cap)")
         balance = credits()
-        print(f"OpenRouter balance ${balance:.2f}, this run's cap ${args.max_usd:.2f}" if balance is not None else "balance unknown", file=sys.stderr)
-        if balance is not None and balance < args.max_usd:
+        if balance is None:  # fail closed: an unknown balance can't be checked against the cap
+            sys.exit("could not read the OpenRouter balance (key or network); not starting a paid run")
+        print(f"OpenRouter balance ${balance:.2f}, this run's cap ${args.max_usd:.2f}", file=sys.stderr)
+        if balance < args.max_usd:
             sys.exit(f"balance ${balance:.2f} is below the cap ${args.max_usd:.2f}: lower --max-usd or add credits")
     if args.jobs > 1 and args.command == "run":
         return run_sharded(args)

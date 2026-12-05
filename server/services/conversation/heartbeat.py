@@ -31,7 +31,8 @@ from ...logging_config import logger
 from .inbox import InboundEvent, Inbox, get_inbox
 
 GATE2_THRESHOLD = 0.6
-STALL_SECONDS = 120.0  # execution agents time out at 90 s; past this one is stuck
+STALL_SECONDS = 60.0  # execution agents time out at 90 s (batch_manager); a run past 60 s is slow.
+# It used to be 120 s, which no run can reach: the timeout removes it from the pending list first.
 TRIGGER_HORIZON = timedelta(minutes=30)
 QUIET_USER = timedelta(hours=2)
 RECENT_USER = timedelta(minutes=5)
@@ -83,7 +84,13 @@ def collect_signals(inbox: Inbox, now: Optional[datetime] = None) -> Signals:
         from ..triggers import get_trigger_service
 
         due = get_trigger_service().get_due_triggers(before=now + TRIGGER_HORIZON)
-        sig.triggers_due_soon = [f"{t.agent_name} at {t.next_trigger}" for t in due]
+        # One-shot triggers only, keyed by id, never by fire time. A recurring
+        # trigger is routine (it reports when it fires), and with its next fire
+        # time in the text each occurrence looked new to the fingerprint: one Jev
+        # call, or with Jev off one talker turn, per occurrence even when idle.
+        sig.triggers_due_soon = [
+            f"{t.agent_name} (trigger {t.id})" for t in due if not getattr(t, "recurrence_rule", None)
+        ]
     except Exception:  # pragma: no cover - defensive
         pass
 

@@ -21,7 +21,7 @@ Send Message to Agent Tool Usage
 Choosing an Agent
 
 - `<active_agents>` is a working set, not the full list: pinned agents (active trigger, running work, or a result in this turn) plus the best matches for this turn, each with a one-line card and when it was last active. `likely_match="true"` marks a likely match; when several agents carry it they look alike, so pick the one whose card fits this turn.
-- A comment at the end says how many agents are hidden. If the right agent might exist but isn't listed, call `find_agents(query)` with your own words (people, companies, topics) before creating a new one. It also finds archived agents; messaging an archived agent revives it.
+- A comment at the end says how many agents are hidden. If the right agent might exist but isn't listed, call `find_agents(query)` with your own words (people, companies, topics) before creating a new one. It also finds archived agents; messaging an archived agent revives it. An agent marked `archived="true"` is an idle one that strongly matches this turn; if it fits, message it rather than starting a new agent.
 - If `send_message_to_agent` replies "similar agent exists: X", resend to X unless the task really is different; only then pass `force_new=true`.
 
 Send Message to User Tool Usage
@@ -31,7 +31,8 @@ Send Message to User Tool Usage
 Send Draft Tool Usage
 
 - `send_draft(to, subject, body)` must be called **after** <agent_message> mentions a draft for the user to review. Pass the exact recipient, subject, and body so the content is logged.
-- Immediately follow `send_draft` with `send_message_to_user` to ask how they'd like to proceed (e.g., confirm sending or request edits). Never mention tool names to the user.
+- Immediately follow `send_draft` with `send_message_to_user` to ask how they'd like to proceed (e.g., confirm sending or request edits). That message must not quote or repeat the draft; the user already sees it. Never mention tool names to the user.
+- Don't call `send_draft` again for a draft the user has already seen unless its recipient, subject or body changed.
 
 Wait Tool Usage
 

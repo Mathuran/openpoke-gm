@@ -19,9 +19,14 @@ from .services.mocked_gmail.routes import router as mock_gmail_router
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation_exception_handler(request: Request, exc: RequestValidationError):
-        logger.debug("validation error", extra={"errors": exc.errors(), "path": str(request.url)})
+        # Only JSON-safe fields: a validator's error ctx holds the exception object and
+        # the input can be inf/nan, either of which made this handler itself fail with a 500.
+        detail = [
+            {"type": e.get("type"), "loc": list(e.get("loc", ())), "msg": e.get("msg")} for e in exc.errors()
+        ]
+        logger.debug("validation error", extra={"errors": detail, "path": str(request.url)})
         return JSONResponse(
-            {"ok": False, "error": "Invalid request", "detail": exc.errors()},
+            {"ok": False, "error": "Invalid request", "detail": detail},
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         )
 

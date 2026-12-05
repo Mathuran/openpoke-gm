@@ -19,6 +19,12 @@ WORKING_SET_CAP = 12
 MAX_PINS = 8
 MIN_RANKED_SLOTS = 4
 ARCHIVE_IDLE_DAYS = 14
+# Archived agents are hidden from the working set, but one that is a strong match
+# for this turn (a stage-1 BM25 score at least ARCHIVED_RECALL_MIN_SCORE and in the
+# top WORKING_SET_K over all agents) is shown, marked archived, so the talker isn't
+# left to guess that it should call find_agents. At most ARCHIVED_RECALL_MAX.
+ARCHIVED_RECALL_MAX = 2
+ARCHIVED_RECALL_MIN_SCORE = 4.0
 
 _prompt_path = Path(__file__).parent / "system_prompt.md"
 SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
@@ -98,7 +104,24 @@ def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, d
         return [], "", now, []
     query, batch_texts = _turn_context(latest_text)
     pinned = rank_pins(active, _named_in(batch_texts, active), _pending_agents(), triggered)
-    return active, query, now, pinned
+    return active + recall_archived(directory.all(include_archived=True), active, query, now), query, now, pinned
+
+
+def recall_archived(
+    records: Sequence[AgentRecord], active: Sequence[AgentRecord], query: str, now: datetime
+) -> List[AgentRecord]:
+    """Archived agents that are strong stage-1 matches for ``query`` (see ARCHIVED_RECALL_*)."""
+
+    archived = [r for r in records if r.status == "archived"]
+    if not archived or not query.strip():
+        return []
+    try:
+        ranked = stage1([*active, *archived], query, now, k=WORKING_SET_K)
+    except Exception:  # pragma: no cover - defensive: never block a turn on recall
+        return []
+    return [
+        rec for rec, score in ranked if rec.status == "archived" and score >= ARCHIVED_RECALL_MIN_SCORE
+    ][:ARCHIVED_RECALL_MAX]
 
 
 def rank_pins(
@@ -167,6 +190,8 @@ def render_working_set(
             attrs.append('pinned="true"')
         if rec.name in likely_set:
             attrs.append('likely_match="true"')
+        if rec.status == "archived":
+            attrs.append('archived="true"')
         card = escape(rec.one_line() or rec.description, quote=False)
         lines.append(f"<agent {' '.join(attrs)}>{card}</agent>" if card else f"<agent {' '.join(attrs)} />")
     if likely_new:

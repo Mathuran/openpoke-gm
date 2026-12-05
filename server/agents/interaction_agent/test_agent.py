@@ -176,3 +176,16 @@ def test_agents_with_triggers_is_one_query_for_all_agents(monkeypatch, tmp_path)
     monkeypatch.setattr(store, "_connect", counting)
     assert agent._agents_with_triggers() == {"Agent 3", "Agent 7"}  # active only; archived agent is not in the working set
     assert len(queries) == 1
+
+
+def test_strong_archived_match_is_recalled_and_marked():
+    active = [AgentRecord(name=f"Agent {i}", description=f"task {i}", last_used_at=NOW) for i in range(5)]
+    old = AgentRecord(name="Contract Iris Lima", description="handle the contract for Iris in Lima",
+                      entities=["iris@lima.test"], aliases=["contract"], status="archived", last_used_at=NOW - timedelta(days=60))
+    other = AgentRecord(name="Gym Bob", description="gym membership for bob", status="archived", last_used_at=NOW - timedelta(days=60))
+    recalled = agent.recall_archived([*active, old, other], active, "any news on the contract with Iris in Lima?", NOW)
+    assert [r.name for r in recalled] == ["Contract Iris Lima"]
+    out = agent.render_working_set([*active, *recalled], "contract Iris Lima", NOW)
+    assert 'name="Contract Iris Lima"' in out and 'archived="true"' in out
+    # small talk matches nothing strongly: no archived agent comes back
+    assert agent.recall_archived([*active, old, other], active, "hey how are you", NOW) == []
