@@ -14,6 +14,7 @@ from .importance_classifier import classify_email_importance
 from ...config import data_dir, get_settings
 from ...logging_config import logger
 from ...utils.timezones import convert_to_user_timezone
+from ..runtime_settings import get_watcher_poll_seconds
 
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -26,7 +27,7 @@ def _resolve_interaction_runtime() -> "InteractionAgentRuntime":
     return InteractionAgentRuntime()
 
 
-DEFAULT_POLL_INTERVAL_SECONDS = 60.0
+DEFAULT_POLL_INTERVAL_SECONDS = 60.0  # the runtime-settings default (watcher_poll_seconds), kept for callers that import it
 DEFAULT_LOOKBACK_MINUTES = 10
 DEFAULT_MAX_RESULTS = 50
 DEFAULT_SEEN_LIMIT = 300
@@ -47,20 +48,60 @@ class ImportantEmailWatcher:
 
     def __init__(
         self,
-        poll_interval_seconds: float = DEFAULT_POLL_INTERVAL_SECONDS,
+        poll_interval_seconds: Optional[float] = None,
         lookback_minutes: int = DEFAULT_LOOKBACK_MINUTES,
         *,
         seen_store: Optional[GmailSeenStore] = None,
     ) -> None:
-        self._poll_interval = poll_interval_seconds
+        # None (the app's watcher): follow the watcher_poll_seconds setting, re-read every cycle.
+        self._fixed_poll_interval = poll_interval_seconds
         self._lookback_minutes = lookback_minutes
         self._lock = asyncio.Lock()
         self._task: Optional[asyncio.Task[None]] = None
         self._running = False
+        # Set by wake() when a setting changes, so a sleeping watcher re-evaluates its wait at once.
+        self._wake = asyncio.Event()
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._owns_seen_store = seen_store is None
         self._seen_store = seen_store or GmailSeenStore(_default_seen_path(), DEFAULT_SEEN_LIMIT)
         self._cleaner = EmailTextCleaner(max_url_length=60)
         self._has_seeded_initial_snapshot = False
         self._last_poll_timestamp: Optional[datetime] = None
+
+    @property
+    def _poll_interval(self) -> float:
+        """Seconds between polls: the constructor override if one was given, else the current setting."""
+
+        if self._fixed_poll_interval is not None:
+            return self._fixed_poll_interval
+        return get_watcher_poll_seconds()
+
+    def wake(self) -> None:
+        """Make a sleeping watcher re-read its poll interval now (call after the setting changes)."""
+
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            self._wake.set()
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            self._wake.set()
+        else:
+            loop.call_soon_threadsafe(self._wake.set)
+
+    def on_backend_changed(self) -> None:
+        """The Gmail backend was switched: use that backend's seen-store and warm up again.
+
+        Warm-up marks whatever is already in the new inbox as seen instead of surfacing it as news."""
+
+        if self._owns_seen_store:
+            self._seen_store = GmailSeenStore(_default_seen_path(), DEFAULT_SEEN_LIMIT)
+        self._has_seeded_initial_snapshot = False
+        self._last_poll_timestamp = None
+        self.wake()
 
     # Start the background email polling task
     async def start(self) -> None:
@@ -68,6 +109,8 @@ class ImportantEmailWatcher:
             if self._task and not self._task.done():
                 return
             loop = asyncio.get_running_loop()
+            self._loop = loop
+            self._wake = asyncio.Event()
             self._running = True
             self._has_seeded_initial_snapshot = False
             self._last_poll_timestamp = None
@@ -98,9 +141,25 @@ class ImportantEmailWatcher:
                     await self._poll_once()
                 except Exception as exc:  # pragma: no cover - defensive
                     logger.exception("Important email watcher poll failed", extra={"error": str(exc)})
-                await asyncio.sleep(self._poll_interval)
+                await self._sleep_until_next_poll(asyncio.get_running_loop().time())
         except asyncio.CancelledError:
             raise
+
+    async def _sleep_until_next_poll(self, started: float) -> None:
+        """Wait until ``poll_interval`` has passed since ``started``, re-reading the interval on wake().
+
+        Shortening the interval below the time already waited polls at once; lengthening it extends the wait."""
+
+        loop = asyncio.get_running_loop()
+        while self._running:
+            self._wake.clear()  # clear first: a wake after this point is seen by the wait below
+            remaining = self._poll_interval - (loop.time() - started)
+            if remaining <= 0:
+                return
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=remaining)
+            except asyncio.TimeoutError:
+                return
 
     # Poll Gmail once for new messages and classify them for importance
     def _complete_poll(self, user_now: datetime) -> None:

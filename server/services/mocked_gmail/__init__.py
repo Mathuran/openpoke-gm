@@ -1,7 +1,7 @@
 """Mocked Gmail: a local, multi-account Gmail clone that speaks Composio's tool protocol.
 
 It runs as a service beside OpenPoke: mailboxes, threads, labels, drafts, search
-and delivery between accounts. Select it with OPENPOKE_GMAIL_BACKEND=mock.
+and delivery between accounts. Select it in the Settings modal (stored in settings.json) or with OPENPOKE_GMAIL_BACKEND=mock.
 Design notes and roadmap: .claude/plans/mocked-gmail-plan.md.
 """
 
@@ -48,7 +48,7 @@ def get_mock_gmail() -> MockGmail:
             _INSTANCE = build_mock_gmail()
             box = _INSTANCE.mailbox()
             logger.warning(
-                "Gmail backend is MOCK: mailbox %s (%d messages); no real email will be sent",
+                "Mock Gmail loaded: mailbox %s (%d messages); no real email is sent through it",
                 box.email,
                 len(box.messages),
             )
