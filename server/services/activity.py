@@ -104,7 +104,7 @@ def _short(text: Any, limit: int = SUMMARY_CHARS) -> str:
 
 
 def _line_id(prefix: str, index: int, line_key: str) -> str:
-    digest = hashlib.sha1(line_key.encode("utf-8", "replace")).hexdigest()[:8]
+    digest = hashlib.sha1(line_key.encode("utf-8", "replace"), usedforsecurity=False).hexdigest()[:8]
     return f"{prefix}{index}-{digest}"
 
 

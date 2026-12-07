@@ -19,9 +19,6 @@ class ChatMessage(BaseModel):
             data["content"] = "" if data["content"] is None else str(data["content"])
         return data
 
-    def as_openrouter(self) -> dict[str, str]:
-        return {"role": self.role.strip(), "content": self.content}
-
 
 class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
@@ -30,9 +27,6 @@ class ChatRequest(BaseModel):
     model: str | None = None
     system: str | None = None
     stream: bool = True
-
-    def openrouter_messages(self) -> list[dict[str, str]]:
-        return [msg.as_openrouter() for msg in self.messages if msg.content.strip()]
 
 
 class ChatHistoryResponse(BaseModel):

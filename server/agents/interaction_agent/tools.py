@@ -24,7 +24,6 @@ class ToolResult:
     success: bool
     payload: Any = None
     user_message: str | None = None
-    recorded_reply: bool = False
 
 
 # Tool schemas for OpenRouter
@@ -325,7 +324,6 @@ def send_message_to_user(message: str) -> ToolResult:
         success=True,
         payload={"status": "delivered"},
         user_message=message,
-        recorded_reply=True,
     )
 
 
@@ -350,7 +348,6 @@ def show_draft(
             "to": to,
             "subject": subject,
         },
-        recorded_reply=True,
     )
 
 
@@ -368,7 +365,6 @@ def wait(reason: str) -> ToolResult:
             "status": "waiting",
             "reason": reason,
         },
-        recorded_reply=True,
     )
 
 

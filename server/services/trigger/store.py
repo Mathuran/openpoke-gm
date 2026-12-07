@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from collections.abc import Iterable
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,30 @@ from ...logging_config import logger
 from ...migrations import migrate_triggers_schema
 from .records import TriggerRecord
 from .utils import to_storage_timestamp, utc_now
+
+# The columns a caller may write. Column names are placed into the SQL text (values are always bound), so every
+# name is checked against this list first; an unknown one is a programming error, not something to execute.
+WRITABLE_COLUMNS = frozenset(
+    {
+        "agent_name",
+        "payload",
+        "start_time",
+        "next_fire_at",
+        "recurrence_rule",
+        "timezone",
+        "status",
+        "last_error",
+        "failure_count",
+        "created_at",
+        "updated_at",
+    }
+)
+
+
+def _check_columns(names: Iterable[str]) -> None:
+    unknown = sorted(set(names) - WRITABLE_COLUMNS)
+    if unknown:
+        raise ValueError(f"unknown trigger column(s): {', '.join(unknown)}")
 
 
 class TriggerStore:
@@ -63,6 +88,7 @@ class TriggerStore:
             conn.execute(index_sql)
 
     def insert(self, payload: dict[str, Any]) -> int:
+        _check_columns(payload)
         with self._lock, closing(self._connect()) as conn:
             columns = ", ".join(payload.keys())
             placeholders = ", ".join([":" + key for key in payload])
@@ -82,6 +108,7 @@ class TriggerStore:
     def update(self, trigger_id: int, agent_name: str, fields: dict[str, Any]) -> bool:
         if not fields:
             return False
+        _check_columns(fields)
         assignments = ", ".join(f"{key} = :{key}" for key in fields)
         sql = (
             f"UPDATE triggers SET {assignments}, updated_at = :updated_at"

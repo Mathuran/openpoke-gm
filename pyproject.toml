@@ -49,8 +49,7 @@ ignore = [
     "S311",     # random for non-crypto use (mock data, jitter)
     "S603", "S607",  # subprocess with a fixed argument list
     "S104",     # binding 0.0.0.0 is a deliberate default (see docs/review: unauthenticated API)
-    "S324",     # sha1 used for ids, not security
-    "S608",     # f-string SQL: 2 hits in triggers/store.py with internal column names; triaged in the review
+    "S608",     # f-string SQL: 2 hits in trigger/store.py; the column names are checked against WRITABLE_COLUMNS
     "PLW0603",  # `global` for module singletons is the project's pattern
     "PT011", "PT018",
     "RUF001", "RUF002", "RUF003",  # non-ASCII characters in prompts and comments are intentional
@@ -157,7 +156,6 @@ module = [
     "benchmarks.suites",
     "server.agents.execution_agent.batch_manager",
     "server.agents.execution_agent.runtime",
-    "server.agents.execution_agent.tasks.search_email.gmail_internal",
     "server.agents.execution_agent.tasks.search_email.tool",
     "server.agents.interaction_agent.runtime",
     "server.agents.interaction_agent.tools",
@@ -170,7 +168,6 @@ module = [
     "server.services.conversation.summarization.working_memory_log",
     "server.services.execution.directory",
     "server.services.gmail.client",
-    "server.services.gmail.important_email_watcher",
     "server.services.gmail.processing",
     "server.services.mock_gmail.mime",
     "server.services.mock_gmail.routes",

@@ -177,11 +177,6 @@ class ExecutionAgentLogStore:
                 parts.append(f"<{tag}>{escaped}</{tag}>")
         return "\n".join(parts)
 
-    def load_recent(self, agent_name: str, limit: int = 10) -> list[tuple[str, str, str]]:
-        """Load recent log entries."""
-        entries = list(self.iter_entries(agent_name))
-        return entries[-limit:] if entries else []
-
     def list_agents(self) -> list[str]:
         """List all agents with logs."""
         try:

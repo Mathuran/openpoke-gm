@@ -179,7 +179,7 @@ def _paginate(items: list[Any], token: str | None, key: str, page_size: int) -> 
 
 
 def _key(*parts: Any) -> str:
-    return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    return hashlib.sha1(json.dumps(parts, sort_keys=True, default=str).encode(), usedforsecurity=False).hexdigest()[:12]
 
 
 # ----------------------------------------------------------------------

@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from ...config import data_dir, get_settings
 from ...logging_config import logger
@@ -16,19 +15,6 @@ from .importance_classifier import classify_email_importance
 from .processing import EmailTextCleaner, ProcessedEmail, parse_gmail_fetch_response
 from .seen_store import GmailSeenStore
 
-if TYPE_CHECKING:  # pragma: no cover - typing only
-    from ...agents.interaction_agent.runtime import InteractionAgentRuntime
-
-
-def _resolve_interaction_runtime() -> InteractionAgentRuntime:
-    from ...agents.interaction_agent.runtime import InteractionAgentRuntime
-
-    return InteractionAgentRuntime()
-
-
-DEFAULT_POLL_INTERVAL_SECONDS = (
-    60.0  # the runtime-settings default (watcher_poll_seconds), kept for callers that import it
-)
 DEFAULT_LOOKBACK_MINUTES = 10
 DEFAULT_MAX_RESULTS = 50
 DEFAULT_SEEN_LIMIT = 300
@@ -251,7 +237,7 @@ class ImportantEmailWatcher:
             self._complete_poll(user_now)
             return
 
-        unseen_emails.sort(key=lambda email: email.timestamp or datetime.now(UTC))
+        unseen_emails.sort(key=lambda email: email.timestamp)
 
         eligible_emails: list[ProcessedEmail] = []
         aged_emails: list[ProcessedEmail] = []

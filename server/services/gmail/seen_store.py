@@ -25,10 +25,6 @@ class GmailSeenStore:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
-    def has_entries(self) -> bool:
-        with self._lock:
-            return bool(self._entries)
-
     def is_seen(self, message_id: str) -> bool:
         normalized = self._normalize(message_id)
         if not normalized:

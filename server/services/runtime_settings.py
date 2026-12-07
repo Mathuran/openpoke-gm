@@ -16,7 +16,7 @@ import os
 import tempfile
 import threading
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -37,9 +37,6 @@ _LOCK = threading.RLock()
 class RuntimeSettings:
     gmail_backend: str
     watcher_poll_seconds: float
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
 
 
 def settings_path() -> Path:

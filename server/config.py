@@ -124,7 +124,7 @@ class Settings(BaseModel):
     enable_docs: bool = Field(default=os.getenv("OPENPOKE_ENABLE_DOCS", "1") != "0")
     docs_url: str | None = Field(default=os.getenv("OPENPOKE_DOCS_URL", "/docs"))
 
-    # Summarisation controls
+    # Summary controls
     conversation_summary_threshold: int = Field(default=_env_int("OPENPOKE_SUMMARY_THRESHOLD", 100))
     conversation_summary_tail_size: int = Field(default=10)
 
@@ -154,7 +154,7 @@ class Settings(BaseModel):
 
     @property
     def summarization_enabled(self) -> bool:
-        """Flag indicating conversation summarisation is active."""
+        """Flag indicating conversation summarization is active."""
         return self.conversation_summary_threshold > 0
 
 

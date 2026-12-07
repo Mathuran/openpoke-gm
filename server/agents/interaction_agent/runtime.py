@@ -493,7 +493,7 @@ class InteractionAgentRuntime:
 
         if "__invalid_arguments__" in tool_call.arguments:
             error = tool_call.arguments["__invalid_arguments__"]
-            self._log_tool_invocation(tool_call, stage="rejected", detail={"error": error})
+            self._log_tool_invocation(tool_call, stage="rejected", error=str(error))
             return ToolResult(success=False, payload={"error": error})
 
         try:
@@ -506,11 +506,7 @@ class InteractionAgentRuntime:
                 "Tool execution crashed",
                 extra={"tool": tool_call.name, "error": str(exc)},
             )
-            self._log_tool_invocation(
-                tool_call,
-                stage="error",
-                detail={"error": str(exc)},
-            )
+            self._log_tool_invocation(tool_call, stage="error", error=str(exc))
             return ToolResult(success=False, payload={"error": str(exc)})
 
         if not isinstance(result, ToolResult):
@@ -519,7 +515,7 @@ class InteractionAgentRuntime:
                 extra={"tool": tool_call.name},
             )
             wrapped = ToolResult(success=True, payload=result)
-            self._log_tool_invocation(tool_call, stage="done", result=wrapped)
+            self._log_tool_invocation(tool_call, stage="done")
             return wrapped
 
         status = "success" if result.success else "error"
@@ -530,7 +526,7 @@ class InteractionAgentRuntime:
                 "status": status,
             },
         )
-        self._log_tool_invocation(tool_call, stage="done", result=result)
+        self._log_tool_invocation(tool_call, stage="done")
         return result
 
     # Format tool execution results into JSON for LLM consumption
@@ -558,39 +554,20 @@ class InteractionAgentRuntime:
         except TypeError:
             return repr(payload)
 
-    # Log tool execution stages (start, done, error) with structured metadata
-    def _log_tool_invocation(
-        self,
-        tool_call: _ToolCall,
-        *,
-        stage: str,
-        result: ToolResult | None = None,
-        detail: dict[str, Any] | None = None,
-    ) -> None:
-        """Emit structured logs for tool lifecycle events."""
+    # Log tool execution stages (start, done, error); a rejected or crashed call also logs its cause
+    def _log_tool_invocation(self, tool_call: _ToolCall, *, stage: str, error: str | None = None) -> None:
+        """Emit structured logs for tool lifecycle events (never the arguments or results, which hold user text)."""
 
-        cleaned_args = {key: value for key, value in tool_call.arguments.items() if key != "__invalid_arguments__"}
-
-        log_payload: dict[str, Any] = {
-            "tool": tool_call.name,
-            "stage": stage,
-            "arguments": cleaned_args,
-        }
-
-        if result is not None:
-            log_payload["success"] = result.success
-            if result.payload is not None:
-                log_payload["payload"] = result.payload
-
-        if detail:
-            log_payload.update(detail)
+        extra = {"tool": tool_call.name, "stage": stage}
+        if error is not None:
+            extra["error"] = error
 
         if stage == "done":
-            logger.info(f"Tool '{tool_call.name}' completed")
+            logger.info(f"Tool '{tool_call.name}' completed", extra=extra)
         elif stage in {"error", "rejected"}:
-            logger.warning(f"Tool '{tool_call.name}' {stage}")
+            logger.warning(f"Tool '{tool_call.name}' {stage}", extra=extra)
         else:
-            logger.debug(f"Tool '{tool_call.name}' {stage}")
+            logger.debug(f"Tool '{tool_call.name}' {stage}", extra=extra)
 
     # Determine final user-facing response from interaction loop summary
     def _finalize_response(self, summary: _LoopSummary) -> str:
