@@ -368,8 +368,12 @@ def _distinct_replies(name: str) -> Callable:
     return run
 
 
-def _at_most(name: str, n: int) -> Callable:
-    return lambda turn, bench: {name: len(turn.replies) <= n}
+def _replies_per_message(name: str, extra: int = 1) -> Callable:
+    """No more replies than messages typed plus `extra` (one reply per message, and one more for a combined answer or a progress note).
+
+    Not a fixed number: the bar follows how many messages the scripted user sent."""
+
+    return lambda turn, bench: {name: len(turn.replies) <= max(len(turn.user_sends), 1) + extra}
 
 
 HUMAN: List[Dict] = [
@@ -377,7 +381,7 @@ HUMAN: List[Dict] = [
     {"id": "fragments", "steps": [
         {"at": 0, "say": "ok"}, {"at": 3, "say": "also"}, {"at": 14, "say": "what time is my dentist cleaning"},
         {"at": 27, "say": "and is bob's lunch at the ramen place"}, {"at": 31, "say": "thx"}],
-     "check": _all(_says_all("fragments_dentist", "10", "9"), _distinct_replies("fragments_no_repeat"), _at_most("fragments_few_replies", 5))},
+     "check": _all(_says_all("fragments_dentist", "10", "9"), _distinct_replies("fragments_no_repeat"), _replies_per_message("fragments_few_replies"))},
     # Changing their mind about nine seconds after asking (the time it takes to type the correction), while the draft is being written.
     {"id": "mid_turn_correction", "steps": [
         {"at": 0, "say": "draft a reply to bob saying yes to lunch thursday"}, {"at": 9, "say": "wait, make it friday instead"}],
