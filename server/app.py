@@ -12,7 +12,7 @@ from .logging_config import configure_logging, logger
 from .routes import api_router
 from .services import get_important_email_watcher, get_trigger_scheduler
 from .services.gmail import prepare_gmail_backend
-from .services.mocked_gmail.routes import router as mock_gmail_router
+from .services.mock_gmail.routes import router as mock_gmail_router
 
 
 # Register global exception handlers for consistent error responses across the API
@@ -21,9 +21,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _validation_exception_handler(request: Request, exc: RequestValidationError):
         # Only JSON-safe fields: a validator's error ctx holds the exception object and
         # the input can be inf/nan, either of which made this handler itself fail with a 500.
-        detail = [
-            {"type": e.get("type"), "loc": list(e.get("loc", ())), "msg": e.get("msg")} for e in exc.errors()
-        ]
+        detail = [{"type": e.get("type"), "loc": list(e.get("loc", ())), "msg": e.get("msg")} for e in exc.errors()]
         logger.debug("validation error", extra={"errors": detail, "path": str(request.url)})
         return JSONResponse(
             {"ok": False, "error": "Invalid request", "detail": detail},
@@ -42,7 +40,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse({"ok": False, "error": detail}, status_code=exc.status_code)
 
     @app.exception_handler(Exception)
-    async def _unhandled_exception_handler(request: Request, exc: Exception):
+    async def _unhandled_exception_handler(request: Request, _exc: Exception):
         logger.exception("Unhandled error", extra={"path": str(request.url)})
         return JSONResponse(
             {"ok": False, "error": "Internal server error"},

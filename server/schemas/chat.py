@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class ChatMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    role: str = Field(..., min_length=1)
+    content: str = Field(...)
+    timestamp: str | None = Field(default=None)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_content(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "content" in data:
+            data["content"] = "" if data["content"] is None else str(data["content"])
+        return data
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    messages: list[ChatMessage] = Field(default_factory=list)
+    model: str | None = None
+    system: str | None = None
+    stream: bool = True
+
+
+class ChatHistoryResponse(BaseModel):
+    messages: list[ChatMessage] = Field(default_factory=list)
+
+
+class ChatHistoryClearResponse(BaseModel):
+    ok: bool = True

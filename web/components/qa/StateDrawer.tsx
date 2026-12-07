@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { QaState, StatePart, getJson, shortDate } from './api';
+import { type QaState, type StatePart, getJson, shortDate } from './api';
+
+const POLL_INTERVAL_MS = 3000;
 
 // L2: what OpenPoke remembers right now. Rarely needed, so it sits behind a button.
 
@@ -16,7 +18,7 @@ export function StateDrawer({ onClose }: { onClose: () => void }) {
         .then((s) => live && (setState(s), setError(null)))
         .catch((err) => live && setError(err?.message || 'Failed to load state'));
     void load();
-    const id = window.setInterval(load, 3000);
+    const id = window.setInterval(() => void load(), POLL_INTERVAL_MS);
     return () => {
       live = false;
       window.clearInterval(id);
@@ -27,7 +29,11 @@ export function StateDrawer({ onClose }: { onClose: () => void }) {
     <div className="absolute inset-y-0 right-0 z-20 flex w-full max-w-md flex-col border-l border-gray-200 bg-white shadow-xl">
       <div className="flex items-center justify-between border-b border-gray-100 px-3 py-2">
         <h2 className="text-sm font-semibold">State</h2>
-        <button type="button" className="rounded-md px-2 py-0.5 text-sm text-gray-500 hover:bg-gray-100" onClick={onClose}>
+        <button
+          type="button"
+          className="rounded-md px-2 py-0.5 text-sm text-gray-500 hover:bg-gray-100"
+          onClick={onClose}
+        >
           Close
         </button>
       </div>
@@ -68,7 +74,9 @@ export function StateDrawer({ onClose }: { onClose: () => void }) {
                       <div className="flex items-baseline gap-2">
                         <span className="font-medium">{t.agent_name}</span>
                         <span className="chip">{t.status}</span>
-                        <span className="ml-auto text-gray-400">{t.next_trigger ? `next ${new Date(t.next_trigger).toLocaleString()}` : 'not scheduled'}</span>
+                        <span className="ml-auto text-gray-400">
+                          {t.next_fire_at ? `next ${new Date(t.next_fire_at).toLocaleString()}` : 'not scheduled'}
+                        </span>
                       </div>
                       <p className="mt-1 text-gray-600">{t.payload}</p>
                       {t.recurrence_rule && <p className="mt-1 font-mono text-gray-400">{t.recurrence_rule}</p>}
@@ -109,7 +117,11 @@ function Section<T>({
         {title}
         {part.ok && part.data !== undefined && count ? ` · ${count(part.data)}` : ''}
       </h3>
-      {part.ok && part.data !== undefined ? children(part.data) : <p className="text-red-600">{part.error || 'unavailable'}</p>}
+      {part.ok && part.data !== undefined ? (
+        children(part.data)
+      ) : (
+        <p className="text-red-600">{part.error || 'unavailable'}</p>
+      )}
     </section>
   );
 }

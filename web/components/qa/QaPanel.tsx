@@ -3,12 +3,12 @@
 import clsx from 'clsx';
 import { useCallback, useState } from 'react';
 import { ActivityFeed } from './ActivityFeed';
-import { InboxView } from './InboxView';
+import { MailView } from './MailView';
 import { StateDrawer } from './StateDrawer';
 
-// The right-hand pane: Activity (default) and Inbox tabs, plus the State drawer.
+// The right-hand pane: Activity (default) and Mail tabs, plus the State drawer.
 
-type Tab = 'activity' | 'inbox';
+type Tab = 'activity' | 'mail';
 
 interface QaPanelProps {
   resetKey: number;
@@ -23,13 +23,13 @@ export function QaPanel({ resetKey, gmailBackend, onUseMock }: QaPanelProps) {
 
   const showThread = useCallback((id: string) => {
     setOpenThread({ id, nonce: Date.now() });
-    setTab('inbox');
+    setTab('mail');
   }, []);
 
   return (
     <div className="card relative flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex items-center gap-1 border-b border-gray-200 px-2 py-1.5">
-        {(['activity', 'inbox'] as Tab[]).map((t) => (
+        {(['activity', 'mail'] as Tab[]).map((t) => (
           <button
             key={t}
             type="button"
@@ -45,19 +45,22 @@ export function QaPanel({ resetKey, gmailBackend, onUseMock }: QaPanelProps) {
         <button
           type="button"
           onClick={() => setStateOpen((v) => !v)}
-          className={clsx('ml-auto rounded-md px-3 py-1 text-sm', stateOpen ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100')}
+          className={clsx(
+            'ml-auto rounded-md px-3 py-1 text-sm',
+            stateOpen ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100',
+          )}
           title="Core memory, agent directory and triggers"
         >
           State ▸
         </button>
       </div>
       <div className="min-h-0 flex-1">
-        {/* Both stay mounted so the feed keeps its cursor and the inbox its place. */}
+        {/* Both stay mounted so the feed keeps its cursor and the mailbox its place. */}
         <div className={clsx('h-full', tab !== 'activity' && 'hidden')}>
           <ActivityFeed resetKey={resetKey} onOpenThread={showThread} />
         </div>
-        <div className={clsx('h-full', tab !== 'inbox' && 'hidden')}>
-          <InboxView openThread={openThread} gmailBackend={gmailBackend} onUseMock={onUseMock} />
+        <div className={clsx('h-full', tab !== 'mail' && 'hidden')}>
+          <MailView openThread={openThread} gmailBackend={gmailBackend} onUseMock={onUseMock} />
         </div>
       </div>
       {stateOpen && <StateDrawer onClose={() => setStateOpen(false)} />}

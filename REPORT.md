@@ -143,13 +143,13 @@ It held its voice both times. (The pirate reply's second sentence is slightly wr
 
 ```mermaid
 flowchart LR
-    Sources["Your messages<br/>Helper results<br/>Reminders<br/>Email alerts<br/>Heartbeat"] --> Inbox["Inbox<br/>one turn at a time"]
-    Inbox --> Pick["Pick relevant helpers<br/>keyword search, then a small decision model"]
+    Sources["Your messages<br/>Helper results<br/>Reminders<br/>Email alerts<br/>Heartbeat"] --> EventQueue["Event queue<br/>one turn at a time"]
+    EventQueue --> Pick["Pick relevant helpers<br/>keyword search, then a small decision model"]
     Pick --> Assistant["Assistant<br/>+ long-term memory"]
     Assistant <--> You
     Assistant -- task --> History["Search helper histories"]
     History --> Helpers
-    Helpers -- result --> Inbox
+    Helpers -- result --> EventQueue
     Helpers --> Directory["Directory<br/>a short card per helper"]
     Directory --> Pick
 ```
@@ -318,7 +318,7 @@ Earlier runs the same day caught two other problems, fixed before this run:
 - Listing drafts sends their full text to the model, which on a large mailbox costs several cents a time.
 - Stopping a run can't undo what it already did.
 - A combined answer sometimes leaves part out: for "wednesday?" then "thursday?", one of three runs did not say Thursday was empty.
-- Helper cards drift: summaries sometimes pick up unrelated search results, and one general "Inbox Summary" helper absorbs much of the email work. The history search only partly makes up for it.
+- Helper cards drift: summaries sometimes pick up unrelated search results, and one general "Inbox Summary" helper absorbs much of the email work. The history search only partly makes up for it. <!-- vocab: allow V5: a generated card name -->
 - It still occasionally offers extra help, capitalises a relayed reply, or names one of its internal rules.
 - The inbox lives in memory, so a crash loses anything queued.
 - Ranking reads each helper's summary and the entities from its tool calls, so text from an email can still influence which helper is picked. The history search reads that text too.

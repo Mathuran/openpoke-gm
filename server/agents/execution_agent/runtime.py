@@ -1,26 +1,29 @@
 """Simplified Execution Agent Runtime."""
 
+import asyncio
 import inspect
 import json
-from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass
+from typing import Any
 
-from .agent import ExecutionAgent
-from .tools import get_tool_schemas, get_tool_registry
+from ... import wire
 from ...config import get_settings
-from ...openrouter_client import request_chat_completion
 from ...logging_config import logger
+from ...openrouter_client import request_chat_completion
+from .agent import ExecutionAgent
+from .tools import build_tool_schemas, get_tool_registry
 
 
 @dataclass
 class ExecutionResult:
     """Result from an execution agent."""
+
     agent_name: str
     success: bool
     response: str
-    error: Optional[str] = None
-    tools_executed: List[str] = None
-    tool_args: List[str] = None  # JSON of each call's arguments, parallel to tools_executed
+    error: str | None = None
+    tools_executed: list[str] = None
+    tool_args: list[str] = None  # JSON of each call's arguments, parallel to tools_executed
     cancelled: bool = False  # stopped before finishing, because a newer request replaced it
 
 
@@ -29,12 +32,28 @@ CHANGE_TOOLS = {
     "gmail_create_draft": "saved a draft",
     "gmail_update_draft": "edited a draft",
     "gmail_delete_draft": "deleted a draft",
-    "gmail_execute_draft": "sent an email",
+    wire.GMAIL_SEND_DRAFT: "sent an email",
     "gmail_forward_email": "forwarded an email",
     "gmail_reply_to_thread": "sent a reply",
-    "createTrigger": "set a reminder",
-    "updateTrigger": "changed a reminder",
+    wire.CREATE_TRIGGER: "set a reminder",
+    wire.UPDATE_TRIGGER: "changed a reminder",
 }
+
+
+def changes_note(
+    changes: list[str], in_flight: str | None = None, *, lead: str = "Before it ended it had already"
+) -> str:
+    """A sentence for a report on a run that did not finish: what it had already changed, and a change that was
+    still being made when it ended (the call may yet go through, e.g. a send already handed to Gmail).
+
+    Empty when there is nothing to say, so a run that changed nothing reports exactly what it did before."""
+
+    note = ""
+    if changes:
+        note += f" {lead}: {', '.join(changes)}."
+    if in_flight in CHANGE_TOOLS:
+        note += f" A step was still in progress when it ended and may yet complete: {CHANGE_TOOLS[in_flight]}."
+    return note
 
 
 class ExecutionAgentRuntime:
@@ -49,8 +68,10 @@ class ExecutionAgentRuntime:
         self.api_key = settings.openrouter_api_key
         self.model = settings.execution_agent_model
         self.tool_registry = get_tool_registry(agent_name=agent_name)
-        self.tool_schemas = get_tool_schemas()
-        self.changes: List[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
+        self.tool_schemas = build_tool_schemas()
+        self.changes: list[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
+        # The change tool being run right now; left set when the run is cut off in the middle of it
+        self.in_flight: str | None = None
 
         if not self.api_key:
             raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")
@@ -64,14 +85,12 @@ class ExecutionAgentRuntime:
 
             # Start conversation with the instruction
             messages = [{"role": "user", "content": instructions}]
-            tools_executed: List[str] = []
-            tool_args_executed: List[str] = []
-            final_response: Optional[str] = None
+            tools_executed: list[str] = []
+            tool_args_executed: list[str] = []
+            final_response: str | None = None
 
             for iteration in range(self.MAX_TOOL_ITERATIONS):
-                logger.info(
-                    f"[{self.agent.name}] Requesting plan (iteration {iteration + 1})"
-                )
+                logger.info(f"[{self.agent.name}] Requesting plan (iteration {iteration + 1})")
                 response = await self._make_llm_call(system_prompt, messages, with_tools=True)
                 assistant_message = response.get("choices", [{}])[0].get("message", {})
 
@@ -81,7 +100,7 @@ class ExecutionAgentRuntime:
                 raw_tool_calls = assistant_message.get("tool_calls", []) or []
                 parsed_tool_calls = self._extract_tool_calls(raw_tool_calls)
 
-                assistant_entry: Dict[str, Any] = {
+                assistant_entry: dict[str, Any] = {
                     "role": "assistant",
                     "content": assistant_message.get("content", "") or "",
                 }
@@ -104,9 +123,7 @@ class ExecutionAgentRuntime:
                         tool_message = {
                             "role": "tool",
                             "tool_call_id": call_id or "unknown_tool",
-                            "content": self._format_tool_result(
-                                tool_name or "<unknown>", False, failure, tool_args
-                            ),
+                            "content": self._format_tool_result(tool_name or "<unknown>", False, failure, tool_args),
                         }
                         messages.append(tool_message)
                         continue
@@ -115,11 +132,15 @@ class ExecutionAgentRuntime:
                     tool_args_executed.append(self._safe_json_dump(tool_args))
                     logger.info(f"[{self.agent.name}] Executing tool: {tool_name}")
 
+                    self.in_flight = tool_name if tool_name in CHANGE_TOOLS else None
                     success, result = await self._execute_tool(tool_name, tool_args)
+                    self.in_flight = None  # (a cancelled await never gets here, which is the point)
 
                     if success:
                         # Gmail reports a refused call in the payload rather than raising.
-                        refused = isinstance(result, dict) and (result.get("successful") is False or result.get("error"))
+                        refused = isinstance(result, dict) and (
+                            result.get("successful") is False or result.get("error")
+                        )
                         if tool_name in CHANGE_TOOLS and not refused:
                             self.changes.append(CHANGE_TOOLS[tool_name])
                         logger.info(f"[{self.agent.name}] Tool {tool_name} completed successfully")
@@ -129,11 +150,7 @@ class ExecutionAgentRuntime:
                         logger.warning(f"[{self.agent.name}] Tool {tool_name} failed: {error_detail}")
                         record_payload = error_detail
 
-                    self.agent.record_tool_execution(
-                        tool_name,
-                        self._safe_json_dump(tool_args),
-                        record_payload
-                    )
+                    self.agent.record_tool_execution(tool_name, self._safe_json_dump(tool_args), record_payload)
 
                     tool_message = {
                         "role": "tool",
@@ -161,33 +178,29 @@ class ExecutionAgentRuntime:
         except Exception as e:
             logger.error(f"[{self.agent.name}] Execution failed: {e}")
             error_msg = str(e)
-            failure_text = f"Failed to complete task: {error_msg}"
-            self.agent.record_response(f"Error: {error_msg}")
-
-            return ExecutionResult(
-                agent_name=self.agent.name,
-                success=False,
-                response=failure_text,
-                error=error_msg
+            note = changes_note(self.changes, self.in_flight)
+            failure_text = (
+                f"Failed to complete task: {error_msg}.{note}" if note else f"Failed to complete task: {error_msg}"
             )
+            self.agent.record_response(f"Error: {error_msg}{note}")
+
+            return ExecutionResult(agent_name=self.agent.name, success=False, response=failure_text, error=error_msg)
 
     # Execute OpenRouter API call with system prompt, messages, and optional tool schemas
-    async def _make_llm_call(self, system_prompt: str, messages: List[Dict], with_tools: bool) -> Dict:
+    async def _make_llm_call(self, system_prompt: str, messages: list[dict], with_tools: bool) -> dict:
         """Make an LLM call."""
         tools_to_send = self.tool_schemas if with_tools else None
-        logger.info(f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}")
+        logger.info(
+            f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}"
+        )
         return await request_chat_completion(
-            model=self.model,
-            messages=messages,
-            system=system_prompt,
-            api_key=self.api_key,
-            tools=tools_to_send
+            model=self.model, messages=messages, system=system_prompt, api_key=self.api_key, tools=tools_to_send
         )
 
     # Parse and validate tool calls from LLM response into structured format
-    def _extract_tool_calls(self, raw_tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _extract_tool_calls(self, raw_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Extract tool calls from an assistant message."""
-        tool_calls: List[Dict[str, Any]] = []
+        tool_calls: list[dict[str, Any]] = []
 
         for tool in raw_tools:
             function = tool.get("function", {})
@@ -201,11 +214,13 @@ class ExecutionAgentRuntime:
                     args = {}
 
             if name:
-                tool_calls.append({
-                    "id": tool.get("id"),
-                    "name": name,
-                    "arguments": args,
-                })
+                tool_calls.append(
+                    {
+                        "id": tool.get("id"),
+                        "name": name,
+                        "arguments": args,
+                    }
+                )
 
         return tool_calls
 
@@ -223,11 +238,11 @@ class ExecutionAgentRuntime:
         tool_name: str,
         success: bool,
         result: Any,
-        arguments: Dict[str, Any],
+        arguments: dict[str, Any],
     ) -> str:
         """Build a structured string for tool responses."""
         if success:
-            payload: Dict[str, Any] = {
+            payload: dict[str, Any] = {
                 "tool": tool_name,
                 "status": "success",
                 "arguments": arguments,
@@ -244,16 +259,21 @@ class ExecutionAgentRuntime:
         return self._safe_json_dump(payload)
 
     # Execute tool function from registry with error handling and async support
-    async def _execute_tool(self, tool_name: str, arguments: Dict) -> Tuple[bool, Any]:
+    async def _execute_tool(self, tool_name: str, arguments: dict) -> tuple[bool, Any]:
         """Execute a tool. Returns (success, result)."""
         tool_func = self.tool_registry.get(tool_name)
         if not tool_func:
             return False, {"error": f"Unknown tool: {tool_name}"}
 
         try:
-            result = tool_func(**arguments)
-            if inspect.isawaitable(result):
-                result = await result
+            if inspect.iscoroutinefunction(tool_func):
+                result = await tool_func(**arguments)
+            else:
+                # A sync tool (every real Gmail call is a blocking HTTP request) runs in a worker thread, so the chat,
+                # the scheduler and the other agents keep running while it waits.
+                result = await asyncio.to_thread(tool_func, **arguments)
+                if inspect.isawaitable(result):
+                    result = await result
             return True, result
         except Exception as e:
             return False, {"error": str(e)}

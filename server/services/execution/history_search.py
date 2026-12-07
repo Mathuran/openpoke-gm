@@ -5,7 +5,7 @@ of a helper's work cannot be found on it. This runs in the background, after the
 user has had their reply: BM25 over every helper's log picks candidates, and one
 model call reads their matching lines and picks the helper that already handled
 the thing. It only ever moves a request to an existing helper; any doubt or error
-keeps the one the talker chose.
+keeps the one the interaction agent chose.
 
 ``OPENPOKE_HISTORY_SEARCH=0`` turns it off.
 """
@@ -15,13 +15,12 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import request_chat_completion
-from . import get_agent_directory, get_execution_agent_logs
+from . import get_agent_directory, get_execution_agent_log_store
 from .history import search_entries
 from .ranker import stage1
 
@@ -49,7 +48,7 @@ def candidates(proposed: str, request: str) -> list[tuple[str, str, list[str]]]:
     """(name, card line, matching history lines): the proposed helper first, then the best matches."""
 
     records = {r.name: r for r in get_agent_directory().all(include_archived=True)}
-    logs = get_execution_agent_logs()
+    logs = get_execution_agent_log_store()
     owners, entries = [], []
     for name in records:
         for entry in logs.iter_entries(name):
@@ -63,9 +62,11 @@ def candidates(proposed: str, request: str) -> list[tuple[str, str, list[str]]]:
             mine.append(payload)
 
     by_history = list(lines)[:HISTORY_CANDIDATES]  # search results come best first
-    by_card = [r.name for r, _ in stage1(list(records.values()), request, datetime.now(timezone.utc), k=CARD_CANDIDATES)]
+    by_card = [r.name for r, _ in stage1(list(records.values()), request, datetime.now(UTC), k=CARD_CANDIDATES)]
     names = dict.fromkeys(n for n in [proposed, *by_history, *by_card] if n in records)
-    return [(n, records[n].one_line() or n, [" ".join(p.split())[:LINE_CHARS] for p in lines.get(n, [])]) for n in names]
+    return [
+        (n, records[n].one_line() or n, [" ".join(p.split())[:LINE_CHARS] for p in lines.get(n, [])]) for n in names
+    ]
 
 
 async def resolve_helper(proposed: str, request: str) -> str:
@@ -103,7 +104,7 @@ async def _ask(content: str) -> dict:
     )
 
 
-def _picked(response: dict, names: list[str]) -> Optional[str]:
+def _picked(response: dict, names: list[str]) -> str | None:
     """The chosen candidate, from an answer that is only its number or its name."""
 
     text = ((response.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()

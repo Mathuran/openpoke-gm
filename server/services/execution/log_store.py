@@ -5,15 +5,15 @@ from __future__ import annotations
 import re
 import threading
 import time
+from collections.abc import Iterator
 from html import escape, unescape
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Tuple
 
 from ...config import data_dir
 from ...logging_config import logger
+from ...utils.log_lines import split_log_lines
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
-
 
 _DATA_DIR = data_dir()
 _EXECUTION_LOG_DIR = _DATA_DIR / "execution_agents"
@@ -43,7 +43,7 @@ _ATTR_PATTERN = re.compile(r"(\w+)\s*=\s*\"([^\"]*)\"")
 
 
 class ExecutionAgentLogStore:
-    """Append-only journal for execution agents with XML-style tags."""
+    """Append-only log for execution agents with XML-style tags."""
 
     def __init__(self, base_dir: Path):
         self._base_dir = base_dir
@@ -73,12 +73,12 @@ class ExecutionAgentLogStore:
         """Append an entry with the given tag."""
         encoded = _encode_payload(str(payload))
         timestamp = now_in_user_timezone("%Y-%m-%d %H:%M:%S")
-        # The talker turn that dispatched this agent (activity feed); prompts
+        # The interaction agent turn that dispatched this agent (activity feed); prompts
         # re-render lines from (tag, timestamp, payload), so they never see it.
         turn = current_turn()
         turn_attr = f' turn="{escape(turn, quote=True)}"' if turn else ""
         at_attr = f' at="{time.time():.6f}"'  # sub-second order for the activity feed
-        entry = f"<{tag}{turn_attr}{at_attr} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+        entry = f'<{tag}{turn_attr}{at_attr} timestamp="{timestamp}">{encoded}</{tag}>\n'
 
         with self._lock_for(agent_name):
             try:
@@ -87,7 +87,7 @@ class ExecutionAgentLogStore:
             except Exception as exc:
                 logger.error(f"Failed to append to log: {exc}")
 
-    def _parse_line(self, line: str) -> Optional[Tuple[str, str, str]]:
+    def _parse_line(self, line: str) -> tuple[str, str, str] | None:
         """Parse a single log line."""
         parsed = self._parse_line_attrs(line)
         if parsed is None:
@@ -95,7 +95,7 @@ class ExecutionAgentLogStore:
         tag, attributes, payload = parsed
         return tag, attributes.get("timestamp", ""), payload
 
-    def _parse_line_attrs(self, line: str) -> Optional[Tuple[str, Dict[str, str], str]]:
+    def _parse_line_attrs(self, line: str) -> tuple[str, dict[str, str], str] | None:
         """Parse a single log line, keeping every attribute."""
         stripped = line.strip()
         if not (stripped.startswith("<") and "</" in stripped):
@@ -118,7 +118,7 @@ class ExecutionAgentLogStore:
         if closing_tag != tag:
             return None
 
-        attributes: Dict[str, str] = {
+        attributes: dict[str, str] = {
             match.group(1): unescape(match.group(2)) for match in _ATTR_PATTERN.finditer(attr_string)
         }
         payload = _decode_payload(stripped[open_end + 1 : close_start])
@@ -140,25 +140,25 @@ class ExecutionAgentLogStore:
         """Record the agent's final response."""
         self._append(agent_name, "agent_response", response)
 
-    def iter_entries(self, agent_name: str) -> Iterator[Tuple[str, str, str]]:
+    def iter_entries(self, agent_name: str) -> Iterator[tuple[str, str, str]]:
         """Iterate over all log entries for an agent."""
         for line in self._read_lines(agent_name):
             parsed = self._parse_line(line)
             if parsed is not None:
                 yield parsed
 
-    def iter_records(self, agent_name: str) -> Iterator[Tuple[str, Dict[str, str], str]]:
+    def iter_records(self, agent_name: str) -> Iterator[tuple[str, dict[str, str], str]]:
         """Like ``iter_entries`` but with every attribute (timestamp, turn)."""
         for line in self._read_lines(agent_name):
             parsed = self._parse_line_attrs(line)
             if parsed is not None:
                 yield parsed
 
-    def _read_lines(self, agent_name: str) -> List[str]:
+    def _read_lines(self, agent_name: str) -> list[str]:
         path = self._log_path(agent_name)
         with self._lock_for(agent_name):
             try:
-                lines = path.read_text(encoding="utf-8").splitlines()
+                lines = split_log_lines(path.read_text(encoding="utf-8"))
             except FileNotFoundError:
                 lines = []
             except Exception as exc:
@@ -168,19 +168,14 @@ class ExecutionAgentLogStore:
 
     def load_transcript(self, agent_name: str) -> str:
         """Load the full transcript for inclusion in system prompt."""
-        parts: List[str] = []
+        parts: list[str] = []
         for tag, timestamp, payload in self.iter_entries(agent_name):
             escaped = escape(payload, quote=False)
             if timestamp:
-                parts.append(f"<{tag} timestamp=\"{timestamp}\">{escaped}</{tag}>")
+                parts.append(f'<{tag} timestamp="{timestamp}">{escaped}</{tag}>')
             else:
                 parts.append(f"<{tag}>{escaped}</{tag}>")
         return "\n".join(parts)
-
-    def load_recent(self, agent_name: str, limit: int = 10) -> list[tuple[str, str, str]]:
-        """Load recent log entries."""
-        entries = list(self.iter_entries(agent_name))
-        return entries[-limit:] if entries else []
 
     def list_agents(self) -> list[str]:
         """List all agents with logs."""
@@ -190,7 +185,7 @@ class ExecutionAgentLogStore:
             logger.error(f"Failed to list agents: {exc}")
             return []
 
-    def clear_all(self) -> None:
+    def clear(self) -> None:
         """Clear all execution agent logs."""
         try:
             for log_file in self._base_dir.glob("*.log"):
@@ -200,9 +195,9 @@ class ExecutionAgentLogStore:
             logger.error(f"Failed to clear execution logs: {exc}")
 
 
-_execution_agent_logs = ExecutionAgentLogStore(_EXECUTION_LOG_DIR)
+_execution_agent_log_store = ExecutionAgentLogStore(_EXECUTION_LOG_DIR)
 
 
-def get_execution_agent_logs() -> ExecutionAgentLogStore:
+def get_execution_agent_log_store() -> ExecutionAgentLogStore:
     """Get the singleton log store instance."""
-    return _execution_agent_logs
+    return _execution_agent_log_store

@@ -1,0 +1,5 @@
+<summary_info>{"last_index": 2, "updated_at": null}</summary_info>
+<conversation_summary>Timeline &amp; Commitments:\n- standup daily 09:00</conversation_summary>
+<user_message timestamp="2026-12-04 12:00:00">hi</user_message>
+<agent_message timestamp="2026-12-04 12:01:00">[SUCCESS] Email Alice: sent</agent_message>
+<poke_reply timestamp="2026-12-04 12:01:05">Sent.</poke_reply>

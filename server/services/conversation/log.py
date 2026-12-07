@@ -3,23 +3,26 @@ from __future__ import annotations
 import re
 import threading
 import time
+from collections.abc import Iterator
 from html import escape, unescape
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Protocol, Tuple
+from typing import TYPE_CHECKING, Protocol
 
+from ... import wire
 from ...config import data_dir, get_settings
 from ...logging_config import logger
-from ...models import ChatMessage
+from ...migrations import data_file
+from ...schemas import ChatMessage
+from ...utils.log_lines import split_log_lines
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover - used for type checkers only
     from .summarization import WorkingMemoryLog
 
 
 _DATA_DIR = data_dir()
-_CONVERSATION_LOG_PATH = _DATA_DIR / "conversation" / "poke_conversation.log"
+_CONVERSATION_LOG_PATH = data_file(_DATA_DIR, "conversation/conversation.log")
 
 
 class TranscriptFormatter(Protocol):
@@ -37,17 +40,15 @@ def _decode_payload(payload: str) -> str:
     return unescape(payload).replace("\\n", "\n")
 
 
-def _default_formatter(
-    tag: str, timestamp: str, payload: str, attrs: Optional[Dict[str, str]] = None
-) -> str:
+def _default_formatter(tag: str, timestamp: str, payload: str, attrs: dict[str, str] | None = None) -> str:
     encoded = _encode_payload(payload)
     # Extra attributes (source, turn) go before the timestamp; readers that only
     # know about ``timestamp`` still parse the line.
     extra = "".join(f' {key}="{escape(str(value), quote=True)}"' for key, value in (attrs or {}).items())
-    return f"<{tag}{extra} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+    return f'<{tag}{extra} timestamp="{timestamp}">{encoded}</{tag}>\n'
 
 
-def _resolve_working_memory_log() -> "WorkingMemoryLog":
+def _resolve_working_memory_log() -> WorkingMemoryLog:
     from .summarization import get_working_memory_log
 
     return get_working_memory_log()
@@ -72,7 +73,7 @@ class ConversationLog:
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("conversation log directory creation failed", extra={"error": str(exc)})
 
-    def _append(self, tag: str, payload: str, **attrs: Optional[str]) -> str:
+    def _append(self, tag: str, payload: str, **attrs: str | None) -> str:
         timestamp = now_in_user_timezone("%Y-%m-%d %H:%M:%S")
         attributes = {key: str(value) for key, value in attrs.items() if value}
         turn = current_turn()
@@ -95,14 +96,14 @@ class ConversationLog:
         self._notify_summarization()
         return timestamp
 
-    def _parse_line(self, line: str) -> Optional[Tuple[str, str, str]]:
+    def _parse_line(self, line: str) -> tuple[str, str, str] | None:
         parsed = self._parse_line_attrs(line)
         if parsed is None:
             return None
         tag, attributes, payload = parsed
         return tag, attributes.get("timestamp", ""), payload
 
-    def _parse_line_attrs(self, line: str) -> Optional[Tuple[str, Dict[str, str], str]]:
+    def _parse_line_attrs(self, line: str) -> tuple[str, dict[str, str], str] | None:
         stripped = line.strip()
         if not stripped.startswith("<") or "</" not in stripped:
             return None
@@ -122,31 +123,32 @@ class ConversationLog:
         if closing_tag != tag:
             return None
         payload = stripped[open_end + 1 : close_start]
-        attributes: Dict[str, str] = {
+        attributes: dict[str, str] = {
             match.group(1): unescape(match.group(2)) for match in _ATTR_PATTERN.finditer(attr_string)
         }
-        return tag, attributes, _decode_payload(payload)
+        # Logs written before the wire rename carry the old tag and kind names: read them as the current ones.
+        if "source" in attributes:
+            attributes["source"] = wire.canonical_kind(attributes["source"])
+        return wire.canonical_tag(tag), attributes, _decode_payload(payload)
 
-    def _read_lines(self) -> List[str]:
+    def _read_lines(self) -> list[str]:
         with self._lock:
             try:
-                lines = self._path.read_text(encoding="utf-8").splitlines()
+                lines = split_log_lines(self._path.read_text(encoding="utf-8"))
             except FileNotFoundError:
                 lines = []
             except Exception as exc:  # pragma: no cover - defensive
-                logger.error(
-                    "conversation log read failed", extra={"error": str(exc), "path": str(self._path)}
-                )
+                logger.error("conversation log read failed", extra={"error": str(exc), "path": str(self._path)})
                 raise
         return lines
 
-    def iter_entries(self) -> Iterator[Tuple[str, str, str]]:
+    def iter_entries(self) -> Iterator[tuple[str, str, str]]:
         for line in self._read_lines():
             item = self._parse_line(line)
             if item is not None:
                 yield item
 
-    def iter_records(self) -> Iterator[Tuple[str, Dict[str, str], str]]:
+    def iter_records(self) -> Iterator[tuple[str, dict[str, str], str]]:
         """Like ``iter_entries`` but with every attribute (timestamp, source, turn)."""
 
         for line in self._read_lines():
@@ -155,29 +157,29 @@ class ConversationLog:
                 yield item
 
     def load_transcript(self) -> str:
-        parts: List[str] = []
+        parts: list[str] = []
         for tag, timestamp, payload in self.iter_entries():
             safe_payload = escape(payload, quote=False)
             if timestamp:
-                parts.append(f"<{tag} timestamp=\"{timestamp}\">{safe_payload}</{tag}>")
+                parts.append(f'<{tag} timestamp="{timestamp}">{safe_payload}</{tag}>')
             else:
                 parts.append(f"<{tag}>{safe_payload}</{tag}>")
         return "\n".join(parts)
 
     def record_user_message(self, content: str) -> None:
-        timestamp = self._append("user_message", content)
-        self._working_memory_log.append_entry("user_message", content, timestamp)
+        timestamp = self._append(wire.USER_MESSAGE, content)
+        self._working_memory_log.append_entry(wire.USER_MESSAGE, content, timestamp)
 
-    def record_agent_message(self, content: str, source: Optional[str] = None) -> None:
-        """Record a non-user inbound event; ``source`` is the inbox event kind
-        (agent, watcher, trigger, heartbeat). Old lines have no source."""
+    def record_execution_message(self, content: str, kind: str | None = None) -> None:
+        """Record a non-user inbound event; ``kind`` is the event kind (execution, watcher, trigger, heartbeat).
+        It is stored as the line's ``source`` attribute, which old lines lack."""
 
-        timestamp = self._append("agent_message", content, source=source)
-        self._working_memory_log.append_entry("agent_message", content, timestamp)
+        timestamp = self._append(wire.EXECUTION_MESSAGE, content, source=kind)
+        self._working_memory_log.append_entry(wire.EXECUTION_MESSAGE, content, timestamp)
 
     def record_reply(self, content: str) -> None:
-        timestamp = self._append("poke_reply", content)
-        self._working_memory_log.append_entry("poke_reply", content, timestamp)
+        timestamp = self._append(wire.ASSISTANT_REPLY, content)
+        self._working_memory_log.append_entry(wire.ASSISTANT_REPLY, content, timestamp)
 
     def record_wait(self, reason: str) -> None:
         """Record a wait marker that should not reach the user-facing chat history."""
@@ -190,7 +192,7 @@ class ConversationLog:
             return
 
         try:
-            from .summarization import schedule_summarization  # type: ignore import-not-found
+            from .summarization import schedule_summarization
         except Exception as exc:  # pragma: no cover - defensive
             logger.debug(
                 "summarization scheduler unavailable",
@@ -206,20 +208,14 @@ class ConversationLog:
                 extra={"error": str(exc)},
             )
 
-    def to_chat_messages(self) -> List[ChatMessage]:
-        messages: List[ChatMessage] = []
+    def to_chat_messages(self) -> list[ChatMessage]:
+        messages: list[ChatMessage] = []
         for tag, timestamp, payload in self.iter_entries():
             normalized_timestamp = timestamp or None
-            if tag == "user_message":
-                messages.append(
-                    ChatMessage(role="user", content=payload, timestamp=normalized_timestamp)
-                )
-            elif tag == "poke_reply":
-                messages.append(
-                    ChatMessage(
-                        role="assistant", content=payload, timestamp=normalized_timestamp
-                    )
-                )
+            if tag == wire.USER_MESSAGE:
+                messages.append(ChatMessage(role="user", content=payload, timestamp=normalized_timestamp))
+            elif tag == wire.ASSISTANT_REPLY:
+                messages.append(ChatMessage(role="assistant", content=payload, timestamp=normalized_timestamp))
             elif tag == "wait":
                 # Wait markers are orchestration metadata and must not surface to the user
                 continue
@@ -231,9 +227,7 @@ class ConversationLog:
                 if self._path.exists():
                     self._path.unlink()
             except Exception as exc:  # pragma: no cover - defensive
-                logger.warning(
-                    "conversation log clear failed", extra={"error": str(exc), "path": str(self._path)}
-                )
+                logger.warning("conversation log clear failed", extra={"error": str(exc), "path": str(self._path)})
             finally:
                 self._ensure_directory()
         try:

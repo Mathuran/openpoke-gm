@@ -1,26 +1,14 @@
 'use client';
 
 import clsx from 'clsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityDetail,
-  ActivityPage,
-  ActivityRow,
-  HttpError,
-  TurnRollup,
-  clock,
-  getJson,
-  qs,
-  usd,
-} from './api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ActivityDetail, type ActivityRow, type TurnRollup, byTime, clock, getJson, usd } from './api';
+import { useActivity } from './useActivity';
 
 // L0: one line per row, grouped by turn (newest turn first) under a divider that says what woke
 // it and what it cost. L1: click a row to expand it in place. L2: "Show prompt" on an LLM row.
 
-const POLL_MS = 1000;
-const KEEP_ROWS = 3000;
-
-const SOURCE_DOT: Record<string, string> = {
+const STREAM_DOT: Record<string, string> = {
   chat: 'bg-sky-500',
   agent: 'bg-violet-500',
   gmail: 'bg-rose-500',
@@ -28,80 +16,13 @@ const SOURCE_DOT: Record<string, string> = {
   trigger: 'bg-emerald-500',
 };
 
-const WAKE_CHIP: Record<string, string> = {
+const KIND_CHIP: Record<string, string> = {
   user: 'bg-sky-50 text-sky-700 ring-sky-200',
-  agent: 'bg-violet-50 text-violet-700 ring-violet-200',
+  execution: 'bg-violet-50 text-violet-700 ring-violet-200',
   watcher: 'bg-amber-50 text-amber-700 ring-amber-200',
   trigger: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   heartbeat: 'bg-gray-50 text-gray-600 ring-gray-200',
 };
-
-const byTime = (a: ActivityRow, b: ActivityRow) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id < b.id ? -1 : 1);
-
-function useActivity(background: boolean, resetKey: number) {
-  const [rows, setRows] = useState<Map<string, ActivityRow>>(new Map());
-  const [turns, setTurns] = useState<Map<string, TurnRollup>>(new Map());
-  const [hidden, setHidden] = useState<ActivityPage['background'] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const cursor = useRef<string | null>(null);
-
-  useEffect(() => {
-    let stopped = false;
-    let timer: number | undefined;
-    cursor.current = null;
-    setRows(new Map());
-    setTurns(new Map());
-
-    const apply = (page: ActivityPage, fresh: boolean) => {
-      setRows((prev) => {
-        const next = fresh ? new Map<string, ActivityRow>() : new Map(prev);
-        for (const r of page.rows) next.set(r.id, r);
-        if (next.size > KEEP_ROWS) {
-          const drop = Array.from(next.values()).sort(byTime).slice(0, next.size - KEEP_ROWS);
-          for (const r of drop) next.delete(r.id);
-        }
-        return next;
-      });
-      if (page.turns.length || fresh) {
-        setTurns((prev) => {
-          const next = fresh ? new Map<string, TurnRollup>() : new Map(prev);
-          for (const t of page.turns) next.set(t.turn, t);
-          return next;
-        });
-      }
-      setHidden(page.background);
-    };
-
-    const poll = async () => {
-      let again = false;
-      try {
-        const fresh = cursor.current === null;
-        const page = await getJson<ActivityPage>(
-          `activity${qs({ after: cursor.current, limit: 500, background: background ? 1 : undefined })}`,
-        );
-        if (stopped) return;
-        apply(page, fresh);
-        cursor.current = page.cursor;
-        again = page.has_more && !fresh;
-        setError(null);
-      } catch (err: any) {
-        if (stopped) return;
-        // A cleared history invalidates the cursor: start over from the latest rows.
-        if (err instanceof HttpError && err.status === 400) cursor.current = null;
-        setError(err?.message || 'Failed to load activity');
-      }
-      if (!stopped) timer = window.setTimeout(poll, again ? 0 : POLL_MS);
-    };
-
-    void poll();
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-    };
-  }, [background, resetKey]);
-
-  return { rows, turns, hidden, error };
-}
 
 interface Group {
   key: string;
@@ -115,10 +36,15 @@ function groupByTurn(rows: ActivityRow[], turns: Map<string, TurnRollup>): Group
   for (const row of rows) {
     const last = groups[groups.length - 1];
     const turnId = row.turn ?? null;
-    if (last && last.turnId === turnId) {
+    if (last?.turnId === turnId) {
       last.rows.push(row);
     } else {
-      groups.push({ key: turnId ?? `none-${row.id}`, turnId, turn: turnId ? turns.get(turnId) ?? null : null, rows: [row] });
+      groups.push({
+        key: turnId ?? `none-${row.id}`,
+        turnId,
+        turn: turnId ? (turns.get(turnId) ?? null) : null,
+        rows: [row],
+      });
     }
   }
   return groups.reverse();
@@ -141,7 +67,10 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-gray-100 px-3 py-1.5 text-xs text-gray-500">
         <span>{rows.size} rows · newest turn first</span>
-        <label className="flex cursor-pointer items-center gap-1.5" title="The importance watcher's inbox polls and classifier calls">
+        <label
+          className="flex cursor-pointer items-center gap-1.5"
+          title="The important email watcher's mailbox polls and classifier calls"
+        >
           <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} />
           watcher polls{hidden && !background ? ` (${hidden.rows} hidden)` : ''}
         </label>
@@ -150,7 +79,7 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
       <div className="flex-1 overflow-y-auto font-mono text-[12px] leading-5">
         {groups.length === 0 && !error && (
           <p className="p-6 text-center font-sans text-sm text-gray-500">
-            Nothing yet. Send a chat message or an email from the Inbox tab.
+            Nothing yet. Send a chat message or an email from the Mail tab.
           </p>
         )}
         {groups.map((group) => (
@@ -169,43 +98,56 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
 function TurnDivider({ group }: { group: Group }) {
   const t = group.turn;
   if (!group.turnId) {
-    return <div className="sticky top-0 z-10 border-y border-gray-100 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-400">outside a turn</div>;
+    return (
+      <div className="sticky top-0 z-10 border-y border-gray-100 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-400">
+        outside a turn
+      </div>
+    );
   }
   if (!t) {
-    return <div className="sticky top-0 z-10 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-500">turn {group.turnId.slice(-6)}</div>;
+    return (
+      <div className="sticky top-0 z-10 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-500">
+        turn {group.turnId.slice(-6)}
+      </div>
+    );
   }
   return (
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-600">
       <span className="font-medium text-gray-700">turn {clock(t.started)}</span>
-      {t.wake.map((w) => (
-        <span key={w} className={clsx('rounded-full px-1.5 ring-1 ring-inset', WAKE_CHIP[w] || WAKE_CHIP.heartbeat)}>
-          {w}
+      {t.kinds.map((k) => (
+        <span key={k} className={clsx('rounded-full px-1.5 ring-1 ring-inset', KIND_CHIP[k] || KIND_CHIP.heartbeat)}>
+          {k}
         </span>
       ))}
       <span>
-        · {t.llm_calls} call{t.llm_calls === 1 ? '' : 's'} · {t.duration_s != null ? `${t.duration_s.toFixed(1)} s` : '…'} · {usd(t.cost_usd)}
+        · {t.llm_calls} call{t.llm_calls === 1 ? '' : 's'} ·{' '}
+        {t.duration_s != null ? `${t.duration_s.toFixed(1)} s` : '…'} · {usd(t.cost_usd)}
       </span>
       {t.agents.length > 0 && <span className="truncate text-gray-500">· {t.agents.join(', ')}</span>}
-      {t.errors > 0 && <span className="font-medium text-red-600">· {t.errors} error{t.errors === 1 ? '' : 's'}</span>}
+      {t.errors > 0 && (
+        <span className="font-medium text-red-600">
+          · {t.errors} error{t.errors === 1 ? '' : 's'}
+        </span>
+      )}
       <span className="ml-auto text-gray-400">{t.turn.slice(-6)}</span>
     </div>
   );
 }
 
 const actorLabel = (row: ActivityRow) => {
-  if (row.source === 'llm') return row.actor === 'interaction' ? 'talker' : row.actor;
-  if (row.source === 'chat') return row.actor === 'user' ? 'you' : row.actor;
+  if (row.stream === 'llm') return row.actor === 'interaction' ? 'interaction agent' : row.actor;
+  if (row.stream === 'chat') return row.actor === 'user' ? 'you' : row.actor;
   return row.actor;
 };
 
 const verbLabel = (row: ActivityRow) => {
-  if (row.source === 'llm') return 'llm';
+  if (row.stream === 'llm') return 'llm';
   if (/^[A-Z_]+$/.test(row.verb) && !row.verb.startsWith('GMAIL_')) return row.verb.toLowerCase().replace(/_/g, ' ');
   return row.verb;
 };
 
 const rowText = (row: ActivityRow) => {
-  if (row.source === 'gmail' && row.object && !row.summary.includes(row.object)) return `${row.object} ${row.summary}`;
+  if (row.stream === 'gmail' && row.object && !row.summary.includes(row.object)) return `${row.object} ${row.summary}`;
   return row.summary || row.object;
 };
 
@@ -230,17 +172,28 @@ function FeedRow({ row, open, onToggle, onOpenThread }: FeedRowProps) {
         )}
       >
         <span className="shrink-0 text-gray-400">{clock(row.ts)}</span>
-        <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', SOURCE_DOT[row.source] || 'bg-gray-300')} title={row.source} />
+        <span
+          className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', STREAM_DOT[row.stream] || 'bg-gray-300')}
+          title={row.stream}
+        />
         <span className="max-w-[11rem] shrink-0 truncate font-medium" title={row.actor}>
           {actorLabel(row)}
         </span>
-        <span className={clsx('shrink-0', row.source === 'gmail' ? 'text-rose-700' : 'text-gray-500', failed && 'text-red-700')}>
+        <span
+          className={clsx(
+            'shrink-0',
+            row.stream === 'gmail' ? 'text-rose-700' : 'text-gray-500',
+            failed && 'text-red-700',
+          )}
+        >
           {verbLabel(row)}
         </span>
         <span className="min-w-0 flex-1 truncate text-gray-600" title={rowText(row)}>
           {rowText(row)}
         </span>
-        <span className={clsx('shrink-0', failed ? 'text-red-600' : 'text-emerald-600')}>{failed ? '✗' : row.source === 'gmail' ? '✓' : ''}</span>
+        <span className={clsx('shrink-0', failed ? 'text-red-600' : 'text-emerald-600')}>
+          {failed ? '✗' : row.stream === 'gmail' ? '✓' : ''}
+        </span>
       </button>
       {open && <RowDetail id={row.id} onOpenThread={onOpenThread} />}
     </div>
@@ -284,24 +237,36 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
   if (!data) return <div className="px-8 py-2 font-sans text-xs text-gray-400">loading…</div>;
 
   const d = data.detail || {};
-  const threadId = JSON.stringify(d).match(THREAD_ID)?.[1];
+  const threadId = THREAD_ID.exec(JSON.stringify(d))?.[1];
 
   return (
     <div className="space-y-2 px-8 pb-3 pt-1 font-sans text-xs text-gray-700">
       {threadId && (
         <button type="button" className="text-brand-900 underline" onClick={() => onOpenThread(threadId)}>
-          Open thread {threadId} in Inbox
+          Open thread {threadId} in Mail
         </button>
       )}
-      {d.kind === 'chat' && <Block label={d.wake ? `text · woke the talker as ${d.wake}` : 'text'} value={d.text} plain />}
+      {d.kind === 'chat' && (
+        <Block
+          label={d.inbound_kind ? `text · woke the interaction agent as ${d.inbound_kind}` : 'text'}
+          value={d.text}
+          plain
+        />
+      )}
       {d.kind === 'agent' && (
         <>
           {d.tool && <Field label="tool" value={d.tool} />}
           {d.args_logged !== undefined && <Block label="args (as logged)" value={pretty(d.args_logged)} />}
           {d.text !== undefined && <Block label="text" value={d.text} plain />}
+          {typeof d.instructions === 'string' && <Block label="instructions" value={d.instructions} plain />}
+          {typeof d.response === 'string' && <Block label="response" value={d.response} plain />}
           {d.result !== undefined && <Block label="result" value={pretty(d.result)} />}
-          {Array.isArray(d.journal) && d.journal.length > 0 && <Block label="Gmail calls" value={d.journal.join('\n')} />}
-          {Array.isArray(d.gmail_calls) && d.gmail_calls.length > 0 && <Block label="Gmail calls during this step" value={pretty(d.gmail_calls)} />}
+          {Array.isArray(d.tool_log) && d.tool_log.length > 0 && (
+            <Block label="Gmail calls" value={d.tool_log.join('\n')} />
+          )}
+          {Array.isArray(d.gmail_calls) && d.gmail_calls.length > 0 && (
+            <Block label="Gmail calls during this step" value={pretty(d.gmail_calls)} />
+          )}
         </>
       )}
       {d.kind === 'llm' && d.call && (

@@ -4,9 +4,9 @@ from benchmarks import ranker_bench as rb
 from server.services.execution.ranker import tokenize
 
 
-def test_roster_and_queries_are_deterministic_and_labelled():
-    r1, q1 = rb.build_roster(50)
-    r2, q2 = rb.build_roster(50)
+def test_directory_and_queries_are_deterministic_and_labelled():
+    r1, q1 = rb.build_directory(50)
+    r2, q2 = rb.build_directory(50)
     assert [r.name for r in r1] == [r.name for r in r2] and q1 == q2
     assert len(r1) == 50 and len(q1) == 80
     assert {q["kind"] for q in q1} == {"exact", "paraphrase", "new"}
@@ -17,7 +17,7 @@ def test_paraphrases_share_no_card_or_alias_tokens():
     # Same-author paraphrases must not be solvable by word overlap: apart from the person's
     # name, no token may appear in any card (aliases included). Before this, every paraphrase
     # carried a nickname that was also an alias, so bm25+aliases scored 1.00 by construction.
-    records, queries = rb.build_roster(1000)
+    records, queries = rb.build_directory(1000)
     card_tokens = set()
     for r in records:
         card_tokens.update(tokenize(r.card_text()))
@@ -29,12 +29,14 @@ def test_paraphrases_share_no_card_or_alias_tokens():
 
 
 def test_aliases_help_only_when_the_user_says_an_alias_word():
-    records, _ = rb.build_roster(200)
+    records, _ = rb.build_directory(200)
     target = records[0]
     alias_word = target.aliases[0]
     person = target.name.split()[1]
-    queries = [{"text": f"how is the {alias_word} for {person} going?", "expected": target.name, "kind": "exact"},
-               {"text": "unrelated tattoo booking", "expected": None, "kind": "new"}]
+    queries = [
+        {"text": f"how is the {alias_word} for {person} going?", "expected": target.name, "kind": "exact"},
+        {"text": "unrelated tattoo booking", "expected": None, "kind": "new"},
+    ]
     plain = rb.evaluate(rb.strip_aliases(records), queries)
     aliased = rb.evaluate(records, queries)
     assert aliased["hits"]["@8"] == [True]
@@ -42,7 +44,7 @@ def test_aliases_help_only_when_the_user_says_an_alias_word():
 
 
 def test_new_queries_include_near_misses_that_share_card_words():
-    records, queries = rb.build_roster(200)
+    records, queries = rb.build_directory(200)
     card_tokens = set()
     for r in records:
         card_tokens.update(tokenize(r.card_text()))
@@ -54,13 +56,13 @@ def test_new_queries_include_near_misses_that_share_card_words():
 
 
 def test_recall_at_50_is_the_stage1_ceiling():
-    records, queries = rb.build_roster(200)
+    records, queries = rb.build_directory(200)
     for m in (rb.evaluate(rb.strip_aliases(records), queries), rb.evaluate(records, queries)):
         assert m["recall@50"] >= m["recall@8"]
         assert m["recall@50 paraphrase"] >= m["recall@8 paraphrase"]
         # a hit in the top 8 is always a hit in the top 50 (same sort, longer prefix)
         assert all(b or not a for a, b in zip(m["hits"]["@8"], m["hits"]["@50"]))
-    records, queries = rb.build_roster(50)  # at N = 50 the top 50 is the whole roster
+    records, queries = rb.build_directory(50)  # at N = 50 the top 50 is the whole directory
     assert rb.evaluate(rb.strip_aliases(records), queries)["recall@50"] == 1.0
 
 
@@ -118,8 +120,10 @@ def test_load_paraphrases_reads_the_fixture_format(tmp_path):
     path.write_text(SAMPLE_FIXTURE)
     blind = rb.load_paraphrases(path)
     assert blind["author_model"] == "example/other-model"
-    assert blind["paraphrases"] == {"invoice|Alice|Tokyo": "did Alice ever pay us?",
-                                    "lease|Bruno|Oslo": "hows the flat stuff w bruno"}
+    assert blind["paraphrases"] == {
+        "invoice|Alice|Tokyo": "did Alice ever pay us?",
+        "lease|Bruno|Oslo": "hows the flat stuff w bruno",
+    }
     assert rb.load_paraphrases(tmp_path / "absent.json") is None
     assert "blind" in rb.paraphrase_set_label(blind) and "example/other-model" in rb.paraphrase_set_label(blind)
     assert "same-author" in rb.paraphrase_set_label(None)
@@ -137,11 +141,11 @@ def test_load_paraphrases_rejects_malformed_items(tmp_path):
 
 def test_blind_paraphrases_replace_only_the_paraphrase_text():
     with pytest.raises(ValueError, match="no entry"):  # a partial fixture is an error, not a silent mix
-        rb.build_roster(50, paraphrases={"invoice|Alice|Tokyo": "x"})
+        rb.build_directory(50, paraphrases={"invoice|Alice|Tokyo": "x"})
     keys = [t["key"] for t in rb.paraphrase_targets(sizes=(50,))]
     blind = {k: f"how is the thing with {k.split('|')[1]} going" for k in keys}
-    _, same = rb.build_roster(50)
-    _, swapped = rb.build_roster(50, paraphrases=blind)
+    _, same = rb.build_directory(50)
+    _, swapped = rb.build_directory(50, paraphrases=blind)
     assert [q["expected"] for q in same] == [q["expected"] for q in swapped]  # same tasks, so paired
     for a, b in zip(same, swapped):
         if a["kind"] == "paraphrase":
@@ -153,8 +157,11 @@ def test_blind_paraphrases_replace_only_the_paraphrase_text():
 def test_run_with_blind_set_labels_and_compares(tmp_path, monkeypatch):
     monkeypatch.setattr(rb, "SIZES", (50,))
     keys = [t["key"] for t in rb.paraphrase_targets()]
-    blind = {"author_model": "example/other-model", "path": str(tmp_path / "b.json"),
-             "paraphrases": {k: f"any news from {k.split('|')[1]}?" for k in keys}}
+    blind = {
+        "author_model": "example/other-model",
+        "path": str(tmp_path / "b.json"),
+        "paraphrases": {k: f"any news from {k.split('|')[1]}?" for k in keys},
+    }
     text = rb.markdown(rb.run(blind))
     assert "Paraphrase set: blind" in text and "Same-author vs blind" in text
     assert "Paraphrase set: same-author" in rb.markdown(rb.run(None))
@@ -169,7 +176,7 @@ def test_paraphrase_targets_carry_intent_not_card_text():
 
 
 def test_working_set_uses_fewer_tokens_at_scale():
-    records, _ = rb.build_roster(1000)
+    records, _ = rb.build_directory(1000)
     old, new = rb.prompt_tokens(records)
     assert new < old
 
@@ -185,8 +192,11 @@ from server.services.models import jev  # noqa: E402
 
 
 def _reply(probs, cost=0.0001):
-    return httpx.Response(200, json={"answers": {"q": {"type": "choice", "probabilities": probs}}, "usage": {"cost": cost}},
-                          request=httpx.Request("POST", jev.DECISIONS_URL))
+    return httpx.Response(
+        200,
+        json={"answers": {"q": {"type": "choice", "probabilities": probs}}, "usage": {"cost": cost}},
+        request=httpx.Request("POST", jev.DECISIONS_URL),
+    )
 
 
 @pytest.fixture
@@ -205,7 +215,7 @@ def fake_jev(monkeypatch):
             return httpx.Response(500, json={}, request=httpx.Request("POST", url))
         options = json["questions"]["q"]["criteria"]
         want = expected.get(json["state"])
-        probs = {name: 0.0 for name in options}
+        probs = dict.fromkeys(options, 0.0)
         probs[want if want in options else "NEW"] = 0.9
         return _reply(probs)
 
@@ -215,9 +225,11 @@ def fake_jev(monkeypatch):
 
 def _setup(fake, n=200):
     expected, behaviour = fake
-    records, queries = rb.build_roster(n)
+    records, queries = rb.build_directory(n)
     texts = [q["text"] for q in queries]
-    queries = [q for q in queries if texts.count(q["text"]) == 1]  # two paraphrases can share a text; the oracle is keyed by text
+    queries = [
+        q for q in queries if texts.count(q["text"]) == 1
+    ]  # two paraphrases can share a text; the oracle is keyed by text
     expected.update({q["text"]: q["expected"] for q in queries})
     return records, queries, behaviour
 
@@ -304,7 +316,7 @@ def test_spend_cap_stops_the_run(fake_jev):
     original = ranker.JEV_SKIP_MIN_SCORE
     ranker.JEV_SKIP_MIN_SCORE = float("inf")
     try:
-        with meter.attach(), pytest.raises(rb.SpendCapReached):
+        with meter.attach(), pytest.raises(rb.SpendCapReachedError):
             asyncio.run(rb.evaluate_jev(records, queries, meter, max_usd=0.0003))  # three calls at $0.0001
     finally:
         ranker.JEV_SKIP_MIN_SCORE = original
@@ -320,9 +332,15 @@ def test_run_jev_refuses_when_jev_is_unavailable(monkeypatch):
 def test_run_jev_end_to_end_with_blind_texts_renders_and_pairs(fake_jev, monkeypatch):
     expected, _ = fake_jev
     monkeypatch.setattr(rb, "SIZES", (50,))
-    blind = {"author_model": "test-model", "path": "x/blind.json",
-             "paraphrases": {t["key"]: f"how is the thing for {t['person']} going, in {t['city']}-ish terms" for t in rb.paraphrase_targets((50,))}}
-    for n_queries in (rb.build_roster(50, paraphrases=blind["paraphrases"])[1], rb.build_roster(50)[1]):
+    blind = {
+        "author_model": "test-model",
+        "path": "x/blind.json",
+        "paraphrases": {
+            t["key"]: f"how is the thing for {t['person']} going, in {t['city']}-ish terms"
+            for t in rb.paraphrase_targets((50,))
+        },
+    }
+    for n_queries in (rb.build_directory(50, paraphrases=blind["paraphrases"])[1], rb.build_directory(50)[1]):
         expected.update({q["text"]: q["expected"] for q in n_queries})
     results = rb.run(blind)
     data = rb.run_jev(blind, max_usd=1.0)
@@ -340,7 +358,7 @@ def test_run_jev_end_to_end_with_blind_texts_renders_and_pairs(fake_jev, monkeyp
 
 
 def test_ambiguous_count_needs_lookalike_cards_and_no_city():
-    records, _ = rb.build_roster(200)
+    records, _ = rb.build_directory(200)
     pair = {}
     for r in records:
         pair.setdefault(tuple(r.name.split(" ")[:2]), []).append(r.name)
@@ -352,3 +370,9 @@ def test_ambiguous_count_needs_lookalike_cards_and_no_city():
     assert rb.ambiguous_count(records, [vague]) == 1
     assert rb.ambiguous_count(records, [precise]) == 0
     assert rb.ambiguous_count(records, [{"kind": "new", "expected": None, "text": "x"}]) == 0
+
+
+def test_the_ranker_bench_uses_the_one_wilson_interval_of_the_report():
+    from benchmarks import report
+
+    assert rb.wilson is report.wilson

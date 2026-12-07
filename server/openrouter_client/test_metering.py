@@ -8,7 +8,7 @@ import pytest
 from server.openrouter_client import client as oc
 from server.openrouter_client import metering
 from server.openrouter_client.metering import PROMPT_CAP_BYTES, Meter, cap_messages
-from server.services.conversation.inbox import InboundEvent, Inbox
+from server.services.conversation.event_queue import EventQueue, InboundEvent
 from server.utils.turn_context import current_turn, turn_scope
 
 # server/conftest.py points the trace at a temp dir for the session; these tests check the
@@ -17,8 +17,22 @@ REAL_DATA_DIR = metering._data_dir
 
 # Fields the benchmark's traces.jsonl had before this change; they must all stay.
 BENCH_FIELDS = {
-    "purpose", "model", "started", "ended", "prompt_tokens", "completion_tokens", "cached_tokens",
-    "cost_usd", "cost_source", "prompt_chars", "n_messages", "n_tools", "tool_calls", "reply", "error", "latency",
+    "purpose",
+    "model",
+    "started",
+    "ended",
+    "prompt_tokens",
+    "completion_tokens",
+    "cached_tokens",
+    "cost_usd",
+    "cost_source",
+    "prompt_chars",
+    "n_messages",
+    "n_tools",
+    "tool_calls",
+    "reply",
+    "error",
+    "latency",
 }
 
 RESPONSE = {
@@ -43,7 +57,9 @@ def data(tmp_path, monkeypatch):
 
 
 def call(meter, messages=None, module="server.agents.interaction_agent.runtime", response=RESPONSE):
-    record = meter.begin("anthropic/claude-haiku-5.5", {"messages": messages or [{"role": "user", "content": "hi"}]}, module)
+    record = meter.begin(
+        "anthropic/claude-haiku-5.5", {"messages": messages or [{"role": "user", "content": "hi"}]}, module
+    )
     meter.end(record, response)
     return record
 
@@ -56,7 +72,7 @@ def test_default_mode_traces_to_data_dir_resolved_at_write_time(tmp_path, monkey
         record = call(meter)
 
     (trace,) = lines(tmp_path / "llm_trace.jsonl")
-    assert BENCH_FIELDS <= set(trace)
+    assert set(trace) >= BENCH_FIELDS
     assert trace["id"] == record.id and trace["id"].startswith("llm_")
     assert trace["turn"] == "t_1" and trace["ts"] > 1.7e9
     assert trace["purpose"] == "interaction" and trace["cost_usd"] == 0.001
@@ -72,7 +88,7 @@ def test_benchmark_mode_keeps_its_trace_file_and_format(data, tmp_path):
     meter.enable(trace_path=str(bench_trace), max_usd=5.0)
     call(meter)
     (trace,) = lines(bench_trace)
-    assert BENCH_FIELDS <= set(trace) and set(trace) - BENCH_FIELDS == {"id", "ts", "turn"}
+    assert set(trace) >= BENCH_FIELDS and set(trace) - BENCH_FIELDS == {"id", "ts", "turn"}
     assert not (data / "llm_trace.jsonl").exists()  # the app trace is only for the app's mode
     assert (data / "llm_prompts.jsonl").exists()
 
@@ -98,11 +114,16 @@ def test_prompt_sidecar_is_capped_per_call(data):
 def test_cap_messages_edge_cases():
     small = [{"role": "user", "content": "hi"}]
     assert cap_messages(small, 1_000) == (small, False)
-    blocks = [{"role": "system", "content": [{"type": "text", "text": "T" * 5_000, "cache_control": {"type": "ephemeral"}}]}]
+    blocks = [
+        {"role": "system", "content": [{"type": "text", "text": "T" * 5_000, "cache_control": {"type": "ephemeral"}}]}
+    ]
     capped, truncated = cap_messages(blocks, 2_000)
     assert truncated and len(json.dumps(capped)) <= 2_000
     # Two messages full of non-content fields: falls back to cut JSON text, still within the cap.
-    odd = [{"role": "user", "content": "a", "extra": '"' * 5_000}, {"role": "user", "content": "b", "extra": "y" * 5_000}]
+    odd = [
+        {"role": "user", "content": "a", "extra": '"' * 5_000},
+        {"role": "user", "content": "b", "extra": "y" * 5_000},
+    ]
     capped, truncated = cap_messages(odd, 1_000)
     assert truncated and isinstance(capped, str) and len(json.dumps(capped)) <= 1_000
 
@@ -148,24 +169,24 @@ async def test_execution_tasks_inherit_the_turn_that_spawned_them(data):
         call(meter, module="server.agents.execution_agent.runtime")
 
     async def runner(events):
-        call(meter)  # the talker's own call
+        call(meter)  # the interaction agent's own call
         spawned.append(asyncio.get_running_loop().create_task(execution_agent()))
 
-    inbox = Inbox(runner=runner, settle_seconds=0)
-    await inbox.submit(InboundEvent(kind="user", text="email Sam"))
+    event_queue = EventQueue(runner=runner, settle_seconds=0)
+    await event_queue.submit(InboundEvent(kind="user", text="email Sam"))
     await asyncio.sleep(0.01)
-    await inbox.submit(InboundEvent(kind="user", text="and Bob"))
+    await event_queue.submit(InboundEvent(kind="user", text="and Bob"))
     await asyncio.sleep(0.01)
     await asyncio.gather(*spawned)
-    await inbox.close()
+    await event_queue.close()
 
     assert current_turn() is None  # the consumer's turn never leaks out
     by_purpose = {}
     for trace in lines(data / "llm_trace.jsonl"):
         by_purpose.setdefault(trace["purpose"], []).append(trace["turn"])
-    talker, execution = by_purpose["interaction"], by_purpose["execution"]
-    assert len(set(talker)) == 2 and None not in talker  # one id per turn
-    assert sorted(execution) == sorted(talker)  # each agent carries the turn that dispatched it
+    interaction, execution = by_purpose["interaction"], by_purpose["execution"]
+    assert len(set(interaction)) == 2 and None not in interaction  # one id per turn
+    assert sorted(execution) == sorted(interaction)  # each agent carries the turn that dispatched it
 
 
 async def test_request_chat_completion_records_through_the_meter(data, monkeypatch):

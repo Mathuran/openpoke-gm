@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import httpx
 
@@ -17,19 +18,17 @@ class OpenRouterError(RuntimeError):
     """Raised when the OpenRouter API returns an error response."""
 
 
-def _headers(*, api_key: Optional[str] = None) -> Dict[str, str]:
+def _headers(*, api_key: str | None = None) -> dict[str, str]:
     settings = get_settings()
     key = (api_key or settings.openrouter_api_key or "").strip()
     if not key:
         raise OpenRouterError("Missing OpenRouter API key")
 
-    headers = {
+    return {
         "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
-
-    return headers
 
 
 _EPHEMERAL = {"type": "ephemeral"}
@@ -45,9 +44,7 @@ def prompt_cache_enabled(model: str) -> bool:
     return model.startswith("anthropic/") and flag not in {"0", "off", "false", "no"}
 
 
-def _build_messages(
-    messages: List[Dict[str, Any]], system: Optional[str], cache: bool = False
-) -> List[Dict[str, Any]]:
+def _build_messages(messages: list[dict[str, Any]], system: str | None, cache: bool = False) -> list[dict[str, Any]]:
     if not system:
         return messages
     if cache:
@@ -70,24 +67,49 @@ def _handle_response_error(exc: httpx.HTTPStatusError) -> None:
     raise OpenRouterError(f"OpenRouter request failed ({response.status_code}): {detail}") from exc
 
 
-async def _post_chat_completion(url: str, payload: Dict[str, object], api_key: Optional[str]) -> Dict[str, Any]:
-    async with httpx.AsyncClient() as client:
+# A failed call is retried a couple of times: one 429 or 502 would otherwise be final (a lost important-email alert,
+# an agent run reported as failed after it had already sent mail). Only failures that cannot have produced a billed
+# generation are retried: refused or unreachable (connect errors, pool timeouts) and these statuses. A read timeout is
+# never retried, because the generation may still complete and be billed.
+_RETRY_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504, 529})
+_RETRYABLE_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+_RETRY_DELAYS = (0.5, 1.5)  # seconds before the 2nd and the 3rd attempt
+_RETRY_AFTER_CAP = 5.0  # seconds; a longer Retry-After is not waited out
+
+
+def _retry_delay(attempt: int, response: httpx.Response | None) -> float:
+    delay = _RETRY_DELAYS[attempt]
+    retry_after = response.headers.get("retry-after") if response is not None else None
+    if retry_after:
         try:
-            response = await client.post(
-                url,
-                headers=_headers(api_key=api_key),
-                json=payload,
-                timeout=60.0,  # Set reasonable timeout instead of None
-            )
+            delay = max(delay, min(float(retry_after), _RETRY_AFTER_CAP))
+        except ValueError:
+            pass  # an HTTP-date Retry-After: keep the backoff delay
+    return delay
+
+
+async def _post_chat_completion(url: str, payload: dict[str, object], api_key: str | None) -> dict[str, Any]:
+    headers = _headers(api_key=api_key)  # a missing key fails at once and is never retried
+    async with httpx.AsyncClient() as client:
+        for attempt in range(len(_RETRY_DELAYS) + 1):
+            is_last = attempt == len(_RETRY_DELAYS)
+            try:
+                response = await client.post(url, headers=headers, json=payload, timeout=60.0)
+            except _RETRYABLE_ERRORS as exc:
+                if is_last:
+                    raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
+                await asyncio.sleep(_retry_delay(attempt, None))
+                continue
+            except httpx.HTTPError as exc:
+                raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
+            if response.status_code in _RETRY_STATUSES and not is_last:
+                await asyncio.sleep(_retry_delay(attempt, response))
+                continue
             try:
                 response.raise_for_status()
             except httpx.HTTPStatusError as exc:
                 _handle_response_error(exc)
             return response.json()
-        except httpx.HTTPStatusError as exc:  # pragma: no cover - handled above
-            _handle_response_error(exc)
-        except httpx.HTTPError as exc:
-            raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
 
     raise OpenRouterError("OpenRouter request failed: unknown error")
 
@@ -95,12 +117,12 @@ async def _post_chat_completion(url: str, payload: Dict[str, object], api_key: O
 async def request_chat_completion(
     *,
     model: str,
-    messages: List[Dict[str, str]],
-    system: Optional[str] = None,
-    api_key: Optional[str] = None,
-    tools: Optional[List[Dict[str, Any]]] = None,
-    base_url: Optional[str] = None,
-) -> Dict[str, Any]:
+    messages: list[dict[str, str]],
+    system: str | None = None,
+    api_key: str | None = None,
+    tools: list[dict[str, Any]] | None = None,
+    base_url: str | None = None,
+) -> dict[str, Any]:
     """Request a chat completion and return the raw JSON payload.
 
     The base URL can be redirected with OPENROUTER_BASE_URL (the benchmarks point it at a stub).
@@ -114,7 +136,7 @@ async def request_chat_completion(
     """
 
     cache = prompt_cache_enabled(model)
-    payload: Dict[str, object] = {
+    payload: dict[str, object] = {
         "model": model,
         "messages": _build_messages(messages, system, cache=cache),
         "stream": False,
@@ -139,4 +161,4 @@ async def request_chat_completion(
     return data
 
 
-__all__ = ["OpenRouterError", "request_chat_completion", "OpenRouterBaseURL"]
+__all__ = ["OpenRouterBaseURL", "OpenRouterError", "request_chat_completion"]

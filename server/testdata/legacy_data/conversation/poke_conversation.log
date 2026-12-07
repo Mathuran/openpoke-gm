@@ -1,0 +1,6 @@
+<user_message at="1796654473.525769" timestamp="2026-12-07 14:41:13">email Alice about invoice 42</user_message>
+<agent_message source="agent" at="1796654473.525965" timestamp="2026-12-07 14:41:13">[SUCCESS] Email Alice: drafted the reply</agent_message>
+<agent_message source="trigger" at="1796654473.526017" timestamp="2026-12-07 14:41:13">Trigger fired: standup</agent_message>
+<agent_message source="watcher" at="1796654473.526053" timestamp="2026-12-07 14:41:13">Important email watcher notification:\nfrom Alice</agent_message>
+<poke_reply at="1796654473.526082" timestamp="2026-12-07 14:41:13">On it. I will tell you when it is sent.</poke_reply>
+<wait at="1796654473.526109" timestamp="2026-12-07 14:41:13">nothing new</wait>

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
-from typing import Optional
-
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..config import data_dir
@@ -18,7 +16,7 @@ class TimezoneStore:
     def __init__(self, path: Path):
         self._path = path
         self._lock = threading.Lock()
-        self._cached: Optional[str] = None
+        self._cached: str | None = None
         self._load()
 
     def _load(self) -> None:

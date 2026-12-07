@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint . --ext .ts,.tsx --quiet --max-warnings 315",
+    "typecheck": "tsc --noEmit --incremental false",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint:warnings": "eslint . --ext .ts,.tsx"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -20,8 +24,11 @@
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.0",
     "eslint-config-next": "^14.2.7",
+    "eslint-config-prettier": "10.1.8",
     "postcss": "^8.4.47",
+    "prettier": "3.10.1",
     "tailwindcss": "^3.4.10",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "typescript-eslint": "8.73.0"
   }
 }

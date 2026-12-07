@@ -1,11 +1,12 @@
 """Interaction agent helpers for prompt construction."""
 
 import re
-from datetime import datetime, timezone
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Union
 
+from ... import wire
 from ...logging_config import logger
 from ...services.execution import get_agent_directory
 from ...services.execution.directory import AgentRecord
@@ -21,7 +22,7 @@ MIN_RANKED_SLOTS = 4
 ARCHIVE_IDLE_DAYS = 14
 # Archived agents are hidden from the working set, but one that is a strong match
 # for this turn (a stage-1 BM25 score at least ARCHIVED_RECALL_MIN_SCORE and in the
-# top WORKING_SET_K over all agents) is shown, marked archived, so the talker isn't
+# top WORKING_SET_K over all agents) is shown, marked archived, so the interaction agent isn't
 # left to guess that it should call find_agents. At most ARCHIVED_RECALL_MAX.
 ARCHIVED_RECALL_MAX = 2
 ARCHIVED_RECALL_MIN_SCORE = 4.0
@@ -32,7 +33,7 @@ SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
 
 # Load and return the pre-defined system prompt from markdown file
 def build_system_prompt() -> str:
-    """Fixed system prompt plus the talker's own core memory."""
+    """Fixed system prompt plus the interaction agent's own core memory."""
     try:
         from ...services.conversation.core_memory import get_core_memory
 
@@ -48,21 +49,21 @@ def prepare_message_with_history(
     latest_text: str,
     transcript: str,
     message_type: str = "user",
-    active_agents: Optional[str] = None,
-    current_turn: Optional[str] = None,
-) -> List[Dict[str, str]]:
-    """Compose a message that bundles history, roster, and the latest turn.
+    working_set: str | None = None,
+    current_turn: str | None = None,
+) -> list[dict[str, str]]:
+    """Compose a message that bundles history, the working set, and the latest turn.
 
-    ``active_agents``, when given, is used verbatim inside ``<active_agents>``
+    ``working_set``, when given, is used verbatim inside ``<working_set>``
     (the async Jev path renders it itself). ``current_turn``, when given, is the
     already-tagged blocks of a grouped turn and replaces the single tag built from
     ``latest_text`` and ``message_type``.
     """
-    sections: List[str] = []
+    sections: list[str] = []
 
     sections.append(_render_conversation_history(transcript))
-    roster = active_agents if active_agents is not None else _render_active_agents(latest_text)
-    sections.append(f"<active_agents>\n{roster}\n</active_agents>")
+    block = working_set if working_set is not None else _current_working_set(latest_text)
+    sections.append(f"<{wire.WORKING_SET}>\n{block}\n</{wire.WORKING_SET}>")
     sections.append(current_turn if current_turn is not None else _render_current_turn(latest_text, message_type))
 
     content = "\n\n".join(sections)
@@ -78,21 +79,21 @@ def _render_conversation_history(transcript: str) -> str:
 
 
 # Render the per-turn working set: pinned agents plus the top-ranked ones
-def _render_active_agents(latest_text: str = "") -> str:
+def _current_working_set(latest_text: str = "") -> str:
     active, query, now, pinned = working_set_inputs(latest_text)
     if not active:
         return "None"
     return render_working_set(active, query, now, pinned)
 
 
-def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, datetime, List[str]]:
+def working_set_inputs(latest_text: str = "") -> tuple[list[AgentRecord], str, datetime, list[str]]:
     """(active, query, now, pinned) for this turn; runs the lazy archive sweep.
 
     ``pinned`` is ordered by priority (see ``rank_pins``); render keeps the first
     ``MAX_PINS``.
     """
     directory = get_agent_directory()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
         triggered = _agents_with_triggers()
     except Exception:  # pragma: no cover - defensive
@@ -112,7 +113,7 @@ def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, d
 
 def recall_archived(
     records: Sequence[AgentRecord], active: Sequence[AgentRecord], query: str, now: datetime
-) -> List[AgentRecord]:
+) -> list[AgentRecord]:
     """Archived agents that are strong stage-1 matches for ``query`` (see ARCHIVED_RECALL_*)."""
 
     archived = [r for r in records if r.status == "archived"]
@@ -122,9 +123,9 @@ def recall_archived(
         ranked = stage1([*active, *archived], query, now, k=WORKING_SET_K)
     except Exception:  # pragma: no cover - defensive: never block a turn on recall
         return []
-    return [
-        rec for rec, score in ranked if rec.status == "archived" and score >= ARCHIVED_RECALL_MIN_SCORE
-    ][:ARCHIVED_RECALL_MAX]
+    return [rec for rec, score in ranked if rec.status == "archived" and score >= ARCHIVED_RECALL_MIN_SCORE][
+        :ARCHIVED_RECALL_MAX
+    ]
 
 
 def rank_pins(
@@ -132,11 +133,11 @@ def rank_pins(
     results: Iterable[str],
     in_flight: Iterable[str],
     triggered: Iterable[str],
-) -> List[str]:
+) -> list[str]:
     """Pinned names by priority: a result in this batch > work in flight > an
     active trigger; most recently used first within a tier. Inactive names drop."""
     recent = sorted(active, key=lambda r: (r.last_used_at, r.name), reverse=True)
-    out: Dict[str, None] = {}
+    out: dict[str, None] = {}
     for tier in (set(results), set(in_flight), set(triggered)):
         for rec in recent:
             if rec.name in tier:
@@ -149,9 +150,9 @@ def render_working_set(
     query: str,
     now: datetime,
     pinned: Iterable[str] = (),
-    likely: Union[str, Iterable[str], None] = None,
-    p_new: Optional[float] = None,
-    ranked: Optional[Sequence[tuple[AgentRecord, float]]] = None,
+    likely: str | Iterable[str] | None = None,
+    p_new: float | None = None,
+    ranked: Sequence[tuple[AgentRecord, float]] | None = None,
 ) -> str:
     """Pinned first, then top K by rank, capped; footer with the hidden count.
 
@@ -172,11 +173,13 @@ def render_working_set(
     # A list/tuple is taken as priority order (rank_pins); a bare set is sorted by name.
     pin_order = list(dict.fromkeys(pinned)) if isinstance(pinned, (list, tuple)) else sorted(set(pinned))
     max_pins = min(MAX_PINS, WORKING_SET_CAP - MIN_RANKED_SLOTS)
-    chosen: List[AgentRecord] = [by_name[n] for n in pin_order if n in by_name][:max_pins]
+    chosen: list[AgentRecord] = [by_name[n] for n in pin_order if n in by_name][:max_pins]
     pinned_set = {r.name for r in chosen}  # pins over the limit can still earn a ranked slot
     if ranked is None:
-            ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
-            ((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True
+        ranked = (
+            stage1(active, query, now, k=len(active))
+            if query.strip()
+            else sorted(((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True)
         )
     extra = 0
     for rec, _ in ranked:
@@ -186,7 +189,7 @@ def render_working_set(
             chosen.append(rec)
             extra += 1
 
-    lines: List[str] = []
+    lines: list[str] = []
     for rec in chosen:
         attrs = [f'name="{escape(rec.name, quote=True)}"', f'last_active="{_ago(rec.last_used_at, now)}"']
         if rec.name in pinned_set:
@@ -198,7 +201,9 @@ def render_working_set(
         card = escape(rec.one_line() or rec.description, quote=False)
         lines.append(f"<agent {' '.join(attrs)}>{card}</agent>" if card else f"<agent {' '.join(attrs)} />")
     if likely_new:
-        lines.append("<likely_new_agent>None of these agents looks like the right one; a new agent is likely needed.</likely_new_agent>")
+        lines.append(
+            "<likely_new_agent>None of these agents looks like the right one; a new agent is likely needed.</likely_new_agent>"
+        )
     hidden = len(active) - len(chosen)
     if hidden > 0:
         lines.append(f"<!-- {hidden} other agents not shown; use find_agents to search them (archived ones too). -->")
@@ -214,7 +219,7 @@ def _ago(when: datetime, now: datetime) -> str:
     return f"{secs // 86400}d ago"
 
 
-def _turn_context(latest_text: str) -> tuple[str, List[str]]:
+def _turn_context(latest_text: str) -> tuple[str, list[str]]:
     """Query = this turn's events + last 2 user messages; batch = agent messages since our last reply."""
     from ...services.conversation import get_conversation_log
 
@@ -222,18 +227,18 @@ def _turn_context(latest_text: str) -> tuple[str, List[str]]:
         entries = list(get_conversation_log().iter_entries())
     except Exception:  # pragma: no cover - defensive
         entries = []
-    batch: List[str] = []
+    batch: list[str] = []
     for tag, _, payload in reversed(entries):
-        if tag in ("poke_reply", "wait"):
+        if tag in (wire.ASSISTANT_REPLY, "wait"):
             break
-        if tag == "agent_message":
+        if tag == wire.EXECUTION_MESSAGE:
             batch.append(payload)
-    users = [payload for tag, _, payload in entries if tag == "user_message"][-2:]
-    pending_users: List[str] = []
+    users = [payload for tag, _, payload in entries if tag == wire.USER_MESSAGE][-2:]
+    pending_users: list[str] = []
     for tag, _, payload in reversed(entries):
-        if tag in ("poke_reply", "wait"):
+        if tag in (wire.ASSISTANT_REPLY, "wait"):
             break
-        if tag == "user_message":
+        if tag == wire.USER_MESSAGE:
             pending_users.append(payload)
     query = " ".join([latest_text, *batch, *users, *pending_users])
     return query, [latest_text, *batch]
@@ -257,7 +262,7 @@ def _pending_agents() -> set[str]:
 
 def _agents_with_triggers() -> set[str]:
     """Active agents that own an active trigger: one query, not one per agent."""
-    from ...services.triggers import get_trigger_service
+    from ...services.trigger import get_trigger_service
 
     names = get_trigger_service().agents_with_active_triggers()
     return names & {rec.name for rec in get_agent_directory().all(include_archived=False)}
@@ -265,6 +270,6 @@ def _agents_with_triggers() -> set[str]:
 
 # Wrap the current message in appropriate XML tags based on sender type
 def _render_current_turn(latest_text: str, message_type: str) -> str:
-    tag = "new_agent_message" if message_type == "agent" else "new_user_message"
-    body = latest_text.strip()
+    tag = wire.NEW_EXECUTION_MESSAGE if message_type == wire.EXECUTION_KIND else wire.NEW_USER_MESSAGE
+    body = escape(latest_text.strip(), quote=False)  # as in render_event_blocks: the text cannot close its own block
     return f"<{tag}>\n{body}\n</{tag}>"

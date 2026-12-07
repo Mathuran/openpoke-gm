@@ -4,7 +4,7 @@ export async function POST(req: Request) {
   let body: any;
   try {
     body = await req.json();
-  } catch (e) {
+  } catch {
     return new Response('Invalid JSON', { status: 400 });
   }
 
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ timezone }),
     });
-    
+
     if (!upstream.ok) {
       const text = await upstream.text();
       return new Response(text || 'Failed to set timezone', { status: upstream.status });

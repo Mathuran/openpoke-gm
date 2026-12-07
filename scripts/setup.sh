@@ -27,15 +27,15 @@ fi
 
 # --- Backend -----------------------------------------------------------------
 if [ ! -x .venv/bin/python ]; then
-  # uv finds a local Python 3.10+ or downloads one if none is available.
-  log "Creating virtualenv (.venv) with Python >=3.10"
-  uv venv --quiet --python ">=3.10" .venv
+  # uv finds a local Python 3.12+ or downloads one if none is available (3.12 is the floor: PEP 701 f-strings).
+  log "Creating virtualenv (.venv) with Python >=3.12"
+  uv venv --quiet --python ">=3.12" .venv
 fi
 
 log "Installing backend dependencies"
 uv pip install --quiet --python .venv/bin/python -r server/requirements-dev.txt
 # Composio is optional here: it can fail to build in sandboxes/CI (pysher).
-# Mocked Gmail, the tests and the benchmarks work without it.
+# Mock Gmail, the tests and the benchmarks work without it.
 if ! uv pip install --quiet --python .venv/bin/python -r server/requirements-composio.txt; then
   printf '\033[1;33mnote:\033[0m composio failed to install; continuing (real Gmail needs it, mocks/tests/benchmarks do not)\n'
 fi
@@ -83,8 +83,12 @@ mkdir -p benchmarks/results  # gitignored; paid runs write here
 
 # Fail now, not an hour later: the tests must import and be collectable, and the benchmark CLI must start.
 log "Verifying test and benchmark infrastructure"
-.venv/bin/python -m pytest --collect-only -q >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest --collect-only -q)"
-.venv/bin/python -m benchmarks.run plan >/dev/null || die "benchmarks.run plan failed"
+# Importing the server builds its stores and runs the start-up migration, so do it against a throwaway data
+# directory, never the real server/data (which may hold reminders or mail state).
+verify_dir="$(mktemp -d)"
+trap 'rm -rf "$verify_dir"' EXIT
+OPENPOKE_DATA_DIR="$verify_dir" .venv/bin/python -m pytest --collect-only -q >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest --collect-only -q)"
+OPENPOKE_DATA_DIR="$verify_dir" .venv/bin/python -m benchmarks.run plan >/dev/null || die "benchmarks.run plan failed"
 
 log "Setup complete."
 if [ "${#missing[@]}" -gt 0 ]; then

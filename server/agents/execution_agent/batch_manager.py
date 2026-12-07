@@ -2,7 +2,7 @@
 
 Executions whose results belong in one reply share a batch, which is delivered
 when its last member finishes:
-- calls made in the same talker turn, unless one asks for its own (``separate``);
+- calls made in the same interaction agent turn, unless one asks for its own (``separate``);
 - a call to an agent that is already working joins that agent's batch;
 - calls made outside a turn (``current_turn()`` is None) share one batch.
 
@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Awaitable, Callable, Dict, List, Optional
 
-from .runtime import ExecutionAgentRuntime, ExecutionResult
 from ...logging_config import logger
 from ...utils.turn_context import current_turn
+from .runtime import ExecutionAgentRuntime, ExecutionResult, changes_note
 
 
 @dataclass
@@ -32,8 +32,8 @@ class PendingExecution:
     instructions: str
     batch_id: str
     created_at: datetime = field(default_factory=datetime.now)
-    task: Optional[asyncio.Task] = None
-    asked_name: str = ""  # who the talker named; agent_name differs if history search moved it
+    task: asyncio.Task | None = None
+    asked_name: str = ""  # who the interaction agent named; agent_name differs if history search moved it
     cancelled: bool = False  # stopped by us, as opposed to a shutdown cancelling the task
 
     def answers_to(self, agent_name: str) -> bool:
@@ -47,32 +47,32 @@ class _BatchState:
     """Collect the results that belong in one reply."""
 
     batch_id: str
-    turn: Optional[str] = None
+    turn: str | None = None
     joinable: bool = True  # False for a ``separate`` call: its turn's other calls don't join it
     created_at: datetime = field(default_factory=datetime.now)
     pending: int = 0
-    results: List[ExecutionResult] = field(default_factory=list)
+    results: list[ExecutionResult] = field(default_factory=list)
 
 
 class ExecutionBatchManager:
     """Run execution agents and deliver their combined outcome."""
 
     # Initialize batch manager with timeout and coordination state for execution agents
-    def __init__(self, timeout_seconds: int = 90, event_kind: str = "agent") -> None:
+    def __init__(self, timeout_seconds: float = 90, kind: str = "execution") -> None:
         self.timeout_seconds = timeout_seconds
-        self.event_kind = event_kind  # "agent" or "trigger": source tag on the inbox event
-        self._pending: Dict[str, PendingExecution] = {}
-        self._batches: Dict[str, _BatchState] = {}
+        self.kind = kind  # "execution" or "trigger": the kind of the event this manager queues
+        self._pending: dict[str, PendingExecution] = {}
+        self._batches: dict[str, _BatchState] = {}
 
     # Run execution agent with timeout handling and batch coordination for interaction agent
     async def execute_agent(
         self,
         agent_name: str,
         instructions: str,
-        request_id: Optional[str] = None,
+        request_id: str | None = None,
         separate: bool = False,
         replaces_running: bool = False,
-        resolve: Optional[Callable[[], Awaitable[str]]] = None,
+        resolve: Callable[[], Awaitable[str]] | None = None,
     ) -> ExecutionResult:
         """Execute an agent asynchronously and buffer the result for batch dispatch."""
 
@@ -97,14 +97,10 @@ class ExecutionBatchManager:
             )
             status = "SUCCESS" if result.success else "FAILED"
             logger.info(f"[{agent_name}] Execution finished: {status}")
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.error(f"[{agent_name}] Execution timed out after {self.timeout_seconds}s")
-            result = ExecutionResult(
-                agent_name=agent_name,
-                success=False,
-                response=f"Execution timed out after {self.timeout_seconds} seconds",
-                error="Timeout",
-            )
+            note = self._record_unfinished(runtime, f"Execution timed out after {self.timeout_seconds} seconds")
+            result = ExecutionResult(agent_name=agent_name, success=False, response=note, error="Timeout")
         except asyncio.CancelledError:
             if not entry.cancelled:
                 raise
@@ -114,19 +110,15 @@ class ExecutionBatchManager:
             result = self._stopped_result(agent_name, runtime)
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception(f"[{agent_name}] Execution failed unexpectedly")
-            result = ExecutionResult(
-                agent_name=agent_name,
-                success=False,
-                response=f"Execution failed: {exc}",
-                error=str(exc),
-            )
+            note = self._record_unfinished(runtime, f"Execution failed: {exc}")
+            result = ExecutionResult(agent_name=agent_name, success=False, response=note, error=str(exc))
         finally:
             self._pending.pop(request_id, None)
 
         await self._complete_execution(batch_id, result, agent_name)
         return result
 
-    def cancel_agent(self, agent_name: str) -> Optional[str]:
+    def cancel_agent(self, agent_name: str) -> str | None:
         """Stop an agent's running work. Returns the batch it was in, or None if idle."""
 
         batch_id = None
@@ -137,8 +129,23 @@ class ExecutionBatchManager:
                 batch_id = entry.batch_id
         return batch_id
 
+    # What a run that timed out or crashed reports: the cause, and what it had already changed or was in the middle of.
+    # The same text goes into the agent's own history so a later request can see it.
+    def _record_unfinished(self, runtime: ExecutionAgentRuntime | None, cause: str) -> str:
+        if runtime is None:
+            return cause
+        note = changes_note(runtime.changes, runtime.in_flight)
+        if not note:
+            return cause  # nothing was changed: report the bare cause, as before
+        text = f"{cause}.{note}"
+        try:
+            runtime.agent.record_response(text)
+        except Exception:  # pragma: no cover - history is best effort
+            pass
+        return text
+
     # What a stopped run reports: nothing, unless it had already changed something
-    def _stopped_result(self, agent_name: str, runtime: Optional[ExecutionAgentRuntime]) -> ExecutionResult:
+    def _stopped_result(self, agent_name: str, runtime: ExecutionAgentRuntime | None) -> ExecutionResult:
         changes = list(runtime.changes) if runtime else []
         note = "Stopped: replaced by a newer request."
         if changes:
@@ -157,7 +164,7 @@ class ExecutionBatchManager:
         instructions: str,
         request_id: str,
         separate: bool = False,
-        replaced_batch: Optional[str] = None,
+        replaced_batch: str | None = None,
     ) -> str:
         turn = current_turn()
         state = self._batches.get(replaced_batch)
@@ -189,7 +196,7 @@ class ExecutionBatchManager:
     ) -> None:
         """Record the execution result and dispatch when the batch drains."""
 
-        results: List[ExecutionResult] = []
+        results: list[ExecutionResult] = []
 
         state = self._batches.get(batch_id)
         if state is None:
@@ -210,7 +217,7 @@ class ExecutionBatchManager:
             await self._dispatch_to_interaction_agent(self._format_batch_payload(results), tuple(agent_names))
 
     # Return list of currently pending execution requests for monitoring purposes
-    def get_pending_executions(self) -> List[Dict[str, str]]:
+    def get_pending_executions(self) -> list[dict[str, str]]:
         """Expose pending executions for observability."""
 
         return [
@@ -232,24 +239,24 @@ class ExecutionBatchManager:
         self._batches.clear()
 
     # Format multiple execution results into single message for interaction agent
-    def _format_batch_payload(self, results: List[ExecutionResult]) -> str:
+    def _format_batch_payload(self, results: list[ExecutionResult]) -> str:
         """Render execution results into the interaction-agent format."""
 
-        entries: List[str] = []
+        entries: list[str] = []
         for result in results:
             status = "STOPPED" if result.cancelled else "SUCCESS" if result.success else "FAILED"
             response_text = (result.response or "(no response provided)").strip()
-            # The ALIASES line is for the agent directory, never for the talker.
+            # The ALIASES line is for the agent directory, never for the interaction agent.
             from ...services.execution.directory import split_aliases
 
             response_text = split_aliases(response_text)[0].strip() or "(no response provided)"
             entries.append(f"[{status}] {result.agent_name}: {response_text}")
         return "\n".join(entries)
 
-    # Forward combined execution results to the conversation inbox (one talker at a time)
+    # Forward combined execution results to the conversation event queue (one interaction agent at a time)
     async def _dispatch_to_interaction_agent(self, payload: str, agents: tuple = ()) -> None:
-        """Queue the aggregated execution summary for the talker."""
+        """Queue the aggregated execution summary for the interaction agent."""
 
-        from ...services.conversation.inbox import InboundEvent, submit
+        from ...services.conversation.event_queue import InboundEvent, submit
 
-        await submit(InboundEvent(kind=self.event_kind, text=payload, agents=agents))  # type: ignore[arg-type]
+        await submit(InboundEvent(kind=self.kind, text=payload, agents=agents))  # type: ignore[arg-type]

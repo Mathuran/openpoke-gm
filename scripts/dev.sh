@@ -15,6 +15,8 @@ fi
 # Honor ports from .env / environment.
 set -a; [ -f .env ] && . ./.env; set +a
 PORT="${OPENPOKE_PORT:-8001}"
+# The web app's API routes proxy to this URL (their default is :8001): follow the backend's port.
+export PY_SERVER_URL="${PY_SERVER_URL:-http://localhost:${PORT}}"
 
 pids=()
 cleanup() {

@@ -25,7 +25,7 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..utils.turn_context import current_turn
 
@@ -56,7 +56,7 @@ def purpose_of(module: str) -> str:
     return "other"
 
 
-class BudgetExceeded(RuntimeError):
+class BudgetExceededError(RuntimeError):
     """Raised when the configured spend cap has been passed."""
 
 
@@ -74,12 +74,12 @@ class CallRecord:
     prompt_chars: int = 0
     n_messages: int = 0
     n_tools: int = 0
-    tool_calls: List[Dict[str, str]] = field(default_factory=list)  # [{name, arguments}]
+    tool_calls: list[dict[str, str]] = field(default_factory=list)  # [{name, arguments}]
     reply: str = ""
-    error: Optional[str] = None
+    error: str | None = None
     id: str = ""  # unique per call; the key into llm_prompts.jsonl
     ts: float = 0.0  # wall clock (time.time()) when the call started
-    turn: Optional[str] = None  # talker turn the call ran under (see utils.turn_context)
+    turn: str | None = None  # interaction agent turn the call ran under (see utils.turn_context)
 
     @property
     def latency(self) -> float:
@@ -98,7 +98,7 @@ def _shrink_text(text: str, limit: int) -> str:
     keep = max(0, limit - 40)
     head = keep * 2 // 3
     tail = keep - head
-    return f"{text[:head]}\n…[{len(text) - keep} chars cut]…\n{text[len(text) - tail:] if tail else ''}"
+    return f"{text[:head]}\n…[{len(text) - keep} chars cut]…\n{text[len(text) - tail :] if tail else ''}"
 
 
 def _shrink_message(message: Any, limit: int) -> Any:
@@ -118,7 +118,7 @@ def _shrink_message(message: Any, limit: int) -> Any:
     return out
 
 
-def cap_messages(messages: List[Any], cap: int = PROMPT_CAP_BYTES) -> Tuple[Any, bool]:
+def cap_messages(messages: list[Any], cap: int = PROMPT_CAP_BYTES) -> tuple[Any, bool]:
     """Fit request messages into ``cap`` bytes of JSON. Returns (messages, truncated).
 
     Long contents are cut in the middle first; then the oldest messages after the
@@ -152,17 +152,17 @@ class Meter:
         self.enabled = False
         # Only the most recent MAX_CALLS_IN_MEMORY calls stay in memory; ``mark``
         # and ``since`` count every call ever made, and spend totals never forget.
-        self.calls: List[CallRecord] = []
+        self.calls: list[CallRecord] = []
         self._dropped = 0
         self._spent_total = 0.0
         self._spent_judge = 0.0
         self.max_calls = MAX_CALLS_IN_MEMORY
         self.in_flight = 0
-        self.max_usd: Optional[float] = None
-        self.trace_path: Optional[str] = None
+        self.max_usd: float | None = None
+        self.trace_path: str | None = None
         self._default_trace = False
 
-    def enable(self, *, trace_path: Optional[str] = None, max_usd: Optional[float] = None) -> None:
+    def enable(self, *, trace_path: str | None = None, max_usd: float | None = None) -> None:
         self.enabled = True
         self.trace_path = trace_path
         self._default_trace = False
@@ -175,7 +175,7 @@ class Meter:
         self.trace_path = None
         self._default_trace = True
 
-    def trace_file(self) -> Optional[Path]:
+    def trace_file(self) -> Path | None:
         if self.trace_path:
             return Path(self.trace_path)
         if self._default_trace:
@@ -190,11 +190,11 @@ class Meter:
         with self._lock:
             return self._spent_total if include_judge else self._spent_total - self._spent_judge
 
-    def begin(self, model: str, payload: Dict[str, Any], caller_module: str) -> Optional[CallRecord]:
+    def begin(self, model: str, payload: dict[str, Any], caller_module: str) -> CallRecord | None:
         if not self.enabled:
             return None
         if self.max_usd is not None and self.spent() > self.max_usd:
-            raise BudgetExceeded(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.spent():.2f})")
+            raise BudgetExceededError(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.spent():.2f})")
         messages = payload.get("messages") or []
         record = CallRecord(
             purpose=purpose_of(caller_module),
@@ -212,7 +212,7 @@ class Meter:
         self._write_prompt(record, payload)
         return record
 
-    def end(self, record: Optional[CallRecord], response: Optional[Dict[str, Any]] = None, error: Optional[str] = None) -> None:
+    def end(self, record: CallRecord | None, response: dict[str, Any] | None = None, error: str | None = None) -> None:
         if record is None:
             return
         record.ended = time.monotonic()
@@ -251,12 +251,12 @@ class Meter:
         with self._lock:
             return self._dropped + len(self.calls)
 
-    def since(self, mark: int) -> List[CallRecord]:
+    def since(self, mark: int) -> list[CallRecord]:
         with self._lock:
-            return list(self.calls[max(0, mark - self._dropped):])
+            return list(self.calls[max(0, mark - self._dropped) :])
 
     # ---- trace files (never raise) --------------------------------------
-    def _append_line(self, path: Path, line: str, rotate_bytes: Optional[int]) -> None:
+    def _append_line(self, path: Path, line: str, rotate_bytes: int | None) -> None:
         with self._file_lock:
             if rotate_bytes is not None:
                 try:
@@ -278,13 +278,13 @@ class Meter:
         except Exception:
             pass
 
-    def _write_prompt(self, record: CallRecord, payload: Dict[str, Any]) -> None:
+    def _write_prompt(self, record: CallRecord, payload: dict[str, Any]) -> None:
         try:
             tools = [
                 ((t.get("function") or {}).get("name") or t.get("name") or "") if isinstance(t, dict) else str(t)
                 for t in payload.get("tools") or []
             ][:200]
-            entry: Dict[str, Any] = {
+            entry: dict[str, Any] = {
                 "id": record.id,
                 "ts": record.ts,
                 "turn": record.turn,
@@ -325,4 +325,4 @@ if os.getenv("OPENPOKE_LLM_TRACE"):
 else:
     METER.enable_default()
 
-__all__ = ["BudgetExceeded", "CallRecord", "METER", "Meter", "cap_messages", "purpose_of"]
+__all__ = ["METER", "BudgetExceededError", "CallRecord", "Meter", "cap_messages", "purpose_of"]

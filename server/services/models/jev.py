@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import Any, Dict, Optional
+from typing import Any
 
 import httpx
 
@@ -27,10 +27,10 @@ MODEL = "typesafe/jev-1.14"
 TIMEOUT_SECONDS = 1.5
 
 # Simple counters for the benchmark (latency / error rate).
-stats: Dict[str, float] = {"calls": 0, "errors": 0, "total_latency": 0.0}
+stats: dict[str, float] = {"calls": 0, "errors": 0, "total_latency": 0.0}
 
 
-def _api_key() -> Optional[str]:
+def _api_key() -> str | None:
     try:
         from ...config import get_settings
 
@@ -47,7 +47,7 @@ def available() -> bool:
     return bool(_api_key())
 
 
-async def _ask(state: str, question: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+async def _ask(state: str, question: dict[str, Any]) -> dict[str, Any] | None:
     if not available():
         return None
     body = {"model": MODEL, "state": state, "questions": {"q": question}}
@@ -74,7 +74,7 @@ async def _ask(state: str, question: Dict[str, Any]) -> Optional[Dict[str, Any]]
         stats["total_latency"] += time.perf_counter() - start
 
 
-def parse_choice(answer: Dict[str, Any], options: Dict[str, str]) -> Optional[Dict[str, float]]:
+def parse_choice(answer: dict[str, Any], options: dict[str, str]) -> dict[str, float] | None:
     probs = answer.get("probabilities")
     if isinstance(probs, dict):
         out = {k: float(v) for k, v in probs.items() if k in options and isinstance(v, (int, float))}
@@ -86,7 +86,7 @@ def parse_choice(answer: Dict[str, Any], options: Dict[str, str]) -> Optional[Di
     return None
 
 
-def parse_yes_no(answer: Dict[str, Any]) -> Optional[float]:
+def parse_yes_no(answer: dict[str, Any]) -> float | None:
     probs = answer.get("probabilities")
     if isinstance(probs, dict):
         for key in ("true", True, "yes"):
@@ -102,7 +102,7 @@ def parse_yes_no(answer: Dict[str, Any]) -> Optional[float]:
     return None  # "unknown"/null or unrecognised
 
 
-async def choose(state: str, instructions: str, options: Dict[str, str]) -> Optional[Dict[str, float]]:
+async def choose(state: str, instructions: str, options: dict[str, str]) -> dict[str, float] | None:
     """One choice question. Returns {option: probability} or None."""
     if not options:
         return None
@@ -110,7 +110,7 @@ async def choose(state: str, instructions: str, options: Dict[str, str]) -> Opti
     return parse_choice(answer, options) if answer else None
 
 
-async def yes_no(state: str, instructions: str, yes_when: str, no_when: str) -> Optional[float]:
+async def yes_no(state: str, instructions: str, yes_when: str, no_when: str) -> float | None:
     """One noul question. Returns P(yes) or None."""
     answer = await _ask(
         state,

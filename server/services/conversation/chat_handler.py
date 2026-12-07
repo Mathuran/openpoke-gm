@@ -1,17 +1,15 @@
-from typing import Optional, Union
-
 from fastapi import status
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 from ...logging_config import logger
-from ...models import ChatMessage, ChatRequest
+from ...schemas import ChatMessage, ChatRequest
 from ...utils import error_response
-from .inbox import InboundEvent, submit
+from .event_queue import InboundEvent, submit
 
 
 # Extract the most recent user message from the chat request payload
-def _extract_latest_user_message(payload: ChatRequest) -> Optional[ChatMessage]:
+def _extract_latest_user_message(payload: ChatRequest) -> ChatMessage | None:
     for message in reversed(payload.messages):
         if message.role.lower().strip() == "user" and message.content.strip():
             return message
@@ -19,7 +17,7 @@ def _extract_latest_user_message(payload: ChatRequest) -> Optional[ChatMessage]:
 
 
 # Process incoming chat requests by routing them to the interaction agent runtime
-async def handle_chat_request(payload: ChatRequest) -> Union[PlainTextResponse, JSONResponse]:
+async def handle_chat_request(payload: ChatRequest) -> PlainTextResponse | JSONResponse:
     """Handle a chat request using the InteractionAgentRuntime."""
 
     # Extract user message
