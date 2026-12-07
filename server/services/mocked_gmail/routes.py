@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 from . import get_mock_gmail
 from .compose import html_for, with_signature
 from .inbox import (
-    UnknownFolder,
+    UnknownFolderError,
     folder_counts,
     is_user,
     list_folders,
@@ -222,7 +222,7 @@ def get_threads(
         box = _mailbox(mock, mailbox)
         try:
             folder_id = resolve_folder(box, folder)
-        except UnknownFolder:
+        except UnknownFolderError:
             raise HTTPException(status_code=404, detail=f"Unknown folder {folder} in {box.email}") from None
         threads = list_threads(mock, box, folder_id, q)
     start = (page - 1) * page_size

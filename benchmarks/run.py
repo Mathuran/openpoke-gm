@@ -26,6 +26,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from benchmarks import compat
 from benchmarks.harness import configure_env
 
 ALL_SUITES = [
@@ -167,7 +168,11 @@ async def execute(args: argparse.Namespace) -> int:
         stub.__enter__()
         os.environ["OPENROUTER_BASE_URL"] = stub.base_url
     from server.config import PROD_MODEL, get_settings
-    from server.openrouter_client.metering import BudgetExceeded
+
+    budget_exceeded = compat.load(
+        "server.openrouter_client.metering:BudgetExceededError",
+        "server.openrouter_client.metering:BudgetExceeded",
+    )
 
     settings = get_settings()
     if args.profile == "stub":
@@ -225,7 +230,7 @@ async def execute(args: argparse.Namespace) -> int:
                 print(f"[{name}] running...", file=sys.stderr, flush=True)
                 try:
                     results[name] = await SUITES[name](bench, dataclasses.replace(cfg, repeat=repeats(args)[name]))
-                except BudgetExceeded as exc:
+                except budget_exceeded as exc:
                     print(f"[{name}] stopped: {exc}", file=sys.stderr)
                     stopped.append(f"{name}: {exc}")
                     break

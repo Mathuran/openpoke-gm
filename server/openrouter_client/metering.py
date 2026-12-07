@@ -56,7 +56,7 @@ def purpose_of(module: str) -> str:
     return "other"
 
 
-class BudgetExceeded(RuntimeError):
+class BudgetExceededError(RuntimeError):
     """Raised when the configured spend cap has been passed."""
 
 
@@ -194,7 +194,7 @@ class Meter:
         if not self.enabled:
             return None
         if self.max_usd is not None and self.spent() > self.max_usd:
-            raise BudgetExceeded(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.spent():.2f})")
+            raise BudgetExceededError(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.spent():.2f})")
         messages = payload.get("messages") or []
         record = CallRecord(
             purpose=purpose_of(caller_module),
@@ -325,4 +325,4 @@ if os.getenv("OPENPOKE_LLM_TRACE"):
 else:
     METER.enable_default()
 
-__all__ = ["METER", "BudgetExceeded", "CallRecord", "Meter", "cap_messages", "purpose_of"]
+__all__ = ["METER", "BudgetExceededError", "CallRecord", "Meter", "cap_messages", "purpose_of"]

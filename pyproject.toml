@@ -63,7 +63,6 @@ ignore = [
     "B905",     # 15 zip() without strict=
     "RUF059",   # 13 unused unpacked variables
     "N812",     # 8 lowercase module aliases (fixed with the naming pass)
-    "N818",     # 5 exceptions without an Error suffix (fixed with the naming pass)
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -83,13 +82,11 @@ ignore = [
 "server/agents/execution_agent/tasks/search_email/system_prompt.py" = ["DTZ005"]
 "server/agents/execution_agent/tools/gmail.py" = ["PLR0913"]
 "server/agents/interaction_agent/runtime.py" = ["PLR0912", "TRY004"]
-"server/agents/interaction_agent/tools.py" = ["A004", "PLR0911"]
+"server/agents/interaction_agent/tools.py" = ["PLR0911"]
 "server/openrouter_client/metering.py" = ["PLW2901"]
 "server/services/activity.py" = ["C901", "PLR0912"]
-"server/services/conversation/core_memory.py" = ["A001"]
 "server/services/conversation/inbox.py" = ["ASYNC109"]
 "server/services/conversation/summarization/working_memory_log.py" = ["PERF401"]
-"server/services/conversation/test_core_memory.py" = ["A004"]
 "server/services/execution/directory.py" = ["PERF401", "PLW2901"]
 "server/services/execution/ranker.py" = ["PLW2901"]
 "server/services/gmail/client.py" = ["C901", "N806", "PERF403", "PLR0912"]

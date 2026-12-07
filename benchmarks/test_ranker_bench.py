@@ -316,7 +316,7 @@ def test_spend_cap_stops_the_run(fake_jev):
     original = ranker.JEV_SKIP_MIN_SCORE
     ranker.JEV_SKIP_MIN_SCORE = float("inf")
     try:
-        with meter.attach(), pytest.raises(rb.SpendCapReached):
+        with meter.attach(), pytest.raises(rb.SpendCapReachedError):
             asyncio.run(rb.evaluate_jev(records, queries, meter, max_usd=0.0003))  # three calls at $0.0001
     finally:
         ranker.JEV_SKIP_MIN_SCORE = original

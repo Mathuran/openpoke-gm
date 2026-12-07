@@ -27,6 +27,7 @@ from typing import Any
 
 import httpx
 
+from benchmarks import compat
 from benchmarks.human import HumanPacer
 
 _EVENTS: list[tuple[float, str, str]] = []  # (monotonic time, log tag, payload) for every conversation-log append
@@ -504,9 +505,12 @@ class Bench:
                 break
         if self.max_usd is not None and self.meter.spent() > self.max_usd:
             # The agents swallow the meter's own refusal, so stop the whole run here instead.
-            from server.openrouter_client.metering import BudgetExceeded
+            budget_exceeded = compat.load(
+                "server.openrouter_client.metering:BudgetExceededError",
+                "server.openrouter_client.metering:BudgetExceeded",
+            )
 
-            raise BudgetExceeded(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.meter.spent():.2f})")
+            raise budget_exceeded(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.meter.spent():.2f})")
         if runaway:
             self.use_exec(mode_before)
         turn = Turn(user=label, timed_out=timed_out, runaway=runaway)

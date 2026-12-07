@@ -16,7 +16,7 @@ from .models import Connection
 from .simulator import TOOLKIT_SLUG, MockGmail
 
 
-class FakeComposioNotFound(Exception):
+class MockComposioNotFoundError(Exception):
     pass
 
 
@@ -77,7 +77,7 @@ class FakeConnectedAccounts:
     def get(self, nanoid: str, **_: Any) -> FakeConnectedAccount:
         connection = self._mock.connection(nanoid)
         if connection is None:
-            raise FakeComposioNotFound(f"Connected account {nanoid} not found")
+            raise MockComposioNotFoundError(f"Connected account {nanoid} not found")
         return FakeConnectedAccount.from_connection(connection)
 
     def wait_for_connection(self, id: str, timeout: float | None = None, **_: Any) -> FakeConnectedAccount:  # noqa: A002
@@ -104,7 +104,7 @@ class FakeConnectedAccounts:
 
     def delete(self, nanoid: str, **_: Any) -> dict[str, Any]:
         if not self._mock.disconnect(nanoid):
-            raise FakeComposioNotFound(f"Connected account {nanoid} not found")
+            raise MockComposioNotFoundError(f"Connected account {nanoid} not found")
         return {"success": True}
 
 
@@ -131,4 +131,4 @@ class FakeComposio:
         self.client = _LowLevelClient(self.tools)
 
 
-__all__ = ["FakeComposio", "FakeComposioNotFound", "FakeConnectedAccount"]
+__all__ = ["FakeComposio", "FakeConnectedAccount", "MockComposioNotFoundError"]

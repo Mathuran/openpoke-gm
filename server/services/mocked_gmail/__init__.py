@@ -14,7 +14,7 @@ from ...config import Settings, get_settings
 from ...logging_config import logger
 from .clock import Clock, FrozenClock, SystemClock, parse_duration
 from .fake_composio import FakeComposio
-from .simulator import AuditEntry, MockGmail, MockGmailNotConnected
+from .simulator import AuditEntry, MockGmail, MockGmailNotConnectedError
 
 _LOCK = threading.Lock()
 _INSTANCE: MockGmail | None = None
@@ -68,7 +68,7 @@ __all__ = [
     "FakeComposio",
     "FrozenClock",
     "MockGmail",
-    "MockGmailNotConnected",
+    "MockGmailNotConnectedError",
     "SystemClock",
     "build_mock_gmail",
     "get_mock_gmail",

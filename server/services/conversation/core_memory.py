@@ -40,7 +40,7 @@ IDENTITY_CONTRADICTION_P = 0.7
 IdentityCheck = Callable[[str, str], float | None]
 
 
-class MemoryError(ValueError):
+class MemoryEditError(ValueError):
     """Rejected memory edit (bad section/op, over cap, text not found)."""
 
 
@@ -160,14 +160,14 @@ class CoreMemory:
     def update(self, section: str, op: str, text: str, reason: str) -> str:
         """Apply one edit. ``replace`` takes ``old => new``; ``remove`` takes the text to drop."""
         if section not in SECTIONS:
-            raise MemoryError(f"section must be one of {sorted(SECTIONS)}")
+            raise MemoryEditError(f"section must be one of {sorted(SECTIONS)}")
         if op not in OPS:
-            raise MemoryError(f"op must be one of {list(OPS)}")
+            raise MemoryEditError(f"op must be one of {list(OPS)}")
         text = (text or "").strip()
         if not text:
-            raise MemoryError("text is required")
+            raise MemoryEditError("text is required")
         if not (reason or "").strip():
-            raise MemoryError("reason is required")
+            raise MemoryEditError("reason is required")
         with self._lock:
             current = self._sections[section]
             if op == "add":
@@ -175,17 +175,17 @@ class CoreMemory:
                 new = f"{current}\n{line}".strip()
             elif op == "replace":
                 if "=>" not in text:
-                    raise MemoryError("replace text must be 'old text => new text'")
+                    raise MemoryEditError("replace text must be 'old text => new text'")
                 old, repl = (s.strip() for s in text.split("=>", 1))
                 if not old or old not in current:
-                    raise MemoryError("old text not found in section")
+                    raise MemoryEditError("old text not found in section")
                 new = current.replace(old, repl, 1)
             else:
                 if text not in current:
-                    raise MemoryError("text not found in section")
+                    raise MemoryEditError("text not found in section")
                 new = "\n".join(l for l in current.replace(text, "", 1).splitlines() if l.strip() not in ("", "-"))
             if len(new.encode("utf-8")) > CAPS[section]:
-                raise MemoryError(
+                raise MemoryEditError(
                     f"{SECTIONS[section]} would exceed {CAPS[section]} bytes; remove or replace something first"
                 )
             entry = {
@@ -201,7 +201,7 @@ class CoreMemory:
                 if p is not None and p >= IDENTITY_CONTRADICTION_P:
                     entry["outcome"] = "rolled_back"
                     self._log(entry)
-                    raise MemoryError(
+                    raise MemoryEditError(
                         "identity edit rolled back: it contradicts your anchor identity "
                         f"(P={p:.2f}). You can refine how you express your identity, not reverse it."
                     )

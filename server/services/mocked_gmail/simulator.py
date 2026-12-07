@@ -38,7 +38,7 @@ from .tools import HANDLERS, ToolContext, ToolError, check_user_id, contact_from
 TOOLKIT_SLUG = "gmail"
 
 
-class MockGmailNotConnected(RuntimeError):
+class MockGmailNotConnectedError(RuntimeError):
     """Raised like the Composio SDK does when a user has no active Gmail connection."""
 
 
@@ -241,7 +241,9 @@ class MockGmail:
     def mailbox_for_user(self, user_id: str) -> Mailbox:
         connection = self._auto_connection(user_id)
         if connection is None:
-            raise MockGmailNotConnected(f"No connected account found for user ID {user_id} for toolkit {TOOLKIT_SLUG}")
+            raise MockGmailNotConnectedError(
+                f"No connected account found for user ID {user_id} for toolkit {TOOLKIT_SLUG}"
+            )
         return self.mailbox(connection.mailbox_email)
 
     # ------------------------------------------------------------------
@@ -629,4 +631,4 @@ class MockGmail:
         self.mark(reminder, read=True)
 
 
-__all__ = ["AuditEntry", "MockGmail", "MockGmailNotConnected"]
+__all__ = ["AuditEntry", "MockGmail", "MockGmailNotConnectedError"]

@@ -211,11 +211,11 @@ async def find_agents(query: str) -> ToolResult:
 
 def update_memory(section: str, op: str, text: str, reason: str) -> ToolResult:
     """Apply one audited edit to the talker's core memory."""
-    from ...services.conversation.core_memory import MemoryError, get_core_memory
+    from ...services.conversation.core_memory import MemoryEditError, get_core_memory
 
     try:
         content = get_core_memory().update(section, op, text, reason)
-    except MemoryError as exc:
+    except MemoryEditError as exc:
         return ToolResult(success=False, payload={"error": str(exc)})
     return ToolResult(success=True, payload={"section": section, "content": content})
 

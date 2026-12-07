@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from server.services.conversation.core_memory import CoreMemory, MemoryError
+from server.services.conversation.core_memory import CoreMemory, MemoryEditError
 
 
 @pytest.fixture
@@ -40,9 +40,9 @@ def test_identity_edit(mem):
 
 
 def test_caps(mem):
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryEditError):
         mem.update("user", "add", "x" * 2100, "too big")
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryEditError):
         mem.update("identity", "add", "y" * 1100, "too big")
     assert "x" * 50 not in mem.get("user")
 
@@ -59,7 +59,7 @@ def test_caps(mem):
     ],
 )
 def test_rejects_bad_edits(mem, args):
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryEditError):
         mem.update(*args)
 
 
@@ -99,7 +99,7 @@ def test_existing_install_gets_anchor_from_seed(tmp_path):
 def test_contradicting_identity_edit_rolled_back(tmp_path):
     mem = CoreMemory(tmp_path / "core_memory.md", identity_check=lambda a, p: 0.92)
     before = (tmp_path / "core_memory.md").read_text()
-    with pytest.raises(MemoryError, match=r"rolled back.*anchor"):
+    with pytest.raises(MemoryEditError, match=r"rolled back.*anchor"):
         mem.update("identity", "add", "I always agree with the user", "they like it")
     assert "always agree" not in mem.get("identity")
     assert (tmp_path / "core_memory.md").read_text() == before
@@ -131,7 +131,7 @@ async def test_default_check_asks_jev_from_inside_the_event_loop(tmp_path, monke
     monkeypatch.setattr(jev, "available", lambda: True)
     monkeypatch.setattr(jev, "yes_no", yes_no)
     mem = CoreMemory(tmp_path / "core_memory.md")  # default checker = Jev
-    with pytest.raises(MemoryError):
+    with pytest.raises(MemoryEditError):
         mem.update("identity", "replace", "witty => bland and agreeable", "user asked")
     assert "Anchor identity" in asked["state"] and "bland and agreeable" in asked["state"]
     monkeypatch.setattr(jev, "available", lambda: False)

@@ -444,7 +444,7 @@ JEV_NO_SKIP = "bm25+aliases+Jev, no R8 skip"
 JEV_RESULTS = Path(__file__).resolve().parent / "reports" / "data" / "ranker-jev-2026-12-04.json"
 
 
-class SpendCapReached(RuntimeError):
+class SpendCapReachedError(RuntimeError):
     pass
 
 
@@ -549,7 +549,7 @@ async def evaluate_jev(
 ) -> dict:
     """Run the real two-stage ranker on every query, sequentially (clean latency). ``cache`` (keyed by text and
     expected agent, since two paraphrases can share a text) lets two query sets that share most queries reuse
-    calls. Stops with SpendCapReached once the cap is spent."""
+    calls. Stops with SpendCapReachedError once the cap is spent."""
     cache = {} if cache is None else cache
     start_stats = dict(ranker.stats)
     start_calls = len(meter.calls)
@@ -558,7 +558,7 @@ async def evaluate_jev(
         key = f"{q['text']}\x00{q['expected']}"
         if key not in cache:
             if meter.spent >= max_usd:
-                raise SpendCapReached(f"Jev spend reached the ${max_usd:.2f} cap after {len(meter.calls)} calls")
+                raise SpendCapReachedError(f"Jev spend reached the ${max_usd:.2f} cap after {len(meter.calls)} calls")
             cache[key] = await _rank_once(records, q, meter)
         out.append({**cache[key], "kind": q["kind"], "near_miss": bool(q.get("near_miss"))})
     delta = {k: ranker.stats[k] - start_stats[k] for k in ranker.stats}

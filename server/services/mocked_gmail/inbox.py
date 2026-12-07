@@ -33,7 +33,7 @@ SYSTEM_FOLDERS: list[tuple[str, str]] = [
 _HIDDEN = ("SPAM", "TRASH")
 
 
-class UnknownFolder(KeyError):
+class UnknownFolderError(KeyError):
     pass
 
 
@@ -53,7 +53,7 @@ def resolve_folder(box: Mailbox, folder: str) -> str:
     for label in box.labels.values():
         if label.type == "user" and label.name.lower() == wanted.lower():
             return label.id
-    raise UnknownFolder(folder)
+    raise UnknownFolderError(folder)
 
 
 def in_folder(message: Message, folder: str) -> bool:
@@ -267,7 +267,7 @@ def user_forward(mock: MockGmail, target: Message, *, to: Sequence[str], body: s
 
 __all__ = [
     "SYSTEM_FOLDERS",
-    "UnknownFolder",
+    "UnknownFolderError",
     "folder_counts",
     "in_folder",
     "is_user",
