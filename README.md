@@ -1,14 +1,17 @@
+
+
+
 # OpenPoke 🌴
 
 A chat assistant for your email and reminders. You talk to one assistant, and it hands the real work to background agents. It is a simplified, open-source take on [Interaction Company’s](https://interaction.co/about) [Poke](https://poke.com/).
 
-This fork of [OpenPoke](https://github.com/shlokkhemani/OpenPoke) tackles **agent overload**: staying useful as background work and history pile up.
+This fork of [OpenPoke](https://github.com/shlokkhemani/OpenPoke) that tackles agent overload and other design issue.
 
 [Design](DESIGN.md) · [Benchmarks](BENCHMARK.md)
 
 ## Demo
 
-![Sending a saved draft: the chat, the avatar acting out the work, and the test panel logging each step](docs/avatar/avatar-demo.gif)
+https://github.com/user-attachments/assets/a49930a6-0bee-483f-99ff-7127900b1348
 
 | The chat, the avatar and the test panel | It saves a draft and asks before sending |
 |---|---|
