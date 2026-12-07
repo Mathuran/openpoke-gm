@@ -50,3 +50,6 @@ server/plans/
 
 # Benchmark output
 benchmarks/results/
+
+# uv writes this when run without --no-sync in a repo that has no [project] table; the floor is pinned in pyproject.toml
+uv.lock

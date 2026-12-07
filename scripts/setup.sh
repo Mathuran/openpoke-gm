@@ -83,8 +83,12 @@ mkdir -p benchmarks/results  # gitignored; paid runs write here
 
 # Fail now, not an hour later: the tests must import and be collectable, and the benchmark CLI must start.
 log "Verifying test and benchmark infrastructure"
-.venv/bin/python -m pytest --collect-only -q >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest --collect-only -q)"
-.venv/bin/python -m benchmarks.run plan >/dev/null || die "benchmarks.run plan failed"
+# Importing the server builds its stores and runs the start-up migration, so do it against a throwaway data
+# directory, never the real server/data (which may hold reminders or mail state).
+verify_dir="$(mktemp -d)"
+trap 'rm -rf "$verify_dir"' EXIT
+OPENPOKE_DATA_DIR="$verify_dir" .venv/bin/python -m pytest --collect-only -q >/dev/null || die "test collection failed (run: .venv/bin/python -m pytest --collect-only -q)"
+OPENPOKE_DATA_DIR="$verify_dir" .venv/bin/python -m benchmarks.run plan >/dev/null || die "benchmarks.run plan failed"
 
 log "Setup complete."
 if [ "${#missing[@]}" -gt 0 ]; then

@@ -12,7 +12,7 @@ Python and web code is checked by `./scripts/lint.sh` (ruff lint and format, myp
 - The ratchet baselines (`per-file-ignores` below "Ratchet baseline" and the `[[tool.mypy.overrides]]` modules in `pyproject.toml`, `--max-warnings` in `web/package.json`) are existing debt: when you touch a listed file, fix its findings and delete its entry. Never add entries or raise the number.
 - Format commits are listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`; GitHub reads it).
 - Python 3.12 is the floor (PEP 701 f-strings), line length 120.
-- **Names follow `docs/NAMING.md`**: one convention (section A) and one ontology, one word per concept (section B). `scripts/check_vocab.py` rejects the retired terms listed in section B; `scripts/check_naming.py` checks verbs and accessors, test doubles and env vars. Use the canonical term; a line that must keep an old one (a frozen payload, a Gmail label) says why with `# vocab: allow Vn (reason)`. The vocabulary baseline (`scripts/vocab_baseline.json`) is a ratchet like the others: when you touch a listed file, fix its findings; never raise a count.
+- **Names follow `docs/NAMING.md`**: one convention (section A) and one ontology, one word per concept (section B). `scripts/check_vocab.py` rejects the retired terms in section B that have a rule number; `scripts/check_naming.py` checks verbs and accessors, test doubles and env vars. Use the canonical term; a line that must keep an old one (a frozen payload, a Gmail label) says why with `# vocab: allow Vn (reason)`. The vocabulary baseline (`scripts/vocab_baseline.json`) is a ratchet like the others: when you touch a listed file, fix its findings; never raise a count.
 
 ## Benchmarks: spend money last
 
@@ -20,7 +20,7 @@ Python and web code is checked by `./scripts/lint.sh` (ruff lint and format, myp
 
 | Step | Command | Cost | Use it for |
 |---|---|---|---|
-| 1. Offline | `./scripts/check.sh` (all tests in parallel, including an end-to-end stub benchmark; about 1 min). Before a paid run add `--full` (also runs the default-size stub profile; about 3 more min) | $0 | Any change to the harness, scenarios, detectors or reports. Always do this first. |
+| 1. Offline | `./scripts/check.sh` (all tests in parallel, including an end-to-end stub benchmark; about 3 min). Before a paid run add `--full` (also runs the default-size stub profile; about 3 more min) | $0 | Any change to the harness, scenarios, detectors or reports. Always do this first. |
 | 2. Plan | `python -m benchmarks.run plan` | $0 | Estimated calls, time and cost before a paid run; flags redundant scenarios. |
 | 3. Haiku | `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2` | about $0.50 a full run | The default for every real run: checking a scorer fix, trying an OpenPoke change, regression checks. |
 | 4. Sonnet | see "Sonnet runs" | about $8 to $12 for the whole slice | **Only** the final benchmark of the improved OpenPoke, compared with the baseline. Never for debugging or iteration. |

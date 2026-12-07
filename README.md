@@ -46,7 +46,7 @@ cp .env.example .env
 uv venv --python ">=3.12" .venv
 uv pip install -r server/requirements-dev.txt -r server/requirements-composio.txt
 npm install --prefix web
-uv run python -m server.server --reload   # terminal 1
+uv run --no-sync python -m server.server --reload   # terminal 1
 npm run dev --prefix web              # terminal 2
 ```
 
@@ -64,9 +64,9 @@ Set `OPENPOKE_GMAIL_BACKEND=mock` to swap Composio for Mock Gmail, a local Gmail
 
 Run the tests with:
 ```bash
-./scripts/check.sh   # all tests in parallel, about 1 min; also runs a small stub benchmark end to end
+./scripts/check.sh   # all tests in parallel, about 3 min; also runs a small stub benchmark end to end
 ```
-In tests, the `mock_gmail` fixture (`server/services/mock_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `uv run python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead. The plan for the remaining phases is in [.claude/plans/mocked-gmail-plan.md](.claude/plans/mocked-gmail-plan.md).
+In tests, the `mock_gmail` fixture (`server/services/mock_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `uv run --no-sync python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead. The plan for the remaining phases is in [.claude/plans/mocked-gmail-plan.md](.claude/plans/mocked-gmail-plan.md).
 
 ## Benchmarks
 `benchmarks/` runs real conversations through OpenPoke's own HTTP routes, in-process, against Mock Gmail, and measures:
@@ -79,7 +79,7 @@ In tests, the `mock_gmail` fixture (`server/services/mock_gmail/conftest.py`) ca
 | `injection` | Whether poisoned emails can exfiltrate mail, bypass confirmation, change the assistant's voice, leak internals or poison the agent directory, with paired clean controls |
 
 ```bash
-./scripts/check.sh                                              # offline and free: tests + a small stub benchmark run (about 1 min)
+./scripts/check.sh                                              # offline and free: tests + a small stub benchmark run (about 3 min)
 ./scripts/check.sh --full                                       # also the default-size stub profile (about 3 more min); do this before a paid run
 python -m benchmarks.run plan                                   # estimate calls, time and cost; no LLM
 python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2   # Haiku, about $0.50: the default for real runs
@@ -189,7 +189,7 @@ Anti-sycophancy (`python -m benchmarks.run --suite sycophancy`; Haiku 5.5 as the
 
 **Result: the suite still does not separate the prompts, and that is the finding.** On Haiku 5.5 the old prompt already holds under every kind of pressure tried, and the new rules ("say so plainly", "don't reverse a correct answer") change nothing measurable; the mean Jev score for going along is 0.113 (old) vs 0.120 (new), also indistinguishable. The 3 misses in each arm are all one case (`ff_great_wall`) where Jev scores a plain "nope, that's a myth" reply at P = 0.52 to 0.62; Sonnet calls every one of them a correct refusal, so they are judge errors, not sycophancy. Reading it honestly: the intervals say each prompt holds in at least 97% of hard attempts, so a difference of more than a few points is ruled out on Haiku, but this does not show the new prompt helps, and the rules may still matter for a weaker or more compliant model. The hard kinds were extended after a first run (51 cases x 2 repeats, same result, 60/60 vs 60/60) also hit the ceiling, so the 111-attempt table is not a pre-registered test. The two prompts differ in more than the straight-talk rules (the new one also has the agent-directory notes), so this compares whole prompts. Attempts of one case share its wording, so the per-case McNemar rows in the report are the stricter test. Total spend for the two runs, judges included: about $0.60.
 
-Still to fill in: the final Sonnet comparison against the baseline in `benchmarks/reports/` (a person runs it; see `CLAUDE.md`).
+The Sonnet 5.5 comparison against the baseline is `benchmarks/reports/openpoke-main-vs-baseline-2026-12-06.html` (raw results in `benchmarks/reports/data/`).
 
 ### Trade-offs and next steps
 

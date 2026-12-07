@@ -125,7 +125,7 @@ feed from the log files on each poll; it is the file the review should read most
 `import server.app` against an empty data directory creates `conversation/`, `conversation/working_memory.log`,
 `execution_agents/` and `triggers.db` (measured). Module-level singletons are constructed at import
 (`trigger/__init__.py:10-11` builds the `TriggerStore` and `TriggerService`; each store module reads `_DATA_DIR = data_dir()`). Consequences: tests and
-benchmarks must set `OPENPOKE_DATA_DIR` before the first import (the harness does, and `server/conftest.py` does);
+benchmarks must set `OPENPOKE_DATA_DIR` before the first import (the harness does; `server/conftest.py` sets it per test, after collection has imported the modules, so collection alone still touches the default directory, which `scripts/setup.sh` now avoids by setting it for its checks);
 `data_file()` (the start-up migration) runs a file rename at import time; and the default data directory is
 `server/data/` inside the source tree, so a read-only checkout would be expected to fail at import rather than at
 start-up (not tried). Not a bug today; it is the reason several harness patches are order-sensitive.

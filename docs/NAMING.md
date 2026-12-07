@@ -79,16 +79,16 @@ One canonical term per concept. "Forbidden" terms are checked by `scripts/check_
 | Concept | Canonical term | Persona and UI copy | Forbidden in code, docs and prompts | Rule |
 |---|---|---|---|---|
 | The product / the persona | product **OpenPoke**; **Poke** only in prompt voice, the UI title and README attribution; code says `assistant` | "OpenPoke" | `poke_` as an identifier, file or tag prefix | V1 |
-| The LLM that talks to the user | **interaction agent** (`interaction_agent/`) | "interaction agent" in the QA UI | talker, orchestrator | V2 |
-| The LLM worker | **execution agent** (`execution_agent/`). Bare "agent" in LLM-facing text means an execution agent | the persona says what it is doing | sub-agent, worker (except `search_email`'s helper, which is a *helper*) | V3 |
+| The LLM that talks to the user | **interaction agent** (`interaction_agent/`) | "interaction agent" in the QA UI | talker (checked); orchestrator (guidance only) | V2 |
+| The LLM worker | **execution agent** (`execution_agent/`). Bare "agent" in LLM-facing text means an execution agent | the persona says what it is doing | sub-agent (checked); worker (guidance only; except `search_email`'s helper, which is a *helper*) | V3 |
 | What wakes the interaction agent | **`InboundEvent`**, one field **`kind`** ∈ `user`, `execution`, `trigger`, `watcher`, `heartbeat` | | `source`, `event_kind`, `wake` for this field; the activity-feed row field `source` is `stream` | V4 |
 | The queue of events | **event queue** (`EventQueue`, `event_queue.py`) | | `Inbox`, `get_inbox`, "mock inbox", "fake inbox" | V5 |
 | The Gmail account's mail | **mailbox**; "inbox" only for Gmail's `INBOX` label or folder | tab "Mail" | the QA tab or any queue called inbox | V5 |
 | An agent's identity card, the set of them, the visible subset | **agent card**, **agent directory** (`directory.py`), **working set** (`working_set`) | "Agents" | roster, `active_agents` as a concept | V6 |
-| Turn and batch | **turn** = one interaction-agent run; **batch** = one execution-agent batch only (the queue and summarizer say `events` and `chunk`) | | `batch` anywhere else | V7 |
-| Memory and records | `conversation_log`, `working_memory`, `core_memory`; **summary** = the rolling conversation summary only; `log`, `trace`, `audit` each keep one meaning | "Core memory" | journal, "summarisation" | V8 |
+| Turn and batch | **turn** = one interaction-agent run; **batch** = one execution-agent batch only (the queue and summarizer say `events` and `chunk`) | | `batch` anywhere else (guidance only: no rule checks it) | — |
+| Memory and records | `conversation_log`, `working_memory`, `core_memory`; **summary** = the rolling conversation summary only; `log`, `trace`, `audit` each keep one meaning | "Core memory" | journal (checked); "summarisation" (guidance only) | V8 |
 | A scheduled instruction | **trigger** (code), field `next_fire_at`; **reminder** only in persona and tool-description copy | "reminder" | `next_trigger`, "schedule" as a noun for the object | V9 |
-| The mail poller | **important email watcher** (`important_email_watcher.py`), outputs `alert`, `urgent`, `held` | "important email" | monitor, "importance watcher" | V10 |
+| The mail poller | **important email watcher** (`important_email_watcher.py`), outputs `alert`, `urgent`, `held` | "important email" | "importance watcher" (checked); monitor (guidance only) | V10 |
 | The Gmail stand-in | **mock Gmail** (`mock_gmail/`), `MockComposio`, **correspondent** (an outside sender), `service.py` | "Gmail: Composio / Mock" | `mocked_gmail`, `FakeComposio`, `persona` in mock code, `simulator` | V11 |
 | The assistant's voice | **personality** (the benchmark suite, the memory heading `Personality`) | | | |
 | Data shapes vs LLMs | "model" = an LLM; shapes are `schemas`, persisted rows `records` | | `server/models/`, `models.py` for shapes | V12 |
@@ -183,9 +183,11 @@ Environment variables are documented here because `.env.example` is protected fr
 
 ## E. How it is enforced
 
-- ruff `N`, `A001`/`A004` (builtin shadowing), `N818` (exceptions end in `Error`), `INP001`, `N999`; ESLint
-  `@typescript-eslint/naming-convention`.
-- `scripts/check_vocab.py`: forbidden terms from section B over `git ls-files` minus section D. Prints
+- ruff `N`, `A001`/`A004` (builtin shadowing), `N818` (exceptions end in `Error`), `INP001`, `N999`. The TypeScript
+  conventions in section A are guidance: ESLint does not check names yet (no `@typescript-eslint/naming-convention`
+  rule), only `consistent-type-definitions` and the other rules in `web/.eslintrc.json`.
+- `scripts/check_vocab.py`: the forbidden terms from section B that have a rule number (V1 to V6 and V8 to V12; a term
+  marked "guidance only" has none) over `git ls-files` minus section D. Prints
   `file:line rule -> canonical`. A line may opt out with `# vocab: allow V5` (or `// vocab: allow V5`), with a reason.
 - `scripts/check_naming.py`: AST checks for the verb, suffix and test-double rules in section A.
 - Safety nets for renames: `server/test_golden_llm_text.py` (everything the LLMs are shown, byte-identical across code

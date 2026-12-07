@@ -6,7 +6,6 @@ Scans the tracked text files (minus the legacy list in section D) for retired te
 
 A line may opt out with ``vocab: allow V5 <reason>`` in a comment. Existing debt is frozen in
 ``scripts/vocab_baseline.json`` (rule -> file -> count): a count may go down, never up, and a new file may not appear.
-Rules marked ``wire`` name things the models read; they stay in the baseline until the wire-layer rename lands.
 
     python scripts/check_vocab.py                  # check
     python scripts/check_vocab.py --write-baseline # lower the baseline to today's counts (refuses to raise it)
