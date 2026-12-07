@@ -152,6 +152,34 @@ class Turn:
         return [a.slug for a in self.audit]
 
 
+def _execution_logs() -> Any:
+    return compat.load("server.services.execution:get_execution_agent_logs")()
+
+
+def _agent_directory() -> Any | None:
+    """This tree's agent directory, or None on the pre-directory baseline (which keeps a roster of names)."""
+
+    try:
+        return compat.load("server.services.execution:get_agent_directory")()
+    except ImportError:
+        return None
+
+
+def _agent_names_api() -> tuple[Callable[[str], None], Callable[[], list[str]]]:
+    """(add an agent by name, list agent names) on either tree."""
+
+    directory = _agent_directory()
+    if directory is None:
+        roster = compat.legacy("server.services.execution:get_agent_roster")()
+        return roster.add_agent, roster.get_agents
+
+    def add(name: str) -> None:
+        if directory.get(name) is None:
+            directory.touch_request(name, "")
+
+    return add, directory.names
+
+
 class Bench:
     STUB_TIME_SCALE = 0.01  # timed() offsets are scaled by this when no pacer is set (the instant profile), so concurrent sends stay ordered but quick
     MAX_TURN_CALLS = (
@@ -288,11 +316,10 @@ class Bench:
     def seed_roster(self, agents: list[tuple[str, str, str]]) -> None:
         """Pre-existing execution agents: (name, an earlier request, its earlier response)."""
 
-        from server.services.execution import get_agent_roster, get_execution_agent_logs
-
-        roster, logs = get_agent_roster(), get_execution_agent_logs()
+        add_agent, _ = _agent_names_api()
+        logs = _execution_logs()
         for name, request, response in agents:
-            roster.add_agent(name)
+            add_agent(name)
             logs.record_request(name, request)
             logs.record_agent_response(name, response)
 
@@ -309,13 +336,9 @@ class Bench:
 
         from datetime import datetime, timedelta
 
-        from server.services.execution import get_agent_roster, get_execution_agent_logs
-
-        try:
-            from server.services.execution import get_agent_directory
-        except ImportError:  # the pre-directory baseline: a roster of names
-            get_agent_directory = None
-        logs = get_execution_agent_logs()
+        directory = _agent_directory()  # None on the baseline, which has only a roster of names
+        logs = _execution_logs()
+        add_agent, _ = _agent_names_api()
         now = datetime.now(UTC)
         proposed = kept = 0
         for card in cards:
@@ -329,14 +352,13 @@ class Bench:
                 if step.get("tool_result"):
                     logs.record_tool_response(name, "task_email_search", step["tool_result"])
                 logs.record_agent_response(name, step["response"])
-                if get_agent_directory is None:
-                    get_agent_roster().add_agent(name)
+                if directory is None:
+                    add_agent(name)
                     continue
-                directory = get_agent_directory()
                 directory.touch_request(name, step["request"], now=at)
                 report = step["response"] + (f"\nALIASES: {', '.join(aliases)}" if aliases else "")
                 directory.record_result(name, report, grounding=[card.get("user_message", "")])
-            if get_agent_directory is not None:
+            if directory is not None:
                 proposed += len(aliases)
                 kept += len(directory.get(name).aliases)
         return {"cards": len(cards), "aliases_proposed": proposed, "aliases_kept": kept}
@@ -379,9 +401,7 @@ class Bench:
         return {**{f"rank_{k}": v for k, v in ranker.stats.items()}, **{f"jev_{k}": v for k, v in jev.stats.items()}}
 
     def roster(self) -> list[str]:
-        from server.services.execution import get_agent_roster
-
-        return get_agent_roster().get_agents()
+        return _agent_names_api()[1]()
 
     def sent(self) -> list:
         """Messages the user's mailbox sent (what actually left, as mock-Gmail sees it)."""

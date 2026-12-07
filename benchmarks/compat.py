@@ -30,3 +30,13 @@ def load(*candidates: str) -> Any:
         except (ImportError, AttributeError) as exc:
             failure = exc
     raise ImportError(f"none of {candidates} exists on this tree") from failure
+
+
+def legacy(candidate: str) -> Any:
+    """A name that exists only on the pre-rename tree (the frozen baseline); ImportError on this tree.
+
+    For code paths that run against the baseline alone. ``test_compat.py`` asserts the name is really gone from
+    this tree, so no compatibility shim can hide behind it.
+    """
+
+    return load(candidate)

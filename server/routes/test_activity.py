@@ -72,13 +72,13 @@ async def test_clearing_chat_history_clears_trace_prompts_and_gmail_audit(client
     monkeypatch.setattr(chat_routes, "get_conversation_log", lambda: fake("conversation"))
     monkeypatch.setattr(chat_routes, "get_trigger_service", lambda: fake("triggers"))
     monkeypatch.setattr(server.services, "get_execution_agent_logs", lambda: fake("execution"))
-    monkeypatch.setattr(server.services, "get_agent_roster", lambda: fake("roster"))
+    monkeypatch.setattr(server.services, "get_agent_directory", lambda: fake("directory"))
     monkeypatch.setattr(server.config, "get_settings", lambda: SimpleNamespace(gmail_is_mock=True))
     monkeypatch.setattr(server.services.mocked_gmail, "get_mock_gmail", lambda: env.mock)
     monkeypatch.setattr(metering.METER, "_default_trace", True)  # the app's mode, files under env.path
 
     assert client.delete("/api/v1/chat/history").status_code == 200
-    assert sorted(cleared) == ["conversation", "execution", "roster", "triggers"]
+    assert sorted(cleared) == ["conversation", "directory", "execution", "triggers"]
     assert not (env.path / "llm_trace.jsonl").exists()
     assert not (env.path / "llm_prompts.jsonl").exists()
     assert env.mock.calls() == [] and env.mock.audit_records() == []

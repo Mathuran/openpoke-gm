@@ -8,7 +8,7 @@ from .conversation import (
     schedule_summarization,
 )
 from .conversation.chat_handler import handle_chat_request
-from .execution import AgentRoster, ExecutionAgentLogStore, get_agent_roster, get_execution_agent_logs
+from .execution import ExecutionAgentLogStore, get_agent_directory, get_execution_agent_logs
 from .gmail import (
     GmailSeenStore,
     ImportantEmailWatcher,
@@ -25,7 +25,6 @@ from .trigger_scheduler import get_trigger_scheduler
 from .triggers import get_trigger_service
 
 __all__ = [
-    "AgentRoster",
     "ConversationLog",
     "ExecutionAgentLogStore",
     "GmailSeenStore",
@@ -37,7 +36,7 @@ __all__ = [
     "execute_gmail_tool",
     "fetch_status",
     "get_active_gmail_user_id",
-    "get_agent_roster",
+    "get_agent_directory",
     "get_conversation_log",
     "get_execution_agent_logs",
     "get_important_email_watcher",

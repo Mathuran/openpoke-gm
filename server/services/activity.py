@@ -159,7 +159,7 @@ def default_sources() -> ActivitySources:
     from ..openrouter_client.metering import METER, TRACE_FILE
     from ..utils.timezones import resolve_user_timezone
     from .conversation.log import get_conversation_log
-    from .execution import get_agent_directory, get_agent_roster, get_execution_agent_logs
+    from .execution import get_agent_directory, get_execution_agent_logs
     from .triggers import get_trigger_service
 
     mock = None
@@ -175,10 +175,6 @@ def default_sources() -> ActivitySources:
         names: list[str] = []
         try:
             names.extend(card.name for card in get_agent_directory().all())
-        except Exception:  # pragma: no cover - defensive
-            pass
-        try:
-            names.extend(get_agent_roster().get_agents())
         except Exception:  # pragma: no cover - defensive
             pass
         return names
