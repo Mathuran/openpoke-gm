@@ -255,7 +255,8 @@ def history_set() -> tuple[list[dict], list[dict]]:
     return data["cards"], data["queries"]
 
 
-HARD_FIXTURE = Path(__file__).parent / "fixtures" / "hard_routing.json"
+# Recorded from real runs (model text, kept verbatim), so it lives with the other raw run data.
+HARD_FIXTURE = Path(__file__).parent / "reports" / "data" / "hard-routing-fixture-2026-12-07.json"
 
 
 def hard_set(path: str | None = None) -> dict:
