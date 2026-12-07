@@ -47,6 +47,8 @@ python -m benchmarks.run combine <run1>/results.json:scale <run2>/results.json:w
 
 Validate every run before trusting it: no `INVALID` or `INCOMPLETE` banner, 0 failed LLM calls. If a run is invalid, stop and report; do not re-run automatically.
 
+`benchmarks/guard.py` (applied to both trees by the harness) caps every call at 4096 output tokens, waits out HTTP 402 `in_flight_budget_exhausted`, and stops a run once more than 10% of its calls fail (it ends `INCOMPLETE` instead of paying for a bad run). The cap matters because OpenPoke sends no `max_tokens`, so OpenRouter reserves Sonnet's full 128k-token output ($1.28) for every request in flight: about 17 concurrent requests exhaust a $22 balance, however little the calls really cost. A reply that hits the cap is counted as a failed call, so it cannot skew a run quietly.
+
 ### Checking and managing credits
 
 ```bash
