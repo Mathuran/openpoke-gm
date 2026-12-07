@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
 
-from ..config import get_settings
 from ..services.avatar import event_stream, get_avatar_bus
 
 router = APIRouter(prefix="/avatar", tags=["avatar"])
@@ -21,7 +20,6 @@ async def avatar_events(
         get_avatar_bus(),
         after=after if after is not None else last_event_id,
         is_disconnected=request.is_disconnected,
-        mock=get_settings().avatar_mock,
     )
     return StreamingResponse(
         stream,

@@ -386,32 +386,6 @@
     var torso = shadowed(new T.Mesh(tg, SHIRT));
     torso.position.set(0, 2.0, 0);
     body.add(torso);
-    var palm = new T.Mesh(
-      new T.PlaneGeometry(0.95, 0.95),
-      new T.MeshStandardMaterial({
-        map: decal(256, 256, function (g) {
-          g.lineCap = 'round';
-          g.strokeStyle = '#8a5a2b';
-          g.lineWidth = 22;
-          g.beginPath();
-          g.moveTo(128, 232);
-          g.quadraticCurveTo(150, 170, 120, 110);
-          g.stroke();
-          g.fillStyle = '#5bd96b';
-          [
-            ['M120 110Q60 66 22 112Q70 92 120 110Z'],
-            ['M120 110Q182 66 226 112Q176 92 120 110Z'],
-            ['M120 110Q96 40 150 14Q150 70 120 110Z'],
-          ].forEach(function (p) {
-            g.fill(new Path2D(p[0]));
-          });
-        }),
-        transparent: true,
-        roughness: 0.35,
-      }),
-    );
-    palm.position.set(0, 2.0, 0.46);
-    body.add(palm);
     var neck = rbox(0.44, 0.22, 0.44, 0.08, 0.04, YEL2);
     neck.position.set(0, 2.68, 0);
     body.add(neck);

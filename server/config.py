@@ -119,10 +119,6 @@ class Settings(BaseModel):
         default=env("OPENPOKE_MOCK_GMAIL_PUBLIC_URL", legacy="MOCK_GMAIL_PUBLIC_URL") or None
     )
 
-    # Avatar: OPENPOKE_AVATAR_MOCK=1 streams a scripted demo of background work, for developing the UI
-    # without running any agent.
-    avatar_mock: bool = Field(default=os.getenv("OPENPOKE_AVATAR_MOCK", "0") == "1")
-
     # HTTP behaviour
     cors_allow_origins_raw: str = Field(default=os.getenv("OPENPOKE_CORS_ALLOW_ORIGINS", "*"))
     enable_docs: bool = Field(default=os.getenv("OPENPOKE_ENABLE_DOCS", "1") != "0")

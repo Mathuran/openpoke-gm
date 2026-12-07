@@ -7,6 +7,8 @@ export type ToolCategory = 'search' | 'read' | 'write' | 'other';
 
 // Tool names are matched by their words, so a new Gmail tool lands in a sensible pose without an edit.
 // Order matters: drafting and sending win over lookup words ("reply_to_thread" mentions a thread).
+// Draft, reply and forward tools show 'writing'; the server never sends text_delta (replying to the
+// user is not animated), so 'writing' only ever comes from these tools.
 const WRITE = /(^|_)(create_draft|update_draft|reply|forward|send)(_|$)/i;
 const SEARCH = /(^|_)(search|fetch|find|query)(_|$)/i;
 const READ = /(^|_)(get|read|list|lookup|history|contacts|people|threads?)(_|$)/i;

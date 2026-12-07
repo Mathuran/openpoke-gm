@@ -17,9 +17,6 @@ missed; a first connection is sent only the current stretch, if one is going on.
 Events carry a plain-words ``label`` and the internal ``tool`` name for picking a pose. Labels never
 use the words the user does not see ("agent", "tool") and never mention the calendar:
 OpenPoke reads email only. Nothing from an email or a tool's arguments goes into an event.
-
-Mock mode (``OPENPOKE_AVATAR_MOCK=1``): while at least one stream is open, a scripted demo of
-background work plays, through the same ``work_scope`` the real agents use.
 """
 
 from __future__ import annotations
@@ -79,28 +76,15 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
-class WorkScope:
-    """Handle yielded by ``work_scope``; call ``fail()`` when the work did not succeed."""
-
-    def __init__(self) -> None:
-        self.failed = False
-
-    def fail(self) -> None:
-        self.failed = True
-
-
 class AvatarBus:
     """Ring buffer of recent events plus the live streams."""
 
-    def __init__(self, history: int = HISTORY, mock_step_seconds: float = 1.6) -> None:
+    def __init__(self, history: int = HISTORY) -> None:
         self._events: deque[AgentEvent] = deque(maxlen=history)
         self._ids = itertools.count(1)
         self._subscribers: list[asyncio.Queue] = []
         self.executions_running = 0
         self._failed = False  # an execution in the current stretch failed
-        self.mock_step_seconds = mock_step_seconds
-        self._mock_viewers = 0
-        self._mock_task: asyncio.Task | None = None
 
     # -- emitting ----------------------------------------------------------------------------
     def emit(
@@ -156,22 +140,6 @@ class AvatarBus:
         if self.executions_running == 0:
             self.emit("error" if self._failed else "run_finished")
 
-    @contextmanager
-    def work_scope(self) -> Iterator[WorkScope]:
-        """Bracket one execution. An exception counts as a failure; a cancellation does not."""
-
-        scope = WorkScope()
-        self.work_started()
-        try:
-            yield scope
-        except asyncio.CancelledError:
-            raise
-        except BaseException:
-            scope.fail()
-            raise
-        finally:
-            self.work_finished(failed=scope.failed)
-
     # -- reading -----------------------------------------------------------------------------
     def events_after(self, last_id: int | None) -> list[AgentEvent]:
         """What a stream sends first. After a reconnect: everything newer than ``last_id``. On a first
@@ -202,47 +170,6 @@ class AvatarBus:
     @property
     def subscriber_count(self) -> int:
         return len(self._subscribers)
-
-    # -- mock mode ---------------------------------------------------------------------------
-    def mock_attach(self) -> None:
-        """A stream opened in mock mode. The demo plays while at least one stream is open."""
-
-        self._mock_viewers += 1
-        if self._mock_task is None or self._mock_task.done():
-            self._mock_task = asyncio.create_task(self._play_mock())
-
-    def mock_detach(self) -> None:
-        self._mock_viewers = max(0, self._mock_viewers - 1)
-        if self._mock_viewers == 0 and self._mock_task is not None:
-            self._mock_task.cancel()
-            self._mock_task = None
-
-    async def _beat(self, steps: float = 1.0) -> None:
-        await asyncio.sleep(self.mock_step_seconds * steps)
-
-    async def _play_mock(self) -> None:
-        """Endless scripted demo: look up mail and contacts, draft, finish; every third time one fails."""
-
-        n = 0
-        while True:
-            n += 1
-            with self.work_scope() as work:
-                await self._beat()
-                self.emit("thinking")
-                await self._beat()
-                for tool in (wire.SEARCH_EMAIL, "gmail_get_contacts"):
-                    self.emit("tool_started", tool=tool)
-                    await self._beat(1.5)
-                    self.emit("tool_finished", tool=tool)
-                if n % 3 == 0:
-                    work.fail()
-                else:
-                    self.emit("thinking")
-                    await self._beat()
-                    self.emit("tool_started", tool="gmail_create_draft")
-                    await self._beat(1.5)
-                    self.emit("tool_finished", tool="gmail_create_draft")
-            await self._beat(3)
 
 
 _avatar_bus: AvatarBus | None = None
@@ -277,14 +204,11 @@ async def event_stream(
     bus: AvatarBus,
     after: str | None,
     is_disconnected: Callable[[], Awaitable[bool]],
-    mock: bool = False,
     ping_seconds: float = PING_SECONDS,
     poll_seconds: float = POLL_SECONDS,
 ) -> AsyncGenerator[str, None]:
     """Server-sent events for one browser. Ends when the browser goes away; always unsubscribes."""
 
-    if mock:
-        bus.mock_attach()
     try:
         with bus.subscribe() as queue:  # subscribe before reading history, so nothing falls in the gap
             last_sent = _parse_id(after)
@@ -314,9 +238,6 @@ async def event_stream(
         logger.exception("avatar stream failed")
         failure = AgentEvent(id=str(bus.last_id + 1), ts=_now(), type="error", label=EVENT_LABELS["error"])
         yield sse_frame(failure)
-    finally:
-        if mock:
-            bus.mock_detach()
 
 
 __all__ = [
@@ -324,7 +245,6 @@ __all__ = [
     "EVENT_LABELS",
     "TOOL_LABELS",
     "AvatarBus",
-    "WorkScope",
     "event_stream",
     "get_avatar_bus",
     "label_for",

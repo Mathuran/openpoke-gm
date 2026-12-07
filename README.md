@@ -102,14 +102,9 @@ How it works: the execution agents emit small events (`run_started`, `thinking`,
 |---|---|---|
 | ![The seven poses next to the chat that caused them](docs/avatar/poses-in-a-real-chat.png) | ![The banner on desktop](docs/avatar/banner-desktop.png) | ![The banner on a phone](docs/avatar/banner-phone.png) |
 
-The clip is mock mode; the poses sheet is a real conversation on Haiku with mock Gmail (a plain chat reply stays idle; searching, checking drafts and drafting or sending each get their own pose; a failing execution agent shows the error pose).
+The poses sheet is a real conversation on Haiku with mock Gmail: a plain chat reply stays idle; searching, checking drafts and drafting or sending each get their own pose; a failing execution agent shows the error pose. Draft, reply and send tools all show the writing pose.
 
-**Run it in mock mode** (no LLM or Gmail needed; a scripted demo plays while a browser is connected, and every third run fails so you can see the error pose):
-
-```bash
-OPENPOKE_AVATAR_MOCK=1 ./scripts/dev.sh
-# then open http://localhost:3000, or: curl -N http://localhost:3000/api/avatar/events
-```
+To see it, run `./scripts/dev.sh`, open http://localhost:3000 and ask for something that needs the mailbox (for example "Do I have an email from Alice about an invoice?" with `OPENPOKE_GMAIL_BACKEND=mock`). `curl -N http://localhost:8001/api/v1/avatar/events` shows the raw stream.
 
 **Add a tool label.** Add the tool name to `TOOL_LABELS` in `server/services/avatar.py` (plain words, no "agent", "tool" or "calendar"; a test enforces this and that every execution tool has a label). A tool that is missing shows "Working on it…". To change which pose a tool gets, edit the category rules in `toolCategory` in `web/lib/avatar/mapping.ts` and its test.
 

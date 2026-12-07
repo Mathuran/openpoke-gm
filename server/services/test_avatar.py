@@ -1,4 +1,4 @@
-"""Avatar bus: events, the stretch-of-work counter, replay, the stream and mock mode."""
+"""Avatar bus: events, the stretch-of-work counter, replay, and the stream."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from server.services.avatar import AvatarBus, event_stream, label_for
 
 @pytest.fixture
 def bus():
-    bus = AvatarBus(mock_step_seconds=0)
+    bus = AvatarBus()
     avatar.set_avatar_bus(bus)
     yield bus
     avatar.set_avatar_bus(None)
@@ -67,26 +67,6 @@ def test_one_failure_in_the_run_ends_it_with_error_and_the_next_run_starts_clean
     assert types(bus)[-2:] == ["run_started", "run_finished"]
 
 
-def test_work_scope_closes_on_an_exception_with_error_and_reraises(bus):
-    with pytest.raises(ValueError):
-        with bus.work_scope():
-            raise ValueError("boom")
-    assert types(bus) == ["run_started", "error"] and bus.executions_running == 0
-
-
-def test_work_scope_fail_marks_the_run_failed(bus):
-    with bus.work_scope() as work:
-        work.fail()
-    assert types(bus) == ["run_started", "error"]
-
-
-def test_a_cancelled_scope_is_closed_but_not_an_error(bus):
-    with pytest.raises(asyncio.CancelledError):
-        with bus.work_scope():
-            raise asyncio.CancelledError()
-    assert types(bus) == ["run_started", "run_finished"] and bus.executions_running == 0
-
-
 def test_an_unbalanced_finish_is_ignored(bus):
     bus.work_finished()
     assert types(bus) == [] and bus.executions_running == 0
@@ -104,8 +84,9 @@ def test_replay_after_an_id_and_the_first_connection(bus):
 
 
 def test_a_new_viewer_gets_only_the_current_run(bus):
-    with bus.work_scope():
-        bus.emit("thinking")
+    bus.work_started()
+    bus.emit("thinking")
+    bus.work_finished()
     bus.work_started()
     bus.emit("thinking")
     assert [e.id for e in bus.events_after(None)] == ["4", "5"]
@@ -181,23 +162,3 @@ async def test_closing_a_stream_unsubscribes_even_mid_run(bus):
     await read(stream, 1)
     await stream.aclose()
     assert bus.subscriber_count == 0
-
-
-async def test_mock_mode_plays_whole_runs_that_end_in_run_finished_or_error_and_stops_with_the_viewer(bus):
-    stream = event_stream(bus, after=None, is_disconnected=never_gone(), mock=True, poll_seconds=0.01)
-    seen: list[dict] = []
-    while not {"run_finished", "error"} <= {e["type"] for e in seen}:
-        seen.append(parse((await read(stream, 1))[0]))
-    await stream.aclose()
-    assert bus._mock_task is None  # the demo does not outlive its viewers
-    for i, event in enumerate(seen):
-        if event["type"] == "run_started":
-            nxt = [e["type"] for e in seen[i + 1 :] if e["type"] in ("run_started", "run_finished", "error")]
-            assert not nxt or nxt[0] in ("run_finished", "error")  # always closed before the next one opens
-    await asyncio.sleep(0.01)  # let the cancelled demo close the run it had open
-    assert bus.executions_running == 0 and bus.events_after(0)[-1].type in ("run_finished", "error")
-
-
-async def test_without_a_viewer_in_mock_mode_nothing_plays(bus):
-    await asyncio.sleep(0.05)
-    assert bus._mock_task is None and bus.events_after(0) == []

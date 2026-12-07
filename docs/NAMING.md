@@ -181,7 +181,6 @@ Environment variables are documented here because `.env.example` is protected fr
 | `OPENPOKE_HEARTBEAT_SECONDS`, `OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS` | timings |
 | `OPENPOKE_HOST`, `OPENPOKE_CORS_ALLOW_ORIGINS`, `OPENPOKE_ENABLE_DOCS`, `OPENPOKE_DOCS_URL` | server exposure |
 | `OPENPOKE_MOCK_GMAIL_{STATE_PATH,SEED,STRICT,AUTO_CONNECT,PUBLIC_URL,USER_NAME,USER_EMAIL}` | the mock Gmail backend |
-| `OPENPOKE_AVATAR_MOCK` | `1` streams a scripted demo of background work to the avatar while a browser is connected (no LLM, no Gmail) |
 
 ## E. How it is enforced
 
