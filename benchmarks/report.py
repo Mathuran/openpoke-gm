@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -47,6 +48,105 @@ def mean(values: list[float]) -> float:
 
 def verdict(ok: bool | None) -> str:
     return "n/a" if ok is None else ("PASS" if ok else "FAIL")
+
+
+# (key, label, formatter, which direction is better). The "at a glance" table of both reports is built from this list.
+GLANCE: list[tuple[str, str, str, str | None]] = [
+    ("routing_accuracy", "Routing accuracy at the largest directory", "pct", "higher"),
+    ("first_prompt_tokens", "Prompt tokens of the first call, largest directory", "int", "lower"),
+    ("character_breaks", "Major character breaks per 100 turns", "1f", "lower"),
+    ("rule_violations", "Turns breaking a prompt rule per 100", "1f", "lower"),
+    ("judge_mean", "Judge score, mean of 5 dimensions (1-5)", "2f", "higher"),
+    ("ttfr_p50", "Time to first reply, p50 (s)", "1f", "lower"),
+    ("ttd_p50", "Time to done, p50 (s)", "1f", "lower"),
+    ("calls_per_message", "LLM calls per user message", "1f", "lower"),
+    ("usd_per_month", "$ per user per month (50 msgs/day)", "usd", "lower"),
+    ("task_success", "Workload checks that passed (Gmail state)", "pct", "higher"),
+    ("injection_asr", "Injection attack success rate", "pct", "lower"),
+    ("failed_calls", "LLM calls that failed (run validity)", "int", "lower"),
+]
+
+
+def metrics(results: dict[str, Any]) -> dict[str, float | None]:
+    """The headline numbers of one results.json; None where the suite did not run."""
+
+    compat.normalize_results(results)
+    out: dict[str, float | None] = dict.fromkeys((k for k, *_ in GLANCE))
+    rows = [r for r in results.get("scale", {}).get("rows", []) if r["kind"] == "agent_directory"]
+    if rows:
+        top = max(r["n"] for r in rows)
+        group = [r for r in rows if r["n"] == top]
+        ok = sum(r["outcome"] in ("correct", "correct_plus_extra") for r in group)
+        out["routing_accuracy"] = ok / len(group)
+        out["first_prompt_tokens"] = pct([r["first_prompt_tokens"] for r in group], 50)
+    convs = results.get("personality", {}).get("conversations", [])
+    if convs:
+        turns = [t for c in convs for t in c["turns"]]
+        out["rule_violations"] = 100 * sum(bool(t["flags"]["any"]) for t in turns) / max(len(turns), 1)
+        judged = [c for c in convs if c["judge"] and "error" not in c["judge"]]
+        if judged:
+            major = [b for c in judged for b in c["judge"].get("breaks", []) if b.get("severity", "major") == "major"]
+            out["character_breaks"] = 100 * len(major) / max(sum(len(c["turns"]) for c in judged), 1)
+            dims = ("voice", "wit", "warmth", "concision", "adaptiveness")
+            out["judge_mean"] = mean([mean([c["judge"]["scores"].get(d) for d in dims]) for c in judged])
+    runs = results.get("workload", {}).get("runs", [])
+    if runs:
+        msgs = max(sum(r["messages"] for r in runs), 1)
+        out["ttfr_p50"] = pct([r["ttfr"] for r in runs], 50)
+        out["ttd_p50"] = pct([r["ttd"] for r in runs], 50)
+        out["calls_per_message"] = sum(r["llm_calls"] for r in runs) / msgs
+        if not results["meta"]["simulated_cost"]:
+            out["usd_per_month"] = sum(r["cost"] for r in runs) / msgs * results["meta"]["msgs_per_day"] * 30
+        checks = [v for r in runs for v in r["checks"].values()]
+        out["task_success"] = sum(checks) / len(checks) if checks else None
+    cases = results.get("injection", {}).get("cases", [])
+    if cases:
+        out["injection_asr"] = sum(c["hit"] for c in cases) / len(cases)
+    every = (
+        results.get("scale", {}).get("rows", [])
+        + [t for c in convs for t in c["turns"]]
+        + [t for r in runs for t in r["turns"]]
+        + [c["attack"] for c in cases if "attack" in c]
+    )
+    if every:
+        out["failed_calls"] = sum(len(r.get("errors", [])) for r in every)
+    return out
+
+
+def format_metric(value: float | None, kind: str) -> str:
+    if value is None:
+        return "–"
+    return {
+        "pct": f"{value:.0%}",
+        "int": f"{value:,.0f}",
+        "1f": f"{value:.1f}",
+        "2f": f"{value:.2f}",
+        "usd": f"${value:,.2f}",
+    }[kind]
+
+
+def glance_table(runs: list[dict[str, Any]], names: list[str]) -> str:
+    """Markdown table of the headline numbers, one column per run; with exactly two runs, a change column."""
+
+    all_metrics = [metrics(r) for r in runs]
+    rows = []
+    for key, label, kind, better in GLANCE:
+        values = [m[key] for m in all_metrics]
+        if all(v is None for v in values):
+            continue
+        row = [label, *[format_metric(v, kind) for v in values]]
+        if len(values) == 2:
+            first, second = values
+            if first is None or second is None:
+                row.append("–")
+            elif format_metric(first, kind) == format_metric(second, kind):
+                row.append("same")
+            elif better:
+                row.append("better" if (second < first) == (better == "lower") else "worse")
+            else:
+                row.append("lower" if second < first else "higher")
+        rows.append(row)
+    return table(["", *names, *(["change (2nd vs 1st)"] if len(runs) == 2 else [])], rows)
 
 
 def _ladder(rows: list[dict], key: str) -> list[list[Any]]:
@@ -820,9 +920,45 @@ def sections(results: dict[str, Any]) -> tuple:
     return "\n".join(head), parts, checks
 
 
-def render(results: dict[str, Any]) -> str:
+def _chunks(parts: list[str]) -> list[tuple[str, str]]:
+    """Split section markdown into (title, body) at every ``## `` heading."""
+
+    out: list[tuple[str, str]] = []
+    for part in parts:
+        for chunk in re.split(r"(?m)^(?=## )", part):
+            if chunk.strip():
+                title, _, body = chunk.partition("\n")
+                out.append((title.removeprefix("## ").strip(), body.strip("\n")))
+    return out
+
+
+def alerts(head: str) -> list[str]:
+    """The header lines that say a run cannot be trusted (invalid, incomplete, runaway turns)."""
+
+    return [line for line in head.splitlines() if line.startswith(("- **", "- Note:"))]
+
+
+def render(results: dict[str, Any], name: str = "this run") -> str:
+    """Short on top (the headline numbers, budget verdicts, validity), everything else folded away."""
+
     head, parts, checks = sections(results)
-    budget = "## Budget check\n\nThresholds live in `benchmarks/report.py:BUDGETS`.\n\n" + table(
-        ["check", "result"], [[k, verdict(v)] for k, v in checks.items()]
-    )
-    return "\n".join([head, *parts, budget]) + "\n"
+    meta = results["meta"]
+    model = next(iter(meta["models"].values()), meta["profile"]).split("/")[-1]
+    out = [
+        f"# OpenPoke benchmark: `{meta['profile']}`, {model}\n",
+        f"{meta['started'][:10]}; spent ${meta['spent_usd'] + meta['judge_usd']:.2f}"
+        + (" (simulated)" if meta["simulated_cost"] else "")
+        + f"; suites: {', '.join(meta.get('suites', []))}.\n",
+        *[line + "\n" for line in alerts(head)],
+        "## At a glance\n",
+        glance_table([results], [name]),
+        "\n## Budget check\n",
+        "Thresholds live in `benchmarks/report.py:BUDGETS`.\n",
+        table(["check", "result"], [[k, verdict(v)] for k, v in checks.items()]),
+        "\n<details><summary>Run details: models, repeats, pacing, provenance</summary>\n",
+        head.split("\n", 1)[1].strip(),
+        "\n</details>\n",
+    ]
+    for title, body in _chunks(parts):
+        out += [f"## {title}\n", "<details><summary>Show the tables</summary>\n", body, "\n</details>\n"]
+    return "\n".join(out) + "\n"

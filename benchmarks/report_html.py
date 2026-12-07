@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks import compat
-from benchmarks.report import mean, pct, sections, verdict
+from benchmarks.report import _chunks, alerts, glance_table, mean, pct, sections, verdict
 
 CSS = """
 :root{--bg:#fff;--fg:#1d2433;--mute:#5d6678;--line:#dfe3ea;--card:#f6f7fa;--ok:#1a7f4b;--bad:#c2362b;--na:#8a93a5;--a:#2f6fed;--b:#d9822b}
@@ -28,7 +28,7 @@ th{color:var(--mute);font-weight:600}td.wrap{white-space:normal;min-width:240px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.card b{font-size:22px;display:block}.card span{color:var(--mute);font-size:13px}
 .PASS{color:var(--ok);font-weight:600}.FAIL{color:var(--bad);font-weight:600}.n\\/a{color:var(--na)}
 svg{max-width:100%;height:auto}svg text{fill:var(--mute);font-size:11px}svg .grid{stroke:var(--line)}.legend span{margin-right:14px;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
-details{margin:10px 0}summary{cursor:pointer;font-weight:600}
+details{margin:8px 0;border:1px solid var(--line);border-radius:8px;padding:2px 12px}details details{border:0;border-top:1px solid var(--line);border-radius:0;margin:0}summary{cursor:pointer;font-weight:600;padding:6px 0}details[open]>summary{margin-bottom:4px}.lede{font-size:16px;max-width:78ch}.alert{background:var(--card);border-left:4px solid var(--bad);padding:6px 12px;margin:8px 0}
 """
 COLORS = ["var(--a)", "var(--b)"]
 
@@ -37,6 +37,13 @@ def inline(text: str) -> str:
     text = html.escape(text, quote=False)
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
     return re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+
+
+_CHANGE = {"better": "PASS", "worse": "FAIL", "same": "n\\/a"}
+
+
+def _cell(text: str) -> str:
+    return f'<td class="{_CHANGE[text]}">{text}</td>' if text in _CHANGE else f"<td>{inline(text)}</td>"
 
 
 def md_to_html(md: str, shift: int = 1) -> str:
@@ -57,7 +64,7 @@ def md_to_html(md: str, shift: int = 1) -> str:
                 '<div class="scroll"><table><tr>'
                 + "".join(f"<th>{inline(c)}</th>" for c in head)
                 + "</tr>"
-                + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body)
+                + "".join("<tr>" + "".join(_cell(c) for c in r) + "</tr>" for r in body)
                 + "</table></div>"
             )
             continue
@@ -129,8 +136,7 @@ def label(results: dict[str, Any]) -> str:
     return model.split("/")[-1]
 
 
-def charts(runs: list[dict[str, Any]]) -> str:
-    names = [label(r) for r in runs]
+def charts(runs: list[dict[str, Any]], names: list[str]) -> str:
     legend = (
         '<div class="legend">'
         + "".join(
@@ -193,8 +199,7 @@ def charts(runs: list[dict[str, Any]]) -> str:
     return legend + '<div style="display:flex;flex-wrap:wrap;gap:16px">' + "".join(out) + "</div>"
 
 
-def scorecard(runs: list[dict[str, Any]], all_checks: list[dict[str, Any]]) -> str:
-    names = [label(r) for r in runs]
+def scorecard(runs: list[dict[str, Any]], all_checks: list[dict[str, Any]], names: list[str]) -> str:
     keys = list(dict.fromkeys(k for c in all_checks for k in c))
     rows = "".join(
         f"<tr><td>{html.escape(k)}</td>"
@@ -211,72 +216,39 @@ def scorecard(runs: list[dict[str, Any]], all_checks: list[dict[str, Any]]) -> s
     )
 
 
-def headline_cards(runs: list[dict[str, Any]]) -> str:
-    cards = []
-    for run in runs:
-        wl = run.get("workload", {}).get("runs", [])
-        msgs = sum(r["messages"] for r in wl) or 1
-        cards.append(
-            (
-                label(run),
-                [
-                    (
-                        f"{sum(r['llm_calls'] for r in wl) / msgs:.1f}",
-                        "LLM calls per user message (the post says 10-15)",
-                    ),
-                    (
-                        f"{pct([r['ttfr'] for r in wl], 50) or 0:.1f}s / {pct([r['ttd'] for r in wl], 50) or 0:.1f}s",
-                        "time to first reply / to done, p50",
-                    ),
-                    (
-                        f"${sum(r['cost'] for r in wl) / msgs * 50 * 30:.2f}",
-                        "per user per month at 50 msgs/day (workload mix)",
-                    ),
-                ],
-            )
-        )
-    return "".join(
-        f'<h3>{html.escape(n)}</h3><div class="cards">'
-        + "".join(f'<div class="card"><b>{v}</b><span>{html.escape(t)}</span></div>' for v, t in cs)
-        + "</div>"
-        for n, cs in cards
-    )
+def build(paths: list[Path], title: str, labels: list[str] | None = None, summary: str = "") -> str:
+    """Short on top: takeaways, the headline table, budget checks. Everything else is folded away."""
 
-
-def build(paths: list[Path], title: str) -> str:
     runs = [compat.normalize_results(json.loads(p.read_text())) for p in paths]
+    names = labels or [label(r) for r in runs]
     parsed = [sections(r) for r in runs]
-    body = [
-        f"<h1>{html.escape(title)}</h1>",
-        "<p class='mute'>Baseline of the current OpenPoke, measured against Mock Gmail. Numbers marked single-sample have one repeat; "
-        "budgets are editable opinions (<code>benchmarks/report.py</code>), not facts.</p>",
+    body = [f"<h1>{html.escape(title)}</h1>"]
+    body += [f"<p class='lede'>{inline(p)}</p>" for p in summary.split("\n\n") if p.strip()]
+    for name, (head, _, _) in zip(names, parsed):
+        body += [f"<div class='alert'><b>{html.escape(name)}:</b> {inline(a[2:])}</div>" for a in alerts(head)]
+    body += [
+        "<h2>At a glance</h2>",
+        md_to_html(glance_table(runs, names), 0),
+        "<h2>Budget checks</h2>",
+        scorecard(runs, [c for _, _, c in parsed], names),
+        "<h2>More</h2>",
+        f"<details><summary>Charts</summary>{charts(runs, names)}</details>",
     ]
-    body += [md_to_html(head, 1) for head, _, _ in parsed]
-    for run in runs:  # a result assembled by `benchmarks.run combine`: say which run each suite came from
+    for name, run, (head, parts, _) in zip(names, runs, parsed):
+        inner = "".join(
+            f"<details><summary>{inline(t)}</summary>{md_to_html(b, 0)}</details>" for t, b in _chunks(parts)
+        )
+        body.append(f"<details><summary>All tables: {html.escape(name)}</summary>{inner}</details>")
+        info = md_to_html(head.split("\n", 1)[1], 0)
         if run["meta"].get("parts"):
             rows = "".join(
-                f"<li><code>{html.escape(str(x['source']))}</code>: {html.escape(x['suites'])} (repeats {html.escape(str(x['repeat']))}, "
-                f"OpenPoke <code>{html.escape(str(x.get('openpoke')))}</code>, ${x['spent_usd']:.2f} spent by that whole run)</li>"
+                f"<li><code>{html.escape(str(x['source']))}</code>: {html.escape(x['suites'])} (OpenPoke "
+                f"<code>{html.escape(str(x.get('openpoke')))}</code>, ${x['spent_usd']:.2f} spent by that whole run)</li>"
                 for x in run["meta"]["parts"]
             )
-            body.append(
-                f"<p><b>{html.escape(label(run))} was assembled from {len(run['meta']['parts'])} runs</b> (suites not listed were not re-bought; "
-                f"spend above counts only what is in the report, discarded rows were paid for too):</p><ul>{rows}</ul>"
-            )
-    body += [
-        "<h2>Scorecard</h2>",
-        scorecard(runs, [c for _, _, c in parsed]),
-        headline_cards(runs),
-        "<h2>Charts</h2>",
-        charts(runs),
-    ]
-    for run, (_, parts, _) in zip(runs, parsed):
-        body.append(
-            f"<details open><summary>Full results: {html.escape(label(run))}</summary>"
-            + "".join(md_to_html(p, 0) for p in parts)
-            + "</details>"
-        )
-    body.append("<h2>Method and caveats</h2>" + md_to_html(CAVEATS, 0))
+            info += f"<p>Assembled from {len(run['meta']['parts'])} runs:</p><ul>{rows}</ul>"
+        body.append(f"<details><summary>Run details: {html.escape(name)}</summary>{info}</details>")
+    body.append(f"<details><summary>Method and caveats</summary>{md_to_html(CAVEATS, 0)}</details>")
     return (
         f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{CSS}</style></head><body><main>{''.join(body)}</main></body></html>"
@@ -297,9 +269,14 @@ def main() -> None:
     p.add_argument("results", nargs="+", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--title", default="OpenPoke benchmark report")
+    p.add_argument("--label", action="append", help="name of each run, in order (default: its model); repeat per run")
+    p.add_argument(
+        "--summary", type=Path, help="text file with the takeaways, shown on top (blank line between paragraphs)"
+    )
     args = p.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(build(args.results, args.title))
+    summary = args.summary.read_text() if args.summary else ""
+    args.out.write_text(build(args.results, args.title, args.label, summary))
     print(f"wrote {args.out}")
 
 
