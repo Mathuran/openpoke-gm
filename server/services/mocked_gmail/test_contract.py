@@ -40,6 +40,8 @@ CALLS = {
     "GMAIL_CREATE_EMAIL_DRAFT": lambda s: {"recipient_email": s["alice"], "subject": "Hi", "body": "b", "cc": ["c@ext.test"]},
     "GMAIL_LIST_DRAFTS": lambda s: {"verbose": True, "max_results": 10},
     "GMAIL_SEND_DRAFT": lambda s: {"draft_id": s["draft_id"]},
+    "GMAIL_UPDATE_DRAFT": lambda s: {"draft_id": s["draft_id"], "body": "better"},
+    "GMAIL_GET_DRAFT": lambda s: {"draft_id": s["draft_id"]},
     "GMAIL_DELETE_DRAFT": lambda s: {"draft_id": s["draft_id"]},
     "GMAIL_REPLY_TO_THREAD": lambda s: {"thread_id": s["inbound"].thread_id, "recipient_email": s["alice"], "message_body": "thanks"},
     "GMAIL_FORWARD_MESSAGE": lambda s: {"message_id": s["inbound"].id, "recipients": ["x@ext.test"], "additional_text": "fyi"},

@@ -21,6 +21,20 @@ class ExecutionResult:
     error: Optional[str] = None
     tools_executed: List[str] = None
     tool_args: List[str] = None  # JSON of each call's arguments, parallel to tools_executed
+    cancelled: bool = False  # stopped before finishing, because a newer request replaced it
+
+
+# Tool calls that change something outside this run, in words for a report on a stopped run.
+CHANGE_TOOLS = {
+    "gmail_create_draft": "saved a draft",
+    "gmail_update_draft": "edited a draft",
+    "gmail_delete_draft": "deleted a draft",
+    "gmail_execute_draft": "sent an email",
+    "gmail_forward_email": "forwarded an email",
+    "gmail_reply_to_thread": "sent a reply",
+    "createTrigger": "set a reminder",
+    "updateTrigger": "changed a reminder",
+}
 
 
 class ExecutionAgentRuntime:
@@ -36,6 +50,7 @@ class ExecutionAgentRuntime:
         self.model = settings.execution_agent_model
         self.tool_registry = get_tool_registry(agent_name=agent_name)
         self.tool_schemas = get_tool_schemas()
+        self.changes: List[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
 
         if not self.api_key:
             raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")
@@ -103,6 +118,10 @@ class ExecutionAgentRuntime:
                     success, result = await self._execute_tool(tool_name, tool_args)
 
                     if success:
+                        # Gmail reports a refused call in the payload rather than raising.
+                        refused = isinstance(result, dict) and (result.get("successful") is False or result.get("error"))
+                        if tool_name in CHANGE_TOOLS and not refused:
+                            self.changes.append(CHANGE_TOOLS[tool_name])
                         logger.info(f"[{self.agent.name}] Tool {tool_name} completed successfully")
                         record_payload = self._safe_json_dump(result)
                     else:

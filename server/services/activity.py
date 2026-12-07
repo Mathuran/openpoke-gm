@@ -295,6 +295,7 @@ _TOOL_SLUGS = {
     "gmail_execute_draft": "GMAIL_SEND_DRAFT",
     "gmail_forward_email": "GMAIL_FORWARD_MESSAGE",
     "gmail_reply_to_thread": "GMAIL_REPLY_TO_THREAD",
+    "gmail_update_draft": "GMAIL_UPDATE_DRAFT",
     "gmail_delete_draft": "GMAIL_DELETE_DRAFT",
     "gmail_get_contacts": "GMAIL_GET_CONTACTS",
     "gmail_get_people": "GMAIL_GET_PEOPLE",

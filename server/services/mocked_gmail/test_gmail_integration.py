@@ -154,3 +154,41 @@ async def test_watcher_surfaces_only_new_important_mail(mock_gmail: MockGmail, c
 
     query = mock_gmail.calls("GMAIL_FETCH_EMAILS")[-1].arguments["query"]
     assert query.startswith("label:INBOX after:") and "newer_than" not in query
+
+
+def _only_draft() -> dict:
+    [draft] = gmail_tools.gmail_list_drafts(max_results=5, verbose=True)["data"]["drafts"]
+    return draft["message"]
+
+
+def test_editing_a_reply_draft_keeps_its_conversation_and_quote(mock_gmail: MockGmail, alice: str, ok) -> None:
+    inbound = mock_gmail.deliver(frm=alice, subject="Lunch", text="Thursday at noon?")
+    draft = ok(gmail_tools.gmail_create_draft(
+        recipient_email=alice, subject="Re: Lunch", body="Thursday works.", thread_id=inbound.thread_id
+    ))
+
+    for body in ("Friday works.", "Monday works.\nSee you."):  # editing twice must not stack quotes
+        ok(gmail_tools.gmail_update_draft(draft_id=draft["id"], body=body))
+
+    message = _only_draft()
+    assert message["threadId"] == inbound.thread_id
+    assert "Monday works." in message["messageText"] and "Friday works." not in message["messageText"]
+    assert message["messageText"].count("Thursday at noon?") == 1
+
+
+def test_editing_a_new_draft_names_no_conversation(mock_gmail: MockGmail, alice: str, ok) -> None:
+    draft = ok(gmail_tools.gmail_create_draft(recipient_email=alice, subject="Plan", body="Thursday?"))
+
+    result = gmail_tools.gmail_update_draft(draft_id=draft["id"], body="Friday?")
+
+    saved = result["saved"]
+    assert (saved["subject"], saved["body"]) == ("Plan", "Friday?") and "alice@acme.test" in saved["to"]
+    assert "thread_id" not in mock_gmail.calls("GMAIL_UPDATE_DRAFT")[-1].arguments
+    assert _only_draft()["messageText"].startswith("Friday?")
+
+
+def test_editing_a_missing_draft_changes_nothing(mock_gmail: MockGmail) -> None:
+    result = gmail_tools.gmail_update_draft(draft_id="r123", body="x")
+
+    assert result["successful"] is False and "nothing was changed" in result["error"]
+    assert mock_gmail.calls("GMAIL_UPDATE_DRAFT") == []

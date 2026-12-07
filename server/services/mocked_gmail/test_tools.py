@@ -271,3 +271,17 @@ def test_persisted_audit_keeps_the_last_entries(tmp_path, clock, monkeypatch) ->
         mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": f"q{i}"})
     assert [r.arguments["query"] for r in mock.audit_records()] == ["q2", "q3", "q4"]
     assert len(mock.calls()) == 5  # the in-process list (benchmark harness slices it) is unchanged
+
+
+def test_update_draft_edits_in_place_and_keeps_what_is_left_out(mock_gmail, run_tool) -> None:
+    alice = mock_gmail.persona("Alice Chen <alice@acme.test>")
+    draft_id = run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, subject="Plans", body="Thursday?")["data"]["id"]
+
+    assert run_tool("GMAIL_UPDATE_DRAFT", draft_id=draft_id, body="Friday?")["successful"]
+
+    drafts = run_tool("GMAIL_LIST_DRAFTS", verbose=True, max_results=10)["data"]["drafts"]
+    assert [d["id"] for d in drafts] == [draft_id]
+    message = drafts[0]["message"]
+    assert "Friday?" in message["messageText"] and "Thursday?" not in message["messageText"]
+    assert message["subject"] == "Plans" and "alice@acme.test" in message["to"]
+    assert not run_tool("GMAIL_UPDATE_DRAFT", draft_id="r-missing", body="x")["successful"]

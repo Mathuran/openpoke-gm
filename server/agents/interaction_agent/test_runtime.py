@@ -42,8 +42,8 @@ def runtime(monkeypatch):
     monkeypatch.setattr(
         rt,
         "prepare_message_with_history",
-        lambda text, transcript, message_type="user": [
-            {"role": "user", "content": f"<history/>\n\n<new_user_message>\n{text}\n</new_user_message>"}
+        lambda text, transcript, message_type="user", active_agents=None, current_turn=None: [
+            {"role": "user", "content": f"<history/>\n\n{current_turn}"}
         ],
     )
     monkeypatch.setattr(
@@ -124,7 +124,7 @@ def _rec(name, desc):
 
 @pytest.fixture
 def hooks(monkeypatch):
-    """Stand-in for the agent.py hooks requested from the directory session."""
+    """Stand-in for agent.py's working set, so only the ranking path is under test."""
     recs = [_rec("Email Alice", "email alice about the invoice"), _rec("Flights", "book flights to paris"), _rec("Rent", "pay rent reminder")]
     seen = {}
 
@@ -135,11 +135,11 @@ def hooks(monkeypatch):
         seen.update(ranked=[r.name for r, _ in ranked] if ranked else None, likely=likely, p_new=p_new)
         return "RENDERED"
 
-    def prepare(latest_text, transcript, message_type="user", active_agents=None):
+    def prepare(latest_text, transcript, message_type="user", active_agents=None, current_turn=None):
         seen["active_agents"] = active_agents
-        return [{"role": "user", "content": f"<active_agents>{active_agents}</active_agents>\n\n<new_user_message>\n\n</new_user_message>"}]
+        return [{"role": "user", "content": f"<active_agents>{active_agents}</active_agents>\n\n{current_turn}"}]
 
-    monkeypatch.setattr(agent_mod, "working_set_inputs", working_set_inputs, raising=False)
+    monkeypatch.setattr(agent_mod, "working_set_inputs", working_set_inputs)
     monkeypatch.setattr(agent_mod, "render_working_set", render_working_set)
     monkeypatch.setattr(rt, "prepare_message_with_history", prepare)
     return seen
@@ -183,11 +183,6 @@ async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkey
     await runtime.handle_events([InboundEvent(kind="user", text="hi")])
     assert hooks["active_agents"] == "RENDERED"
     assert "<active_agents>RENDERED</active_agents>" in captured["c"]
-
-
-def test_without_hooks_runtime_uses_sync_render(monkeypatch):
-    monkeypatch.delattr(agent_mod, "working_set_inputs", raising=False)
-    assert rt.jev_hooks_available() is False
 
 
 async def test_decisive_bm25_skips_jev_and_marks_the_leader(hooks, monkeypatch):
@@ -247,11 +242,73 @@ async def test_failed_turn_requeues_steered_messages_once(runtime, monkeypatch):
     runtime._make_llm_call = flaky_llm
     result = await runtime.handle_events([InboundEvent(kind="user", text="email Sam")])
     assert not result.success
-    assert [e.text for e in requeued] == ["no wait, it's Sarah"]
+    assert [e.text for e in requeued] == ["no wait, it's Sarah"]  # no tool ran after it arrived
+    assert ("reply", rt.FAILURE_NOTICE) in runtime.conversation_log.entries  # "email Sam" is given up
     assert requeued[0].recorded  # logged once already; the retry won't log it again
     before = list(runtime.conversation_log.entries)
     runtime._record_inbound(requeued[0])
     assert runtime.conversation_log.entries == before
+
+
+async def _fail_turn(runtime, monkeypatch, events, tool_replies=0, steering=(), already_retried=False):
+    """Run a turn whose model call fails after ``tool_replies`` tool-calling replies.
+
+    ``steering`` lists what each drain returns. Returns (requeued texts, whether the user was told).
+    """
+    import server.services.conversation.inbox as inbox_mod
+
+    drains = list(steering)
+    monkeypatch.setattr(inbox_mod, "drain_user_events", lambda: drains.pop(0) if drains else [])
+    requeued = []
+
+    async def fake_requeue(retry):
+        if already_retried:
+            return list(retry)  # dropped, as Inbox.requeue does the second time
+        requeued.extend(retry)
+        return []
+
+    monkeypatch.setattr(inbox_mod, "requeue", fake_requeue)
+    replies = [{"choices": [{"message": {"content": "", "tool_calls": [_tool_call("noop")]}}]}] * tool_replies
+
+    async def flaky_llm(system_prompt, messages):
+        if replies:
+            return replies.pop()
+        raise RuntimeError("provider down")
+
+    runtime._make_llm_call = flaky_llm
+    result = await runtime.handle_events(events)
+    assert not result.success
+    return [e.text for e in requeued], ("reply", rt.FAILURE_NOTICE) in runtime.conversation_log.entries
+
+
+def _user(text):
+    return InboundEvent(kind="user", text=text)
+
+
+async def test_failure_before_any_tool_is_retried_quietly(runtime, monkeypatch):
+    assert await _fail_turn(runtime, monkeypatch, [_user("email Sam")]) == (["email Sam"], False)
+
+
+async def test_failure_after_a_tool_is_not_replayed_and_the_user_is_told(runtime, monkeypatch):
+    assert await _fail_turn(runtime, monkeypatch, [_user("email Sam")], tool_replies=1) == ([], True)
+
+
+async def test_second_failure_tells_the_user(runtime, monkeypatch):
+    out = await _fail_turn(runtime, monkeypatch, [_user("email Sam")], already_retried=True)
+    assert out == ([], True)
+
+
+async def test_correction_a_tool_acted_on_is_not_replayed(runtime, monkeypatch):
+    # tool, then the correction arrives, then another tool acts on it, then the model fails
+    out = await _fail_turn(
+        runtime, monkeypatch, [_user("email Sam")], tool_replies=2, steering=[[_user("it's Sarah")]]
+    )
+    assert out == ([], True)
+
+
+async def test_failed_heartbeat_says_nothing(runtime, monkeypatch):
+    beat = [InboundEvent(kind="heartbeat", text="check in")]
+    assert await _fail_turn(runtime, monkeypatch, beat, already_retried=True) == ([], False)
 
 
 async def test_same_user_message_twice_in_a_turn_is_sent_once(runtime, monkeypatch):
@@ -282,3 +339,19 @@ async def test_same_user_message_twice_in_a_turn_is_sent_once(runtime, monkeypat
     summary = await runtime._run_interaction_loop("sys", [{"role": "user", "content": "forget the 10am rule"}])
     assert sent == ["got it, dropped the 10am rule.", "and one more thing"]
     assert summary.user_messages == sent
+
+
+async def test_text_written_after_wait_is_not_shown(runtime):
+    replies = iter(
+        [
+            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("wait", '{"reason": "filler"}')]}}]},
+            {"choices": [{"message": {"content": "I've stayed quiet since it needed no reply."}}]},
+        ]
+    )
+
+    async def fake_llm(system_prompt, messages):
+        return next(replies)
+
+    runtime._make_llm_call = fake_llm
+    await runtime.handle_events([InboundEvent(kind="user", text="lol ok thx")])
+    assert [kind for kind, _ in runtime.conversation_log.entries] == ["user"]

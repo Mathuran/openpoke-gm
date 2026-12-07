@@ -82,7 +82,7 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
 
     tasks = []
 
-    async def legacy_dispatch(self, payload):  # the original code's dispatch: one task, one talker turn, per batch
+    async def legacy_dispatch(self, payload, *_):  # the original code's dispatch: one task, one talker turn, per batch
         runtime = irt.InteractionAgentRuntime()
         tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_agent_message(payload))))
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -9,6 +10,7 @@ from ...logging_config import logger
 from ...services.conversation import get_conversation_log
 from ...services.execution import get_agent_directory, get_execution_agent_logs
 from ...services.execution.ranker import find_similar, rank_agents
+from ...services.execution import history_search
 from ...services.execution.results import record_execution_result
 from ..execution_agent.batch_manager import ExecutionBatchManager
 
@@ -38,6 +40,8 @@ TOOL_SCHEMAS = [
                     },
                     "instructions": {"type": "string", "description": "Instructions for the agent to execute."},
                     "force_new": {"type": "boolean", "description": "Create a new agent even if a similar one exists. Only after a 'similar agent exists' reply when the task really is different."},
+                    "replaces_running": {"type": "boolean", "description": "Stop this agent's running work and do this instead. Only when the user corrected or narrowed a request that is still running."},
+                    "separate": {"type": "boolean", "description": "Report this result on its own, as soon as it is ready. Use when it is unrelated to the other work you are starting."},
                 },
                 "required": ["agent_name", "instructions"],
                 "additionalProperties": False,
@@ -112,6 +116,19 @@ TOOL_SCHEMAS += [
     {
         "type": "function",
         "function": {
+            "name": "stop_agent_work",
+            "description": "Stop an agent's running work, when the user says to drop a request ('never mind', 'stop'). To change a request instead, use send_message_to_agent with replaces_running.",
+            "parameters": {
+                "type": "object",
+                "properties": {"agent_name": {"type": "string", "description": "The agent whose work to stop."}},
+                "required": ["agent_name"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "find_agents",
             "description": "Search every execution agent, including ones not shown in <active_agents> and archived ones, by your own words (people, companies, topics). Returns the top 5 cards. Use before creating an agent when the right one might exist but isn't listed.",
             "parameters": {
@@ -143,6 +160,14 @@ TOOL_SCHEMAS += [
 ]
 
 _EXECUTION_BATCH_MANAGER = ExecutionBatchManager()
+
+
+def stop_agent_work(agent_name: str) -> ToolResult:
+    """Stop an agent's running work because the user no longer wants it."""
+
+    if _EXECUTION_BATCH_MANAGER.cancel_agent(agent_name) is None:
+        return ToolResult(success=True, payload={"stopped": False, "note": "Nothing was running; whatever it did is already done."})
+    return ToolResult(success=True, payload={"stopped": True})
 
 
 def _card(rec, score: float) -> dict:
@@ -183,7 +208,13 @@ def update_memory(section: str, op: str, text: str, reason: str) -> ToolResult:
 
 
 # Create or reuse execution agent and dispatch instructions asynchronously
-async def send_message_to_agent(agent_name: str, instructions: str, force_new: bool = False) -> ToolResult:
+async def send_message_to_agent(
+    agent_name: str,
+    instructions: str,
+    force_new: bool = False,
+    replaces_running: bool = False,
+    separate: bool = False,
+) -> ToolResult:
     """Send instructions to an execution agent."""
     directory = get_agent_directory()
     is_new = directory.get(agent_name) is None
@@ -201,18 +232,43 @@ async def send_message_to_agent(agent_name: str, instructions: str, force_new: b
                 },
             )
 
-    directory.touch_request(agent_name, instructions)
-    get_execution_agent_logs().record_request(agent_name, instructions)
+    def _record_request(name: str) -> None:
+        directory.touch_request(name, instructions)
+        get_execution_agent_logs().record_request(name, instructions)
+
+    # Search helpers' histories in the background when there is a choice to get wrong. Not when the
+    # talker is steering running work, or has insisted on a new helper.
+    running = {p["agent_name"] for p in _EXECUTION_BATCH_MANAGER.get_pending_executions()}
+    search = (
+        history_search.enabled()
+        and not (replaces_running or force_new or agent_name in running)
+        and any(name != agent_name for name in directory.names())
+    )
+    if not search:
+        _record_request(agent_name)
+
+    async def _resolve() -> str:
+        name = await history_search.resolve_helper(agent_name, instructions)
+        _record_request(name)  # only now, so the search cannot find this request in the proposed helper's log
+        return name
 
     action = "Created" if is_new else "Reused"
     logger.info(f"{action} agent: {agent_name}")
 
     async def _execute_async() -> None:
         try:
-            result = await _EXECUTION_BATCH_MANAGER.execute_agent(agent_name, instructions)
+            result = await _EXECUTION_BATCH_MANAGER.execute_agent(
+                agent_name,
+                instructions,
+                separate=separate,
+                replaces_running=replaces_running,
+                resolve=_resolve if search else None,
+            )
+            if result.cancelled:
+                return
             status = "SUCCESS" if result.success else "FAILED"
-            logger.info(f"Agent '{agent_name}' completed: {status}")
-            record_execution_result(agent_name, instructions, result)
+            logger.info(f"Agent '{result.agent_name}' completed: {status}")
+            record_execution_result(result.agent_name, instructions, result)
         except Exception as exc:  # pragma: no cover - defensive
             logger.error(f"Agent '{agent_name}' failed: {str(exc)}")
 
@@ -234,9 +290,20 @@ async def send_message_to_agent(agent_name: str, instructions: str, force_new: b
     )
 
 
+# The chat shows text as-is, so markdown emphasis and headings would appear as symbols.
+# The boundaries leave things like "src/**/*.py" alone.
+_BOLD = re.compile(r"(?<![\w/*])\*\*(?=[^\s*/])(.+?)(?<=[^\s*/])\*\*(?![\w/*])")
+_HEADING = re.compile(r"^#{1,6}[ \t]+", re.MULTILINE)
+
+
+def _plain_text(message: str) -> str:
+    return _HEADING.sub("", _BOLD.sub(r"\1", message))
+
+
 # Send immediate message to user and record in conversation history
 def send_message_to_user(message: str) -> ToolResult:
     """Record a user-visible reply in the conversation log."""
+    message = _plain_text(message)
     log = get_conversation_log()
     log.record_reply(message)
 
@@ -317,6 +384,8 @@ async def handle_tool_call(name: str, arguments: Any) -> ToolResult:
             return send_draft(**args)
         if name == "wait":
             return wait(**args)
+        if name == "stop_agent_work":
+            return stop_agent_work(**args)
         if name == "find_agents":
             return await find_agents(**args)
         if name == "update_memory":

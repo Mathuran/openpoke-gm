@@ -1,5 +1,6 @@
 import asyncio
 
+from server.services.conversation import inbox as inbox_module
 from server.services.conversation.inbox import InboundEvent, Inbox
 
 
@@ -207,7 +208,7 @@ class Running:
     def __init__(self, n=0):
         self.n = n
 
-    def __call__(self):
+    def __call__(self, agents):
         return self.n
 
 
@@ -309,7 +310,7 @@ async def test_demo_sequence_with_the_real_batch_manager(monkeypatch):
         runner=runner,
         settle_seconds=0.0,
         agent_wait_seconds=2.0,
-        executions_running=lambda: len(manager.get_pending_executions()),
+        executions_running=lambda agents: sum(p["agent_name"] in agents for p in manager.get_pending_executions()),
     )
     monkeypatch.setattr(inbox_mod, "_inbox", inbox)
 
@@ -322,4 +323,57 @@ async def test_demo_sequence_with_the_real_batch_manager(monkeypatch):
         [("user", "reply to alice")],
         [("agent", "[SUCCESS] A: research"), ("agent", "[SUCCESS] A: address")],
     ]
+    await inbox.close()
+
+
+# ---- waiting while the user is still writing -------------------------------
+
+
+def writing(quiet=0.1, cap=1.0):
+    rec = Recorder([None])
+    return Inbox(runner=rec, settle_seconds=0.0, user_quiet_seconds=quiet, max_hold_seconds=cap), rec
+
+
+async def test_follow_up_within_the_quiet_time_joins_the_same_turn():
+    inbox, rec = writing(quiet=0.15)
+    await inbox.submit(InboundEvent(kind="user", text="one"))
+    await asyncio.sleep(0.08)
+    await inbox.submit(InboundEvent(kind="user", text="two"))
+    await asyncio.sleep(0.08)
+    assert rec.turns == []  # the quiet time restarted with "two"
+    await asyncio.sleep(0.2)
+    assert rec.turns == [[("user", "one"), ("user", "two")]]
+    await inbox.close()
+
+
+async def test_typing_holds_the_turn_past_the_quiet_time(monkeypatch):
+    monkeypatch.setattr(inbox_module, "TYPING_SECONDS", 0.2)
+    inbox, rec = writing(quiet=0.05)
+    await inbox.submit(InboundEvent(kind="user", text="one"))
+    inbox.note_typing()
+    await asyncio.sleep(0.12)
+    assert rec.turns == []
+    await asyncio.sleep(0.2)
+    assert rec.turns == [[("user", "one")]]
+    await inbox.close()
+
+
+async def test_typing_cannot_hold_a_turn_past_the_cap():
+    inbox, rec = writing(quiet=0.05, cap=0.15)
+    await inbox.submit(InboundEvent(kind="user", text="one"))
+    inbox.note_typing()  # lasts TYPING_SECONDS, far longer than the cap
+    await asyncio.sleep(0.3)
+    assert rec.turns == [[("user", "one")]]
+    await inbox.close()
+
+
+async def test_typing_also_holds_an_agent_result(monkeypatch):
+    monkeypatch.setattr(inbox_module, "TYPING_SECONDS", 0.2)
+    inbox, rec = writing()
+    inbox.note_typing()
+    await inbox.submit(InboundEvent(kind="agent", text="result"))
+    await asyncio.sleep(0.1)
+    assert rec.turns == []
+    await asyncio.sleep(0.25)
+    assert rec.turns == [[("agent", "result")]]
     await inbox.close()

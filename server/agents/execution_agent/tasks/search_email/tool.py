@@ -30,6 +30,9 @@ from .system_prompt import get_system_prompt
 
 # Constants
 MAX_LLM_ITERATIONS = 8
+# Every result stays in the search model's context for all later steps, so it sees the start
+# of each email, once. It only picks ids; the emails it returns keep their full text.
+MAX_PREVIEW_CHARS = 3000
 ERROR_GMAIL_NOT_CONNECTED = "Gmail not connected. Please connect Gmail in settings first."
 ERROR_OPENROUTER_NOT_CONFIGURED = "OpenRouter API key not configured. Set OPENROUTER_API_KEY."
 ERROR_EMPTY_QUERY = "search_query must not be empty"
@@ -251,13 +254,14 @@ async def _execute_tool_calls(
             search_query = arguments.get("query", "<unknown>")
             logger.info(f"[SEARCH_QUERY] LLM generated query: '{search_query}'")
             
+            already_shown = set(emails)
             result_model = await _perform_search(
                 arguments=arguments,
                 queries=queries,
                 emails=emails,
                 composio_user_id=composio_user_id,
             )
-            response_data = result_model.model_dump(exclude_none=True)
+            response_data = _preview(result_model.model_dump(exclude_none=True), already_shown)
             
             if result_model.status == "success":
                 count = result_model.result_count or 0
@@ -275,6 +279,17 @@ async def _execute_tool_calls(
             responses.append(_create_error_response(call_id, query, error))
 
     return responses, completion_ids
+
+
+def _preview(result: Dict[str, Any], already_shown: set) -> Dict[str, Any]:
+    """Shorten one search result before it goes into the search model's context."""
+    for message in result.get("messages", []):
+        text = message.get("clean_text", "")
+        if message.get("id") in already_shown:
+            message["clean_text"] = "(same email as in an earlier result)"
+        elif len(text) > MAX_PREVIEW_CHARS:
+            message["clean_text"] = text[:MAX_PREVIEW_CHARS] + " ... (truncated)"
+    return result
 
 
 # Perform Gmail search using Composio and process results

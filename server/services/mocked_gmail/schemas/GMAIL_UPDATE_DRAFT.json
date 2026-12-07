@@ -1,0 +1,144 @@
+{
+  "input_schema": {
+    "properties": {
+      "attachment": {
+        "anyOf": [
+          {
+            "properties": {
+              "mimetype": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "s3key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "mimetype",
+              "s3key"
+            ],
+            "type": "object"
+          },
+          {
+            "items": {
+              "properties": {
+                "mimetype": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "s3key": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "mimetype",
+                "s3key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        ]
+      },
+      "bcc": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "body": {
+        "type": "string"
+      },
+      "cc": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "draft_id": {
+        "type": "string"
+      },
+      "extra_recipients": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "include_signature": {
+        "default": true,
+        "type": "boolean"
+      },
+      "is_html": {
+        "default": false,
+        "type": "boolean"
+      },
+      "recipient_email": {
+        "type": "string"
+      },
+      "subject": {
+        "type": "string"
+      },
+      "thread_id": {
+        "type": "string"
+      },
+      "user_id": {
+        "default": "me",
+        "type": "string"
+      }
+    },
+    "required": [
+      "draft_id"
+    ],
+    "type": "object"
+  },
+  "output_schema": {
+    "$defs": {
+      "UpdateDraftResponse": {
+        "properties": {
+          "display_url": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "message"
+        ],
+        "type": "object"
+      }
+    },
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/UpdateDraftResponse"
+      },
+      "error": {
+        "type": "string"
+      },
+      "successful": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "type": "object"
+  },
+  "slug": "GMAIL_UPDATE_DRAFT",
+  "version": "20261206_00"
+}

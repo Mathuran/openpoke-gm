@@ -60,7 +60,8 @@ def test_scale_suite_runs_no_execution_agents_and_personality_uses_canned_ones(s
     for row in stub_run.results["scale"]["rows"]:
         assert set(row["by_purpose"]) == {"interaction"}  # no execution/search LLM calls, no report-back call
     for conv in stub_run.results["personality"]["conversations"]:
-        assert all(set(t["by_purpose"]) <= {"interaction"} for t in conv["turns"])  # canned exec: no execution LLM calls
+        # canned exec: no execution LLM calls. The history search is part of the handoff, so it still runs.
+        assert all(set(t["by_purpose"]) <= {"interaction", "helper_search"} for t in conv["turns"])
     # ...and the canned reports really were relayed (a crash inside the patched runtime is swallowed as a FAILED result)
     traced = (stub_run.dir / "traces.jsonl").read_text()
     assert "[SUCCESS]" in traced and "Execution failed" not in traced

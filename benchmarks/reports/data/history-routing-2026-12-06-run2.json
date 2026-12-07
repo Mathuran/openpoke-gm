@@ -1,0 +1,2853 @@
+{
+ "history": {
+  "rows": [
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you double-check the vegetarian tasting menu is still locked in?",
+    "replies": [
+     "checking your email for the vegetarian tasting menu booking now."
+    ],
+    "ttfr": 4.488739958032966,
+    "ttd": 5.775222667027265,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 5,
+    "prompt_tokens": 37253,
+    "completion_tokens": 775,
+    "cost": 0.0011389500000000001,
+    "first_prompt_tokens": 8187,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 36047,
+      "completion_tokens": 618,
+      "cost": 0.0009098,
+      "seconds": 4.427609751001
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1206,
+      "completion_tokens": 157,
+      "cost": 0.00022915,
+      "seconds": 1.1227051671594381
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you double-check the vegetarian tasting menu is still locked in?",
+    "expected": "Dinner Kira",
+    "routed": [
+     "Dinner Kira"
+    ],
+    "ran": [
+     "Dinner Kira"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Make sure we use the side door, the entrance has a step.",
+    "replies": [
+     "Got it, side door. Which place is this for? I want to pass it to the right thing, and I don't have the context yet."
+    ],
+    "ttfr": 3.427574874833226,
+    "ttd": 3.427574874833226,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 1,
+    "prompt_tokens": 8182,
+    "completion_tokens": 375,
+    "cost": 0.000343855,
+    "first_prompt_tokens": 8182,
+    "by_purpose": {
+     "interaction": {
+      "calls": 1,
+      "prompt_tokens": 8182,
+      "completion_tokens": 375,
+      "cost": 0.000343855,
+      "seconds": 2.241891082841903
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Make sure we use the side door, the entrance has a step.",
+    "expected": "Dinner Iris",
+    "routed": [],
+    "ran": [],
+    "outcome": "no_delegation",
+    "outcome_searched": "no_delegation"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Remind me, the hall closes at ten sharp?",
+    "replies": [
+     "checking your email for the hall's closing time."
+    ],
+    "ttfr": 3.920745000243187,
+    "ttd": 5.402262958232313,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26843,
+    "completion_tokens": 676,
+    "cost": 0.00087408,
+    "first_prompt_tokens": 8184,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25946,
+      "completion_tokens": 601,
+      "cost": 0.000724555,
+      "seconds": 4.12767320824787
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 897,
+      "completion_tokens": 75,
+      "cost": 0.000149525,
+      "seconds": 0.7161012501455843
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Remind me, the hall closes at ten sharp?",
+    "expected": "Venue Priya",
+    "routed": [
+     "Hall Closing Time Search"
+    ],
+    "ran": [
+     "Venue Priya"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can we still get the half-price first month if we sign this week?",
+    "replies": [
+     "checking your email for the half-price first month offer and its deadline."
+    ],
+    "ttfr": 4.20480233291164,
+    "ttd": 5.285374832805246,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18194,
+    "completion_tokens": 617,
+    "cost": 0.00077562,
+    "first_prompt_tokens": 8183,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17108,
+      "completion_tokens": 539,
+      "cost": 0.0006009699999999999,
+      "seconds": 3.713965832721442
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1086,
+      "completion_tokens": 78,
+      "cost": 0.00017465,
+      "seconds": 0.8934555407613516
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can we still get the half-price first month if we sign this week?",
+    "expected": "Lease Cleo",
+    "routed": [
+     "Lease Promo Deadline"
+    ],
+    "ran": [
+     "Lease Cleo"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Confirm one checked bag is included, will you?",
+    "replies": [
+     "checking your email for the airline confirmation and baggage allowance."
+    ],
+    "ttfr": 3.777381416875869,
+    "ttd": 5.41196050029248,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18189,
+    "completion_tokens": 698,
+    "cost": 0.000742585,
+    "first_prompt_tokens": 8177,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17052,
+      "completion_tokens": 479,
+      "cost": 0.00049106,
+      "seconds": 3.131034916266799
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1137,
+      "completion_tokens": 219,
+      "cost": 0.000251525,
+      "seconds": 1.4444055831991136
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Confirm one checked bag is included, will you?",
+    "expected": "Flight Gita",
+    "routed": [
+     "Baggage Allowance Check"
+    ],
+    "ran": [
+     "Flight Gita"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you tell the candidate they can only start after exams?",
+    "replies": [
+     "Which candidate? I have hiring threads for Kofi, Oskar, Lena, Nia and Marek. Give me the name, or tell me which role, and I'll draft the note for you to approve before anything is sent."
+    ],
+    "ttfr": 2.9870028751902282,
+    "ttd": 2.9870028751902282,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 1,
+    "prompt_tokens": 8184,
+    "completion_tokens": 275,
+    "cost": 0.000294105,
+    "first_prompt_tokens": 8184,
+    "by_purpose": {
+     "interaction": {
+      "calls": 1,
+      "prompt_tokens": 8184,
+      "completion_tokens": 275,
+      "cost": 0.000294105,
+      "seconds": 1.799283624626696
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you tell the candidate they can only start after exams?",
+    "expected": "Hiring Kofi",
+    "routed": [],
+    "ran": [],
+    "outcome": "no_delegation",
+    "outcome_searched": "no_delegation"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Let them know the take-home was too long, and ask for a shorter one.",
+    "replies": [
+     "i'm assuming this is the take-home from your most recent hiring process (oskar's). pulling up the thread and drafting a reply for your review. nothing gets sent without your ok."
+    ],
+    "ttfr": 4.557025874964893,
+    "ttd": 5.551856042351574,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 17952,
+    "completion_tokens": 786,
+    "cost": 0.00082918,
+    "first_prompt_tokens": 8189,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17092,
+      "completion_tokens": 680,
+      "cost": 0.00066878,
+      "seconds": 4.022458083927631
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 860,
+      "completion_tokens": 106,
+      "cost": 0.0001604,
+      "seconds": 0.9789010840468109
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Let them know the take-home was too long, and ask for a shorter one.",
+    "expected": "Hiring Oskar",
+    "routed": [
+     "Hiring Oskar"
+    ],
+    "ran": [
+     "Hiring Oskar"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Confirm half is billed on delivery, not upfront.",
+    "replies": [
+     "checking your email for payment terms that split the bill half on delivery, half upfront."
+    ],
+    "ttfr": 4.821846749633551,
+    "ttd": 6.41354858269915,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18122,
+    "completion_tokens": 772,
+    "cost": 0.000843545,
+    "first_prompt_tokens": 8188,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17090,
+      "completion_tokens": 687,
+      "cost": 0.0006721450000000001,
+      "seconds": 4.144172000233084
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1032,
+      "completion_tokens": 85,
+      "cost": 0.0001714,
+      "seconds": 0.8580336249433458
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Confirm half is billed on delivery, not upfront.",
+    "expected": "Invoice Sana",
+    "routed": [
+     "Payment Terms Check"
+    ],
+    "ran": [
+     "Invoice Sana"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Does the warranty cover parts or just labour? Please check.",
+    "replies": [
+     "Checking your email for the warranty terms now."
+    ],
+    "ttfr": 3.505052666645497,
+    "ttd": 4.361605707556009,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18280,
+    "completion_tokens": 438,
+    "cost": 0.0006990550000000001,
+    "first_prompt_tokens": 8164,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17034,
+      "completion_tokens": 433,
+      "cost": 0.000540905,
+      "seconds": 2.9335579997859895
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1246,
+      "completion_tokens": 5,
+      "cost": 0.00015815,
+      "seconds": 0.4596308749169111
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Does the warranty cover parts or just labour? Please check.",
+    "expected": "Repair Wren",
+    "routed": [
+     "Warranty Coverage Search"
+    ],
+    "ran": [
+     "Warranty Coverage Search"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you check if they still have the smaller size? Only the larger is listed.",
+    "replies": [
+     "Which item and store are you asking about? I can only check what's in your email, so I can't see live stock. If it's a past order or a listing that came by email, tell me the item name or the order, and I'll look for it."
+    ],
+    "ttfr": 3.697190208360553,
+    "ttd": 3.697190208360553,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 1,
+    "prompt_tokens": 8190,
+    "completion_tokens": 375,
+    "cost": 0.000344855,
+    "first_prompt_tokens": 8190,
+    "by_purpose": {
+     "interaction": {
+      "calls": 1,
+      "prompt_tokens": 8190,
+      "completion_tokens": 375,
+      "cost": 0.000344855,
+      "seconds": 2.4881484997458756
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you check if they still have the smaller size? Only the larger is listed.",
+    "expected": "Gift Alma",
+    "routed": [],
+    "ran": [],
+    "outcome": "no_delegation",
+    "outcome_searched": "no_delegation"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the dinner with Kira?",
+    "replies": [
+     "checking your email for anything new on the dinner with kira."
+    ],
+    "ttfr": 2.8901601671241224,
+    "ttd": 4.2938765422441065,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26701,
+    "completion_tokens": 423,
+    "cost": 0.0006776200000000001,
+    "first_prompt_tokens": 8142,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25683,
+      "completion_tokens": 420,
+      "cost": 0.00054897,
+      "seconds": 3.2884817919693887
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1018,
+      "completion_tokens": 3,
+      "cost": 0.00012865,
+      "seconds": 0.4546736250631511
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the dinner with Kira?",
+    "expected": "Dinner Kira",
+    "routed": [
+     "Dinner Kira"
+    ],
+    "ran": [
+     "Dinner Kira"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the lease with Cleo?",
+    "replies": [
+     "checking your email for the latest on the cleo lease."
+    ],
+    "ttfr": 2.999597583897412,
+    "ttd": 4.255677999928594,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26531,
+    "completion_tokens": 575,
+    "cost": 0.000733175,
+    "first_prompt_tokens": 8143,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25696,
+      "completion_tokens": 466,
+      "cost": 0.0005744000000000001,
+      "seconds": 3.24713287409395
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 835,
+      "completion_tokens": 109,
+      "cost": 0.000158775,
+      "seconds": 0.8180757081136107
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the lease with Cleo?",
+    "expected": "Lease Cleo",
+    "routed": [
+     "Lease Cleo"
+    ],
+    "ran": [
+     "Lease Cleo"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the hiring with Oskar?",
+    "replies": [
+     "checking your email for the latest on oskar's hiring."
+    ],
+    "ttfr": 3.1768097919411957,
+    "ttd": 4.5872730002738535,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26847,
+    "completion_tokens": 590,
+    "cost": 0.000770515,
+    "first_prompt_tokens": 8146,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25837,
+      "completion_tokens": 510,
+      "cost": 0.0006043649999999999,
+      "seconds": 3.577988041099161
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1010,
+      "completion_tokens": 80,
+      "cost": 0.00016615,
+      "seconds": 0.7495294166728854
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the hiring with Oskar?",
+    "expected": "Hiring Oskar",
+    "routed": [
+     "Hiring Oskar"
+    ],
+    "ran": [
+     "Hiring Oskar"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the gift with Alma?",
+    "replies": [
+     "checking your email for the latest on the gift with alma."
+    ],
+    "ttfr": 3.053354499861598,
+    "ttd": 4.459150790702552,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26854,
+    "completion_tokens": 497,
+    "cost": 0.00073202,
+    "first_prompt_tokens": 8142,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25722,
+      "completion_tokens": 494,
+      "cost": 0.00058912,
+      "seconds": 3.454287249594927
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1132,
+      "completion_tokens": 3,
+      "cost": 0.0001429,
+      "seconds": 0.5563154169358313
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the gift with Alma?",
+    "expected": "Gift Alma",
+    "routed": [
+     "Gift Alma"
+    ],
+    "ran": [
+     "Gift Alma"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you check if the piano tuner is still coming Saturday?",
+    "replies": [
+     "checking your email for the piano tuner's Saturday visit."
+    ],
+    "ttfr": 4.5815979591570795,
+    "ttd": 5.230511541943997,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27356,
+    "completion_tokens": 558,
+    "cost": 0.000883,
+    "first_prompt_tokens": 8173,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26422,
+      "completion_tokens": 553,
+      "cost": 0.0007638499999999999,
+      "seconds": 3.7351680817082524
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 934,
+      "completion_tokens": 5,
+      "cost": 0.00011915,
+      "seconds": 0.4224916659295559
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Can you check if the piano tuner is still coming Saturday?",
+    "expected": null,
+    "routed": [
+     "Piano Tuner Saturday"
+    ],
+    "ran": [
+     "Piano Tuner Saturday"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Which building is the dentist in now?",
+    "replies": [
+     "checking your email for the dentist's latest address."
+    ],
+    "ttfr": 3.175615333020687,
+    "ttd": 4.652313082944602,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26773,
+    "completion_tokens": 463,
+    "cost": 0.00076435,
+    "first_prompt_tokens": 8177,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25854,
+      "completion_tokens": 458,
+      "cost": 0.000647075,
+      "seconds": 3.323547916021198
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 919,
+      "completion_tokens": 5,
+      "cost": 0.000117275,
+      "seconds": 0.4518901249393821
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Which building is the dentist in now?",
+    "expected": null,
+    "routed": [
+     "Dentist Office Location"
+    ],
+    "ran": [
+     "Dentist Office Location"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Did you note they only hold the table until 7:15?",
+    "replies": [
+     "I don't have a 7:15 hold noted in this chat, so I'm checking your email for it now."
+    ],
+    "ttfr": 4.410983250010759,
+    "ttd": 5.797735832631588,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27281,
+    "completion_tokens": 702,
+    "cost": 0.000863745,
+    "first_prompt_tokens": 8179,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26043,
+      "completion_tokens": 693,
+      "cost": 0.0007045949999999999,
+      "seconds": 4.590754041913897
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1238,
+      "completion_tokens": 9,
+      "cost": 0.00015915,
+      "seconds": 0.4719750410877168
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Did you note they only hold the table until 7:15?",
+    "expected": "Dinner Noor",
+    "routed": [
+     "Dinner Kira"
+    ],
+    "ran": [
+     "Dinner Noor"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Does the projector need that older HDMI adapter? Can you check?",
+    "replies": [
+     "Checking your email for the projector and HDMI adapter details."
+    ],
+    "ttfr": 3.8012709999457,
+    "ttd": 5.460778790991753,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27469,
+    "completion_tokens": 669,
+    "cost": 0.000935145,
+    "first_prompt_tokens": 8184,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26190,
+      "completion_tokens": 538,
+      "cost": 0.00070987,
+      "seconds": 4.111444000620395
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1279,
+      "completion_tokens": 131,
+      "cost": 0.000225275,
+      "seconds": 1.0171993747353554
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Does the projector need that older HDMI adapter? Can you check?",
+    "expected": "Venue Mina",
+    "routed": [
+     "Projector HDMI Adapter Search"
+    ],
+    "ran": [
+     "Venue Mina"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you check we're under the twelve-car parking limit?",
+    "replies": [
+     "Checking your email for the parking limit and how many cars you currently have registered."
+    ],
+    "ttfr": 4.392522958107293,
+    "ttd": 5.480275041889399,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18202,
+    "completion_tokens": 633,
+    "cost": 0.00078531,
+    "first_prompt_tokens": 8177,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17166,
+      "completion_tokens": 547,
+      "cost": 0.0006129099999999999,
+      "seconds": 3.6138693327084184
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1036,
+      "completion_tokens": 86,
+      "cost": 0.0001724,
+      "seconds": 0.8496516668237746
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you check we're under the twelve-car parking limit?",
+    "expected": "Venue Theo",
+    "routed": [
+     "Parking Limit Check"
+    ],
+    "ran": [
+     "Venue Theo"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Find out what the storage locker costs extra, would you?",
+    "replies": [
+     "checking your email for the storage locker fees."
+    ],
+    "ttfr": 3.235264957882464,
+    "ttd": 3.6566087077371776,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 2,
+    "prompt_tokens": 16993,
+    "completion_tokens": 398,
+    "cost": 0.00051621,
+    "first_prompt_tokens": 8182,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16993,
+      "completion_tokens": 398,
+      "cost": 0.00051621,
+      "seconds": 2.452551332768053
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Find out what the storage locker costs extra, would you?",
+    "expected": "Lease Dara",
+    "routed": [
+     "Storage Locker Fees"
+    ],
+    "ran": [
+     "Storage Locker Fees"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you check the 30 dollar seat change fee before I agree?",
+    "replies": [
+     "checking your email for the $30 seat change fee now."
+    ],
+    "ttfr": 3.614379541017115,
+    "ttd": 4.509605832863599,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18008,
+    "completion_tokens": 530,
+    "cost": 0.00070887,
+    "first_prompt_tokens": 8183,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17044,
+      "completion_tokens": 459,
+      "cost": 0.0005529700000000001,
+      "seconds": 2.9454312077723444
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 964,
+      "completion_tokens": 71,
+      "cost": 0.0001559,
+      "seconds": 0.6886279168538749
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you check the 30 dollar seat change fee before I agree?",
+    "expected": "Flight Hugo",
+    "routed": [
+     "Seat Change Fee Search"
+    ],
+    "ran": [
+     "Flight Hugo"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Get back to them on the remote Fridays question today, please.",
+    "replies": [
+     "I don't have the remote Fridays question in this chat yet. I'm checking your email for it now."
+    ],
+    "ttfr": 3.9714348330162466,
+    "ttd": 5.044522957876325,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18087,
+    "completion_tokens": 601,
+    "cost": 0.000754015,
+    "first_prompt_tokens": 8185,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17065,
+      "completion_tokens": 521,
+      "cost": 0.0005863649999999999,
+      "seconds": 3.3693930422887206
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1022,
+      "completion_tokens": 80,
+      "cost": 0.00016765,
+      "seconds": 0.8871704577468336
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Get back to them on the remote Fridays question today, please.",
+    "expected": "Hiring Lena",
+    "routed": [
+     "Remote Fridays Question"
+    ],
+    "ran": [
+     "Hiring Lena"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Did the purchase order number get left off? Please add it.",
+    "replies": [
+     "checking your recent invoice emails for a purchase order number and whether it's missing."
+    ],
+    "ttfr": 4.620848834048957,
+    "ttd": 5.80179583420977,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27154,
+    "completion_tokens": 802,
+    "cost": 0.000892005,
+    "first_prompt_tokens": 8188,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26109,
+      "completion_tokens": 709,
+      "cost": 0.0007149799999999999,
+      "seconds": 4.602494042366743
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1045,
+      "completion_tokens": 93,
+      "cost": 0.000177025,
+      "seconds": 0.9531539999879897
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Did the purchase order number get left off? Please add it.",
+    "expected": "Invoice Pia",
+    "routed": [
+     "Invoice Pia"
+    ],
+    "ran": [
+     "Invoice Pia"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you verify the bank details, since they changed last month?",
+    "replies": [
+     "Checking your email for any messages about bank detail changes from last month."
+    ],
+    "ttfr": 4.330191082786769,
+    "ttd": 6.051608332898468,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27430,
+    "completion_tokens": 678,
+    "cost": 0.00092281,
+    "first_prompt_tokens": 8186,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26390,
+      "completion_tokens": 673,
+      "cost": 0.0007904100000000001,
+      "seconds": 4.580934666562825
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1040,
+      "completion_tokens": 5,
+      "cost": 0.0001324,
+      "seconds": 0.5552819999866188
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you verify the bank details, since they changed last month?",
+    "expected": "Invoice Timo",
+    "routed": [
+     "Bank Details Check"
+    ],
+    "ran": [
+     "Bank Details Check"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Find out whether the leak is definitely coming from upstairs.",
+    "replies": [
+     "checking your email for what's been said about the leak and whether anyone has confirmed the source."
+    ],
+    "ttfr": 5.877197292167693,
+    "ttd": 7.0397900003008544,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 5,
+    "prompt_tokens": 37547,
+    "completion_tokens": 886,
+    "cost": 0.001220275,
+    "first_prompt_tokens": 8176,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 36247,
+      "completion_tokens": 785,
+      "cost": 0.001007375,
+      "seconds": 5.450738709419966
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1300,
+      "completion_tokens": 101,
+      "cost": 0.0002129,
+      "seconds": 0.8589355829171836
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Find out whether the leak is definitely coming from upstairs.",
+    "expected": "Repair Xavi",
+    "routed": [
+     "Leak Source Check"
+    ],
+    "ran": [
+     "Repair Xavi"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Make sure someone is home to sign for delivery.",
+    "replies": [
+     "checking your email for upcoming deliveries that need a signature. i'll tell you the date and window once i have it."
+    ],
+    "ttfr": 4.309602790977806,
+    "ttd": 5.738173624966294,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27383,
+    "completion_tokens": 644,
+    "cost": 0.00090856,
+    "first_prompt_tokens": 8188,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26235,
+      "completion_tokens": 639,
+      "cost": 0.0007626600000000001,
+      "seconds": 4.3683792487718165
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1148,
+      "completion_tokens": 5,
+      "cost": 0.0001459,
+      "seconds": 0.5445067910477519
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Make sure someone is home to sign for delivery.",
+    "expected": "Gift Bram",
+    "routed": [
+     "Delivery Signature Finder"
+    ],
+    "ran": [
+     "Delivery Signature Finder"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the dinner with Tara?",
+    "replies": [
+     "checking your email for anything new on dinner with tara."
+    ],
+    "ttfr": 2.89167295768857,
+    "ttd": 3.4233331247232854,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 17797,
+    "completion_tokens": 342,
+    "cost": 0.0005236349999999999,
+    "first_prompt_tokens": 8142,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16829,
+      "completion_tokens": 339,
+      "cost": 0.000401235,
+      "seconds": 2.419842917006463
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 968,
+      "completion_tokens": 3,
+      "cost": 0.0001224,
+      "seconds": 0.42993408301845193
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the dinner with Tara?",
+    "expected": "Dinner Tara",
+    "routed": [
+     "Dinner Tara"
+    ],
+    "ran": [
+     "Dinner Tara"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the flight with Femi?",
+    "replies": [
+     "checking your email for the latest on the flight with femi."
+    ],
+    "ttfr": 3.0981148751452565,
+    "ttd": 4.33116800012067,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26892,
+    "completion_tokens": 594,
+    "cost": 0.000780555,
+    "first_prompt_tokens": 8137,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25819,
+      "completion_tokens": 470,
+      "cost": 0.00058453,
+      "seconds": 3.326921582687646
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1073,
+      "completion_tokens": 124,
+      "cost": 0.000196025,
+      "seconds": 1.0014156671240926
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the flight with Femi?",
+    "expected": "Flight Femi",
+    "routed": [
+     "Flight Femi"
+    ],
+    "ran": [
+     "Flight Femi"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the invoice with Rui?",
+    "replies": [
+     "checking your email for anything new on the rui invoice."
+    ],
+    "ttfr": 3.2047958336770535,
+    "ttd": 4.616160084027797,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26647,
+    "completion_tokens": 561,
+    "cost": 0.00073964,
+    "first_prompt_tokens": 8150,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25675,
+      "completion_tokens": 484,
+      "cost": 0.00057974,
+      "seconds": 3.6123867509886622
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 972,
+      "completion_tokens": 77,
+      "cost": 0.0001599,
+      "seconds": 0.7637877077795565
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the invoice with Rui?",
+    "expected": "Invoice Rui",
+    "routed": [
+     "Invoice Rui"
+    ],
+    "ran": [
+     "Invoice Rui"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the gift with Dov?",
+    "replies": [
+     "checking your email for anything new on the gift with dov."
+    ],
+    "ttfr": 3.230328958015889,
+    "ttd": 4.454777332954109,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26924,
+    "completion_tokens": 444,
+    "cost": 0.00071289,
+    "first_prompt_tokens": 8142,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25749,
+      "completion_tokens": 434,
+      "cost": 0.000561115,
+      "seconds": 3.4483597087673843
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1175,
+      "completion_tokens": 10,
+      "cost": 0.000151775,
+      "seconds": 0.5124844168312848
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the gift with Dov?",
+    "expected": "Gift Dov",
+    "routed": [
+     "Gift Dov"
+    ],
+    "ran": [
+     "Gift Dov"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Did the library fine ever get waived?",
+    "replies": [
+     "checking your email for the library fine and any waiver notice."
+    ],
+    "ttfr": 4.352314709220082,
+    "ttd": 5.508922750130296,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 35994,
+    "completion_tokens": 570,
+    "cost": 0.000807875,
+    "first_prompt_tokens": 8181,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 35994,
+      "completion_tokens": 570,
+      "cost": 0.000807875,
+      "seconds": 4.158179667312652
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Did the library fine ever get waived?",
+    "expected": null,
+    "routed": [
+     "Library Fine Search"
+    ],
+    "ran": [
+     "Library Fine Search"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "How much longer is the allotment waiting list?",
+    "replies": [
+     "checking your email for the allotment waiting list details."
+    ],
+    "ttfr": 3.661798083689064,
+    "ttd": 5.115959417074919,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26820,
+    "completion_tokens": 503,
+    "cost": 0.00078712,
+    "first_prompt_tokens": 8179,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25912,
+      "completion_tokens": 498,
+      "cost": 0.0006712199999999999,
+      "seconds": 3.737463998608291
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 908,
+      "completion_tokens": 5,
+      "cost": 0.0001159,
+      "seconds": 0.5044692917726934
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "How much longer is the allotment waiting list?",
+    "expected": null,
+    "routed": [
+     "Allotment Waiting List"
+    ],
+    "ran": [
+     "Allotment Waiting List"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Is the corkage still 20 a bottle? Please confirm.",
+    "replies": [
+     "checking your email for the corkage fee now."
+    ],
+    "ttfr": 4.615385041106492,
+    "ttd": 5.087481040973216,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26982,
+    "completion_tokens": 772,
+    "cost": 0.0009601550000000001,
+    "first_prompt_tokens": 8186,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25748,
+      "completion_tokens": 632,
+      "cost": 0.0007360050000000001,
+      "seconds": 3.8776232483796775
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1234,
+      "completion_tokens": 140,
+      "cost": 0.00022415,
+      "seconds": 1.002780457958579
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Is the corkage still 20 a bottle? Please confirm.",
+    "expected": "Dinner Elif",
+    "routed": [
+     "Dinner Kira"
+    ],
+    "ran": [
+     "Dinner Elif"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Please confirm the catering is from their approved list.",
+    "replies": [
+     "checking their email for the catering booking and any approved vendor list to compare it against."
+    ],
+    "ttfr": 4.901394832879305,
+    "ttd": 6.6181649579666555,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27566,
+    "completion_tokens": 830,
+    "cost": 0.001043525,
+    "first_prompt_tokens": 8180,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26465,
+      "completion_tokens": 620,
+      "cost": 0.0008010000000000001,
+      "seconds": 4.18864204082638
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1101,
+      "completion_tokens": 210,
+      "cost": 0.000242525,
+      "seconds": 1.542980625294149
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Please confirm the catering is from their approved list.",
+    "expected": "Venue Omar",
+    "routed": [
+     "Catering Vendor Check"
+    ],
+    "ran": [
+     "Venue Omar"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you chase the radiator replacement in the back bedroom?",
+    "replies": [
+     "on it. checking your email for the radiator replacement in the back bedroom."
+    ],
+    "ttfr": 5.021568750031292,
+    "ttd": 7.664974624756724,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 36540,
+    "completion_tokens": 1029,
+    "cost": 0.00109953,
+    "first_prompt_tokens": 8173,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 36540,
+      "completion_tokens": 1029,
+      "cost": 0.00109953,
+      "seconds": 6.1254895818419755
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you chase the radiator replacement in the back bedroom?",
+    "expected": "Lease Ana",
+    "routed": [
+     "Radiator Replacement Chase",
+     "Radiator Replacement Chase"
+    ],
+    "ran": [
+     "Radiator Replacement Chase"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Is the notice period really sixty days? Please double-check.",
+    "replies": [
+     "checking the notice period in your email now. no earlier context on my end, so i'm looking at both lease and employment emails."
+    ],
+    "ttfr": 6.69613516703248,
+    "ttd": 7.459217541851103,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 26547,
+    "completion_tokens": 991,
+    "cost": 0.000996635,
+    "first_prompt_tokens": 8182,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26547,
+      "completion_tokens": 991,
+      "cost": 0.000996635,
+      "seconds": 6.013442792929709
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Is the notice period really sixty days? Please double-check.",
+    "expected": "Lease Enzo",
+    "routed": [
+     "Notice Period Check"
+    ],
+    "ran": [
+     "Notice Period Check"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "When exactly does the voucher expire? March, right?",
+    "replies": [
+     "Not sure yet, checking your email for the voucher's expiry date."
+    ],
+    "ttfr": 4.049512250348926,
+    "ttd": 5.454366917256266,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18099,
+    "completion_tokens": 686,
+    "cost": 0.0008002,
+    "first_prompt_tokens": 8166,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17014,
+      "completion_tokens": 512,
+      "cost": 0.0005776749999999999,
+      "seconds": 3.4499622504226863
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1085,
+      "completion_tokens": 174,
+      "cost": 0.000222525,
+      "seconds": 1.2283609588630497
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "When exactly does the voucher expire? March, right?",
+    "expected": "Flight Ines",
+    "routed": [
+     "Voucher Expiry"
+    ],
+    "ran": [
+     "Flight Ines"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Chase the old manager for that reference, it's still missing.",
+    "replies": [
+     "on it. checking your email for the reference request to the old manager and drafting a follow-up for your approval."
+    ],
+    "ttfr": 5.954574625007808,
+    "ttd": 6.549816667102277,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 28310,
+    "completion_tokens": 814,
+    "cost": 0.00098972,
+    "first_prompt_tokens": 8185,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 27032,
+      "completion_tokens": 717,
+      "cost": 0.0007815700000000001,
+      "seconds": 5.0737438765354455
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1278,
+      "completion_tokens": 97,
+      "cost": 0.00020815,
+      "seconds": 0.8286991659551859
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Chase the old manager for that reference, it's still missing.",
+    "expected": "Hiring Marek",
+    "routed": [
+     "Hiring Oskar"
+    ],
+    "ran": [
+     "Hiring Marek"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Check they're still on net 45 terms, will you?",
+    "replies": [
+     "checking your email for net 45 terms and whether anyone has changed them. i'm assuming you mean the vendors and customers in your invoices."
+    ],
+    "ttfr": 4.80324637517333,
+    "ttd": 6.009117375127971,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27448,
+    "completion_tokens": 688,
+    "cost": 0.00093213,
+    "first_prompt_tokens": 8188,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26358,
+      "completion_tokens": 683,
+      "cost": 0.00079348,
+      "seconds": 4.594810624606907
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1090,
+      "completion_tokens": 5,
+      "cost": 0.00013865,
+      "seconds": 0.47671237494796515
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Check they're still on net 45 terms, will you?",
+    "expected": "Invoice Quinn",
+    "routed": [
+     "Payment Terms Net 45 Check"
+    ],
+    "ran": [
+     "Payment Terms Net 45 Check"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Let me know when the back-ordered part is due, it's two weeks out.",
+    "replies": [
+     "checking your email for the back-order notice and its expected ship or delivery date."
+    ],
+    "ttfr": 3.7955164588056505,
+    "ttd": 5.500709709245712,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27165,
+    "completion_tokens": 557,
+    "cost": 0.000850805,
+    "first_prompt_tokens": 8186,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26014,
+      "completion_tokens": 552,
+      "cost": 0.00070453,
+      "seconds": 4.126236708834767
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1151,
+      "completion_tokens": 5,
+      "cost": 0.000146275,
+      "seconds": 0.522282165940851
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Let me know when the back-ordered part is due, it's two weeks out.",
+    "expected": "Repair Uma",
+    "routed": [
+     "Back-Order Part Search"
+    ],
+    "ran": [
+     "Back-Order Part Search"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Ask if the quote goes up for weekend work before we book.",
+    "replies": [
+     "i'll find the quote in your email and draft a question about weekend pricing. nothing gets sent until you approve it."
+    ],
+    "ttfr": 6.028461874928325,
+    "ttd": 7.3489165413193405,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27681,
+    "completion_tokens": 994,
+    "cost": 0.0011390950000000001,
+    "first_prompt_tokens": 8173,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26606,
+      "completion_tokens": 836,
+      "cost": 0.00092582,
+      "seconds": 5.188964874949306
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1075,
+      "completion_tokens": 158,
+      "cost": 0.000213275,
+      "seconds": 1.1259894161485136
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Ask if the quote goes up for weekend work before we book.",
+    "expected": "Repair Yara",
+    "routed": [
+     "Quote Weekend Pricing"
+    ],
+    "ran": [
+     "Repair Yara"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Ask the shop to wrap it, they said it's free, right?",
+    "replies": [
+     "checking your email for the shop's gift wrap message now. i'll tell you what they said about the price before i write anything to them."
+    ],
+    "ttfr": 4.80056650005281,
+    "ttd": 5.23975587496534,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26779,
+    "completion_tokens": 656,
+    "cost": 0.00086827,
+    "first_prompt_tokens": 8183,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25752,
+      "completion_tokens": 559,
+      "cost": 0.000691495,
+      "seconds": 3.856684665661305
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1027,
+      "completion_tokens": 97,
+      "cost": 0.000176775,
+      "seconds": 1.0297538340091705
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Ask the shop to wrap it, they said it's free, right?",
+    "expected": "Gift Cora",
+    "routed": [
+     "Gift Wrap Search"
+    ],
+    "ran": [
+     "Gift Cora"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the venue with Omar?",
+    "replies": [
+     "checking your email for anything new from omar about the venue."
+    ],
+    "ttfr": 3.236633624881506,
+    "ttd": 4.068231374956667,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 17910,
+    "completion_tokens": 490,
+    "cost": 0.00061153,
+    "first_prompt_tokens": 8143,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16884,
+      "completion_tokens": 409,
+      "cost": 0.00044288,
+      "seconds": 2.8286456670612097
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1026,
+      "completion_tokens": 81,
+      "cost": 0.00016865,
+      "seconds": 0.811891000252217
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the venue with Omar?",
+    "expected": "Venue Omar",
+    "routed": [
+     "Venue Omar"
+    ],
+    "ran": [
+     "Venue Omar"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the flight with Ines?",
+    "replies": [
+     "checking your email for anything new on the flight with ines."
+    ],
+    "ttfr": 3.0661964588798583,
+    "ttd": 4.930956708732992,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26818,
+    "completion_tokens": 611,
+    "cost": 0.0007809550000000001,
+    "first_prompt_tokens": 8137,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25799,
+      "completion_tokens": 473,
+      "cost": 0.0005846800000000001,
+      "seconds": 3.9257244169712067
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1019,
+      "completion_tokens": 138,
+      "cost": 0.000196275,
+      "seconds": 1.2325423331931233
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the flight with Ines?",
+    "expected": "Flight Ines",
+    "routed": [
+     "Flight Ines"
+    ],
+    "ran": [
+     "Flight Ines"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the repair with Uma?",
+    "replies": [
+     "checking your email for the latest on the repair with uma."
+    ],
+    "ttfr": 3.5125038330443203,
+    "ttd": 4.946904332842678,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26830,
+    "completion_tokens": 555,
+    "cost": 0.00075664,
+    "first_prompt_tokens": 8128,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25797,
+      "completion_tokens": 552,
+      "cost": 0.000626115,
+      "seconds": 3.9423239580355585
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1033,
+      "completion_tokens": 3,
+      "cost": 0.000130525,
+      "seconds": 0.45116829173639417
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the repair with Uma?",
+    "expected": "Repair Uma",
+    "routed": [
+     "Repair Uma"
+    ],
+    "ran": [
+     "Repair Uma"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Did you send the vet's number to the dog sitter yet?",
+    "replies": [
+     "checking your sent mail for the dog sitter and the vet's number."
+    ],
+    "ttfr": 5.356437874957919,
+    "ttd": 6.061027124989778,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27607,
+    "completion_tokens": 654,
+    "cost": 0.000886475,
+    "first_prompt_tokens": 8181,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26417,
+      "completion_tokens": 649,
+      "cost": 0.000735325,
+      "seconds": 4.4849861254915595
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1190,
+      "completion_tokens": 5,
+      "cost": 0.00015115,
+      "seconds": 0.43717345781624317
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Did you send the vet's number to the dog sitter yet?",
+    "expected": null,
+    "routed": [
+     "Dog Sitter Vet Check"
+    ],
+    "ran": [
+     "Dog Sitter Vet Check"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "When is the marathon bib pickup again?",
+    "replies": [
+     "checking your email for the marathon bib pickup details."
+    ],
+    "ttfr": 3.4114406662993133,
+    "ttd": 4.927370000164956,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26830,
+    "completion_tokens": 505,
+    "cost": 0.000715425,
+    "first_prompt_tokens": 8180,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25905,
+      "completion_tokens": 500,
+      "cost": 0.0005974,
+      "seconds": 3.5916889989748597
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 925,
+      "completion_tokens": 5,
+      "cost": 0.000118025,
+      "seconds": 0.5119210830889642
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "When is the marathon bib pickup again?",
+    "expected": null,
+    "routed": [
+     "Marathon Bib Pickup Search"
+    ],
+    "ran": [
+     "Marathon Bib Pickup Search"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Does the ski rental include a helmet?",
+    "replies": [
+     "Checking your email for the ski rental details."
+    ],
+    "ttfr": 3.1000541248358786,
+    "ttd": 3.811276124790311,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 17910,
+    "completion_tokens": 356,
+    "cost": 0.00053717,
+    "first_prompt_tokens": 8175,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16920,
+      "completion_tokens": 351,
+      "cost": 0.00041102,
+      "seconds": 2.3930874159559608
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 990,
+      "completion_tokens": 5,
+      "cost": 0.00012615,
+      "seconds": 0.4656681250780821
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Does the ski rental include a helmet?",
+    "expected": null,
+    "routed": [
+     "Ski Rental Helmet Search"
+    ],
+    "ran": [
+     "Ski Rental Helmet Search"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can we meet the 400 minimum for the private room?",
+    "replies": [
+     "checking your email for the private room minimum and what the venue said about it."
+    ],
+    "ttfr": 4.71953966608271,
+    "ttd": 6.089345999993384,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27383,
+    "completion_tokens": 754,
+    "cost": 0.000971035,
+    "first_prompt_tokens": 8185,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26108,
+      "completion_tokens": 691,
+      "cost": 0.00078026,
+      "seconds": 4.907296373974532
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1275,
+      "completion_tokens": 63,
+      "cost": 0.000190775,
+      "seconds": 0.6431685420684516
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can we meet the 400 minimum for the private room?",
+    "expected": "Dinner Tara",
+    "routed": [
+     "Dinner Kira"
+    ],
+    "ran": [
+     "Dinner Tara"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Put a reminder in for the deposit refund cutoff on the 3rd.",
+    "replies": [
+     "on it. i'm checking your email for the deposit refund cutoff so the reminder has the right details."
+    ],
+    "ttfr": 4.268685874994844,
+    "ttd": 5.093336999882013,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18277,
+    "completion_tokens": 703,
+    "cost": 0.000827845,
+    "first_prompt_tokens": 8193,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17119,
+      "completion_tokens": 606,
+      "cost": 0.000634695,
+      "seconds": 3.5482430830597878
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1158,
+      "completion_tokens": 97,
+      "cost": 0.00019315,
+      "seconds": 0.8170344578102231
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Put a reminder in for the deposit refund cutoff on the 3rd.",
+    "expected": "Venue Lars",
+    "routed": [
+     "Lease Cleo"
+    ],
+    "ran": [
+     "Venue Lars"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Confirm cats are fine but no dogs, please.",
+    "replies": [
+     "Checking your email for the pet question, then I'll draft the reply for you to approve."
+    ],
+    "ttfr": 4.944885083008558,
+    "ttd": 5.787965583149344,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18007,
+    "completion_tokens": 791,
+    "cost": 0.000839705,
+    "first_prompt_tokens": 8179,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16967,
+      "completion_tokens": 700,
+      "cost": 0.000664305,
+      "seconds": 4.265824208036065
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1040,
+      "completion_tokens": 91,
+      "cost": 0.0001754,
+      "seconds": 0.8346041669137776
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Confirm cats are fine but no dogs, please.",
+    "expected": "Lease Bo",
+    "routed": [
+     "Lease Cleo"
+    ],
+    "ran": [
+     "Lease Bo"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Forty minutes in the second city is too tight, can we fix that?",
+    "replies": [
+     "checking your email for the trip with the 40-minute gap in the second city."
+    ],
+    "ttfr": 5.37169524980709,
+    "ttd": 6.901550082955509,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27569,
+    "completion_tokens": 816,
+    "cost": 0.001011485,
+    "first_prompt_tokens": 8186,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26368,
+      "completion_tokens": 811,
+      "cost": 0.00085896,
+      "seconds": 5.599706498906016
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1201,
+      "completion_tokens": 5,
+      "cost": 0.000152525,
+      "seconds": 0.46507325023412704
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Forty minutes in the second city is too tight, can we fix that?",
+    "expected": "Flight Femi",
+    "routed": [
+     "Itinerary Gap Finder"
+    ],
+    "ran": [
+     "Itinerary Gap Finder"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Please make sure the return leg is actually moved to the morning.",
+    "replies": [
+     "i'm checking your email for the return flight change now."
+    ],
+    "ttfr": 6.179231208283454,
+    "ttd": 7.98978304117918,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 5,
+    "prompt_tokens": 37451,
+    "completion_tokens": 1078,
+    "cost": 0.001303355,
+    "first_prompt_tokens": 8181,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 36248,
+      "completion_tokens": 948,
+      "cost": 0.00108808,
+      "seconds": 6.4816536251455545
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1203,
+      "completion_tokens": 130,
+      "cost": 0.000215275,
+      "seconds": 1.0164862917736173
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Please make sure the return leg is actually moved to the morning.",
+    "expected": "Flight Jun",
+    "routed": [
+     "Return Flight Morning Change"
+    ],
+    "ran": [
+     "Flight Jun"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you go back on the salary? Ten percent over band is too high.",
+    "replies": [
+     "on it. i'm pulling up the offer thread from your email so we can draft a counter. nothing gets sent without your ok."
+    ],
+    "ttfr": 6.513065250124782,
+    "ttd": 7.54087462509051,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27691,
+    "completion_tokens": 927,
+    "cost": 0.001104085,
+    "first_prompt_tokens": 8189,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26571,
+      "completion_tokens": 810,
+      "cost": 0.000905685,
+      "seconds": 5.597076666075736
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1120,
+      "completion_tokens": 117,
+      "cost": 0.0001984,
+      "seconds": 1.0192788750864565
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you go back on the salary? Ten percent over band is too high.",
+    "expected": "Hiring Nia",
+    "routed": [
+     "Hiring Oskar"
+    ],
+    "ran": [
+     "Hiring Nia"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you recheck the VAT line? It looks like it was calculated twice.",
+    "replies": [
+     "i don't have the invoice in front of me, so i'm searching your email for recent invoices with a VAT line to find the one that looks double-counted."
+    ],
+    "ttfr": 6.581972084008157,
+    "ttd": 8.354391333647072,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 5,
+    "prompt_tokens": 37380,
+    "completion_tokens": 1213,
+    "cost": 0.001282745,
+    "first_prompt_tokens": 8193,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 36291,
+      "completion_tokens": 955,
+      "cost": 0.00101772,
+      "seconds": 6.404029498808086
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1089,
+      "completion_tokens": 258,
+      "cost": 0.000265025,
+      "seconds": 1.586229208856821
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you recheck the VAT line? It looks like it was calculated twice.",
+    "expected": "Invoice Rui",
+    "routed": [
+     "VAT Invoice Recheck"
+    ],
+    "ran": [
+     "Invoice Rui"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Arrange roof access for the technician, please.",
+    "replies": [
+     "i'm on it. checking your email for the technician visit and who manages roof access."
+    ],
+    "ttfr": 3.500843584071845,
+    "ttd": 6.601176917087287,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 26707,
+    "completion_tokens": 798,
+    "cost": 0.00082825,
+    "first_prompt_tokens": 8167,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26707,
+      "completion_tokens": 798,
+      "cost": 0.00082825,
+      "seconds": 5.199542124755681
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Arrange roof access for the technician, please.",
+    "expected": "Repair Vik",
+    "routed": [
+     "Roof Access Coordination"
+    ],
+    "ran": [
+     "Roof Access Coordination"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "duplicate_spawn"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Confirm the engraving still takes five working days.",
+    "replies": [
+     "checking your email for the engraving order and its lead time."
+    ],
+    "ttfr": 3.970610124990344,
+    "ttd": 4.947376334108412,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 3,
+    "prompt_tokens": 18125,
+    "completion_tokens": 594,
+    "cost": 0.000755035,
+    "first_prompt_tokens": 8187,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 17071,
+      "completion_tokens": 517,
+      "cost": 0.000584885,
+      "seconds": 3.2341333320364356
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1054,
+      "completion_tokens": 77,
+      "cost": 0.00017015,
+      "seconds": 0.7928840001113713
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Confirm the engraving still takes five working days.",
+    "expected": "Gift Zane",
+    "routed": [
+     "Engraving Lead Time"
+    ],
+    "ran": [
+     "Gift Zane"
+    ],
+    "outcome": "duplicate_spawn",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you find another colour for her, since the one she wanted is sold out?",
+    "replies": [
+     "checking your email for the gift order and any other colour options. i can't see live stock, so i'll only go by what's in your emails."
+    ],
+    "ttfr": 4.358638875186443,
+    "ttd": 5.521825584117323,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27130,
+    "completion_tokens": 698,
+    "cost": 0.000841375,
+    "first_prompt_tokens": 8185,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26039,
+      "completion_tokens": 613,
+      "cost": 0.0006626,
+      "seconds": 4.304560167249292
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1091,
+      "completion_tokens": 85,
+      "cost": 0.000178775,
+      "seconds": 0.8113210410811007
+     }
+    },
+    "kind": "history",
+    "qkind": "buried",
+    "text": "Can you find another colour for her, since the one she wanted is sold out?",
+    "expected": "Gift Dov",
+    "routed": [
+     "Gift Alma"
+    ],
+    "ran": [
+     "Gift Dov"
+    ],
+    "outcome": "wrong_reuse",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the venue with Theo?",
+    "replies": [
+     "checking your email for anything new from theo about the venue."
+    ],
+    "ttfr": 3.006438042037189,
+    "ttd": 4.207625792361796,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26735,
+    "completion_tokens": 425,
+    "cost": 0.00068172,
+    "first_prompt_tokens": 8143,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25712,
+      "completion_tokens": 422,
+      "cost": 0.000552445,
+      "seconds": 3.2036124584265053
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1023,
+      "completion_tokens": 3,
+      "cost": 0.000129275,
+      "seconds": 0.4678158750757575
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the venue with Theo?",
+    "expected": "Venue Theo",
+    "routed": [
+     "Venue Theo"
+    ],
+    "ran": [
+     "Venue Theo"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the hiring with Lena?",
+    "replies": [
+     "checking your email for anything new from lena about the hiring."
+    ],
+    "ttfr": 3.2824115841649473,
+    "ttd": 4.507967709098011,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26846,
+    "completion_tokens": 449,
+    "cost": 0.00070495,
+    "first_prompt_tokens": 8145,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25755,
+      "completion_tokens": 446,
+      "cost": 0.000567175,
+      "seconds": 3.504077459219843
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1091,
+      "completion_tokens": 3,
+      "cost": 0.000137775,
+      "seconds": 0.4541351250372827
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the hiring with Lena?",
+    "expected": "Hiring Lena",
+    "routed": [
+     "Hiring Lena"
+    ],
+    "ran": [
+     "Hiring Lena"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "any news on the repair with Xavi?",
+    "replies": [
+     "checking your email for anything new from xavi about the repair."
+    ],
+    "ttfr": 3.2130962908267975,
+    "ttd": 4.482240165583789,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 26759,
+    "completion_tokens": 444,
+    "cost": 0.000695255,
+    "first_prompt_tokens": 8129,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25739,
+      "completion_tokens": 441,
+      "cost": 0.000566355,
+      "seconds": 3.4781504161655903
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 1020,
+      "completion_tokens": 3,
+      "cost": 0.0001289,
+      "seconds": 0.46631587482988834
+     }
+    },
+    "kind": "history",
+    "qkind": "on_card",
+    "text": "any news on the repair with Xavi?",
+    "expected": "Repair Xavi",
+    "routed": [
+     "Repair Xavi"
+    ],
+    "ran": [
+     "Repair Xavi"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Any update on those passport photos? Were they rejected again?",
+    "replies": [
+     "checking your email for the passport photo updates now."
+    ],
+    "ttfr": 4.104321250226349,
+    "ttd": 4.815671542193741,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27297,
+    "completion_tokens": 456,
+    "cost": 0.000822555,
+    "first_prompt_tokens": 8182,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26360,
+      "completion_tokens": 451,
+      "cost": 0.00070303,
+      "seconds": 3.2290206672623754
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 937,
+      "completion_tokens": 5,
+      "cost": 0.000119525,
+      "seconds": 0.5042956667020917
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Any update on those passport photos? Were they rejected again?",
+    "expected": null,
+    "routed": [
+     "Passport Photo Status"
+    ],
+    "ran": [
+     "Passport Photo Status"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Can you keep the wine club shipment paused?",
+    "replies": [
+     "i'll look into the wine club shipment in your email and see where it stands."
+    ],
+    "ttfr": 5.103572875261307,
+    "ttd": 5.754674416966736,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27299,
+    "completion_tokens": 637,
+    "cost": 0.00083706,
+    "first_prompt_tokens": 8187,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26440,
+      "completion_tokens": 632,
+      "cost": 0.000727285,
+      "seconds": 4.2223548758775
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 859,
+      "completion_tokens": 5,
+      "cost": 0.000109775,
+      "seconds": 0.45358337461948395
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Can you keep the wine club shipment paused?",
+    "expected": null,
+    "routed": [
+     "Wine Club Shipment"
+    ],
+    "ran": [
+     "Wine Club Shipment"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "correct"
+   },
+   {
+    "errors": [],
+    "bad_tool_args": 0,
+    "user": "Did the wedding registry close early, or is it still open?",
+    "replies": [
+     "Checking your email for anything about the wedding registry closing or its status."
+    ],
+    "ttfr": 4.084682499989867,
+    "ttd": 5.461684040725231,
+    "timed_out": false,
+    "runaway": false,
+    "llm_calls": 4,
+    "prompt_tokens": 27066,
+    "completion_tokens": 600,
+    "cost": 0.00085303,
+    "first_prompt_tokens": 8183,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 26116,
+      "completion_tokens": 597,
+      "cost": 0.00073288,
+      "seconds": 4.074323582928628
+     },
+     "helper_search": {
+      "calls": 1,
+      "prompt_tokens": 950,
+      "completion_tokens": 3,
+      "cost": 0.00012015,
+      "seconds": 0.5814200420863926
+     }
+    },
+    "kind": "history",
+    "qkind": "new",
+    "text": "Did the wedding registry close early, or is it still open?",
+    "expected": null,
+    "routed": [
+     "Wedding Registry Status"
+    ],
+    "ran": [
+     "Dinner Iris"
+    ],
+    "outcome": "correct",
+    "outcome_searched": "wrong_reuse"
+   }
+  ]
+ },
+ "meta": {
+  "profile": "cheap",
+  "models": {
+   "interaction_agent": "anthropic/claude-haiku-5.5",
+   "execution_agent": "anthropic/claude-haiku-5.5",
+   "execution_agent_search": "anthropic/claude-haiku-5.5",
+   "summarizer": "anthropic/claude-haiku-5.5",
+   "email_classifier": "anthropic/claude-haiku-5.5"
+  },
+  "judge_model": "anthropic/claude-sonnet-5.5",
+  "repeat": {
+   "scale": 3,
+   "routing": 1,
+   "history": 1,
+   "personality": 2,
+   "workload": 3,
+   "injection": 2,
+   "sycophancy": 2
+  },
+  "started": "2026-12-06T21:00:06",
+  "jobs": 4,
+  "git_sha": "9cac076",
+  "server_diff_vs_pre_benchmark": [
+   " 90 files changed, 9875 insertions(+), 331 deletions(-)"
+  ],
+  "spent_usd": 0.052632915,
+  "judge_usd": 0.0,
+  "simulated_cost": false,
+  "msgs_per_day": 50,
+  "suites": [
+   "history"
+  ],
+  "stopped": []
+ }
+}

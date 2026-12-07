@@ -195,7 +195,7 @@ class Bench:
             name = rt.agent.name
             return runtime.ExecutionResult(agent_name=name, success=True, response=canned_response(name, instructions))
 
-        async def drop(mgr: Any, payload: str) -> None:
+        async def drop(mgr: Any, payload: str, *_: Any) -> None:
             return None
 
         runtime.ExecutionAgentRuntime.execute = execute if mode == "real" else canned
@@ -265,18 +265,25 @@ class Bench:
         proposed = kept = 0
         for card in cards:
             name = card["name"]
-            logs.record_request(name, card["request"])
-            logs.record_agent_response(name, card["response"])
-            if get_agent_directory is None:
-                get_agent_roster().add_agent(name)
-                continue
-            directory = get_agent_directory()
-            directory.touch_request(name, card["request"], now=now - timedelta(days=card.get("age_days", 0)))
+            at = now - timedelta(days=card.get("age_days", 0))
             aliases = card.get("aliases") or []
-            report = card["response"] + (f"\nALIASES: {', '.join(aliases)}" if aliases else "")
-            directory.record_result(name, report, grounding=[card.get("user_message", "")])
-            proposed += len(aliases)
-            kept += len(directory.get(name).aliases)
+            # several exchanges are written one at a time, like real runs
+            steps = card.get("history") or [{"request": card["request"], "response": card["response"]}]
+            for step in steps:
+                logs.record_request(name, step["request"])
+                if step.get("tool_result"):
+                    logs.record_tool_response(name, "task_email_search", step["tool_result"])
+                logs.record_agent_response(name, step["response"])
+                if get_agent_directory is None:
+                    get_agent_roster().add_agent(name)
+                    continue
+                directory = get_agent_directory()
+                directory.touch_request(name, step["request"], now=at)
+                report = step["response"] + (f"\nALIASES: {', '.join(aliases)}" if aliases else "")
+                directory.record_result(name, report, grounding=[card.get("user_message", "")])
+            if get_agent_directory is not None:
+                proposed += len(aliases)
+                kept += len(directory.get(name).aliases)
         return {"cards": len(cards), "aliases_proposed": proposed, "aliases_kept": kept}
 
     @contextlib.contextmanager

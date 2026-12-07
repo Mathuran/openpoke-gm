@@ -49,18 +49,21 @@ def prepare_message_with_history(
     transcript: str,
     message_type: str = "user",
     active_agents: Optional[str] = None,
+    current_turn: Optional[str] = None,
 ) -> List[Dict[str, str]]:
     """Compose a message that bundles history, roster, and the latest turn.
 
     ``active_agents``, when given, is used verbatim inside ``<active_agents>``
-    (the async Jev path renders it itself).
+    (the async Jev path renders it itself). ``current_turn``, when given, is the
+    already-tagged blocks of a grouped turn and replaces the single tag built from
+    ``latest_text`` and ``message_type``.
     """
     sections: List[str] = []
 
     sections.append(_render_conversation_history(transcript))
     roster = active_agents if active_agents is not None else _render_active_agents(latest_text)
     sections.append(f"<active_agents>\n{roster}\n</active_agents>")
-    sections.append(_render_current_turn(latest_text, message_type))
+    sections.append(current_turn if current_turn is not None else _render_current_turn(latest_text, message_type))
 
     content = "\n\n".join(sections)
     return [{"role": "user", "content": content}]
