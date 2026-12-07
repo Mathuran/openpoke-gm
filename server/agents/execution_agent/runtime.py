@@ -9,6 +9,7 @@ from .agent import ExecutionAgent
 from .tools import get_tool_schemas, get_tool_registry
 from ...config import get_settings
 from ...openrouter_client import request_chat_completion
+from ...services.avatar import get_avatar_bus
 from ...logging_config import logger
 
 
@@ -72,6 +73,7 @@ class ExecutionAgentRuntime:
                 logger.info(
                     f"[{self.agent.name}] Requesting plan (iteration {iteration + 1})"
                 )
+                get_avatar_bus().emit("thinking")  # the avatar acts out background work
                 response = await self._make_llm_call(system_prompt, messages, with_tools=True)
                 assistant_message = response.get("choices", [{}])[0].get("message", {})
 
@@ -115,7 +117,9 @@ class ExecutionAgentRuntime:
                     tool_args_executed.append(self._safe_json_dump(tool_args))
                     logger.info(f"[{self.agent.name}] Executing tool: {tool_name}")
 
+                    get_avatar_bus().emit("tool_started", tool=tool_name)
                     success, result = await self._execute_tool(tool_name, tool_args)
+                    get_avatar_bus().emit("tool_finished", tool=tool_name)
 
                     if success:
                         # Gmail reports a refused call in the payload rather than raising.

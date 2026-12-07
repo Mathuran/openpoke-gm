@@ -86,6 +86,10 @@ class Settings(BaseModel):
     mock_gmail_seed: str = Field(default=os.getenv("MOCK_GMAIL_SEED", "demo").strip().lower())
     mock_gmail_public_url: Optional[str] = Field(default=os.getenv("MOCK_GMAIL_PUBLIC_URL"))
 
+    # Avatar: OPENPOKE_AVATAR_MOCK=1 streams a scripted demo of background work, for developing the UI
+    # without running any agent.
+    avatar_mock: bool = Field(default=os.getenv("OPENPOKE_AVATAR_MOCK", "0") == "1")
+
     # HTTP behaviour
     cors_allow_origins_raw: str = Field(default=os.getenv("OPENPOKE_CORS_ALLOW_ORIGINS", "*"))
     enable_docs: bool = Field(default=os.getenv("OPENPOKE_ENABLE_DOCS", "1") != "0")
