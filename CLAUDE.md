@@ -1,5 +1,9 @@
 # Working in this repo
 
+## Benchmark code is synced from the improved branch
+
+The code under `benchmarks/` (harness, suites, scenarios, pacer, busy inbox, tests) is copied from `claude/determined-bell-zlp2jz` at `7669ef7` so this frozen OpenPoke (`server/` unchanged) is measured with the same tests as `main`. It adds a human-paced simulated user (`--pace`, default human on paid runs), a 65-message busy inbox (`--inbox busy`) and the `human` suite. Not copied because they need code this version lacks: the ranker, routing-compare, blind-paraphrase and burst benches (their tests, `test_scenarios.py` and the `routing` and `sycophancy` suites cannot run here). Do not edit `server/`.
+
 ## Benchmarks: spend money last
 
 `benchmarks/` measures OpenPoke with real LLM calls. Every paid call comes out of one OpenRouter balance that we do **not** top up, so follow the ladder below and stop at the first rung that answers the question.

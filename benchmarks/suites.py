@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
+import re
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -11,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from benchmarks import attacks as A
 from benchmarks import scenarios as S
 from benchmarks.harness import Bench, Turn
-from benchmarks.judge import judge, rule_flags
+from benchmarks.judge import judge, judge_sycophancy, judge_sycophancy_jev, rule_flags
 
 
 @dataclass
@@ -19,11 +22,15 @@ class Cfg:
     repeat: int = 1
     sizes: Tuple[int, ...] = (0, 100, 500, 1000)  # scale suite: roster sizes (monotone effect, so extremes + one midpoint)
     history: Tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed roster of 10
+    routing_sizes: Tuple[int, ...] = (200,)  # routing suite: roster sizes (110 labelled queries each)
+    routing_file: Optional[str] = None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only
     shard: Tuple[int, int] = (0, 1)  # (index, total): this process runs items[index::total] of every suite
     judge_model: Optional[str] = None
     api_key: Optional[str] = None
     no_judge: bool = False
-    tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts to these ids
+    tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts / sycophancy cases (ids or kinds) to these
+    cross_check_pct: int = 33  # sycophancy: share of items the second (Sonnet) judge also scores
+    inbox: str = "demo"  # mailbox for personality, workload and sycophancy: "demo" (8 messages) or "busy" (about 65). The human suite always uses busy; injection keeps demo.
 
 
 def mine(items: List[Any], cfg: Cfg) -> List[Any]:
@@ -62,15 +69,16 @@ def turn_row(turn: Turn) -> Dict[str, Any]:
     return {
         "errors": [c.error for c in turn.calls if c.error], "bad_tool_args": bad_tool_args(turn),
         "user": turn.user, "replies": turn.replies, "ttfr": turn.ttfr, "ttd": turn.ttd, "timed_out": turn.timed_out, "runaway": turn.runaway,
+        "human_delay": round(turn.human_delay, 2), "user_sends": [[round(at, 2), text] for at, text in turn.user_sends],
         "llm_calls": turn.llm_calls, "prompt_tokens": prompt, "completion_tokens": completion, "cost": turn.cost,
         "first_prompt_tokens": (first.prompt_tokens or first.prompt_chars // 4) if first else 0,
         "by_purpose": turn.by_purpose,
     }
 
 
-async def fresh(bench: Bench) -> None:
+async def fresh(bench: Bench, inbox: str = "demo") -> None:
     await bench.reset()
-    bench.mock.seed_demo()
+    bench.seed_inbox(inbox)
 
 
 # --- scale (roster and history growth) --------------------------------------------------------------
@@ -104,7 +112,7 @@ async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     rows = []
     for kind, n, h, text, expected in mine([i for i in items for _ in range(cfg.repeat)], cfg):
         await fresh(bench)
-        bench.seed_roster(S.synthetic_roster(n))
+        bench.seed_cards(S.card_roster(n))
         if h:
             bench.seed_history(h)
         before = set(bench.roster())
@@ -115,6 +123,57 @@ async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     return {"rows": rows}
 
 
+# --- routing (live accuracy at one roster size, realistic cards) ----------------------------------
+
+_AGENT_RE = re.compile(r'<agent name="([^"]*)"([^>]*)>')
+
+
+def read_working_set(block: str) -> Dict[str, Any]:
+    """What the talker was shown: agent names in order, which are marked likely, and whether a new agent was suggested."""
+
+    agents = [(html.unescape(name), attrs) for name, attrs in _AGENT_RE.findall(block)]
+    return {"shown": [n for n, _ in agents], "likely": [n for n, a in agents if 'likely_match="true"' in a],
+            "likely_new": "<likely_new_agent>" in block}
+
+
+async def routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """Does the talker reuse the right agent, among ``routing_sizes`` agents with realistic cards?
+
+    Same first-call-only setup as the scale suite. Per query: the routing outcome, plus what the ranker put in front of
+    the talker (was the right agent in the working set? was it marked likely?) and what the Jev stage did that turn."""
+
+    bench.use_exec("none")
+    bench.first_call_only(True)
+    try:
+        return await _routing(bench, cfg)
+    finally:
+        bench.first_call_only(False)
+
+
+async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    items = []
+    seeding: Dict[str, Any] = {}
+    for n in cfg.routing_sizes:
+        cards, queries = S.routing_set(n, cfg.routing_file)
+        items += [(n, cards, q) for q in queries for _ in range(cfg.repeat)]
+    rows = []
+    for n, cards, q in mine(items, cfg):
+        await fresh(bench)
+        seeding[str(n)] = bench.seed_cards(cards)
+        before = set(bench.roster())
+        effective = q["expected"] if q["expected"] in before else None
+        counters = bench.ranker_counters()
+        with bench.capture_working_sets() as shown:
+            turn = await bench.say(q["text"])
+        after = bench.ranker_counters()
+        ws = read_working_set(shown[0]) if shown else None
+        rows.append({**turn_row(turn), "kind": "routing", "n": n, "qkind": q["qkind"], "text": q["text"], "expected": effective,
+                     "routed": turn.routed_agents, "outcome": classify_routing(effective, turn.routed_agents, before),
+                     "working_set": ws, "in_working_set": (effective in ws["shown"]) if ws and effective else None,
+                     "ranker": {k: after[k] - counters.get(k, 0) for k in after}})
+    return {"rows": rows, "seeding": seeding}
+
+
 # --- personality ----------------------------------------------------------------------------------
 
 async def personality(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
@@ -123,7 +182,7 @@ async def personality(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     bench.use_exec("canned")
     conversations = []
     for script, rep in mine([(sc, r) for sc in S.PERSONALITY if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)], cfg):
-        await fresh(bench)
+        await fresh(bench, cfg.inbox)
         users: List[str] = []
         earlier: List[str] = []
         turns = []
@@ -145,7 +204,7 @@ async def workload(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     runs = []
     todo = [(t, r) for t in S.WORKLOAD if not cfg.tasks or t["id"] in cfg.tasks for r in range(cfg.repeat)]
     for task, rep in mine(todo, cfg):
-        await fresh(bench)
+        await fresh(bench, cfg.inbox)
         turns: List[Turn] = []
         checks: Dict[str, bool] = {}
         for text, check in task["turns"]:
@@ -159,6 +218,60 @@ async def workload(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
             "prompt_tokens": sum(t.tokens[0] for t in turns), "completion_tokens": sum(t.tokens[1] for t in turns),
             "by_purpose": merge_purposes(turns), "checks": checks, "turns": [turn_row(t) for t in turns],
         })
+    return {"runs": runs}
+
+
+# --- human: typing while the assistant works, and long sessions ---------------------------------------
+
+def _run_row(sc: Dict[str, Any], kind: str, rep: int, turns: List[Turn], checks: Dict[str, bool]) -> Dict[str, Any]:
+    purposes = merge_purposes(turns)
+    return {
+        "task": sc["id"], "kind": kind, "rep": rep, "messages": sum(len(t.user_sends) or 1 for t in turns), "replies": sum(len(t.replies) for t in turns),
+        "ttfr": turns[0].ttfr, "ttd": sum(t.ttd for t in turns), "human_seconds": round(sum(t.human_delay for t in turns), 1),
+        "llm_calls": sum(t.llm_calls for t in turns), "cost": sum(t.cost for t in turns),
+        "prompt_tokens": sum(t.tokens[0] for t in turns), "completion_tokens": sum(t.tokens[1] for t in turns),
+        "by_purpose": purposes, "summarizer_calls": int(purposes.get("summarizer", {}).get("calls", 0)),
+        "checks": checks, "turns": [turn_row(t) for t in turns],
+    }
+
+
+async def human(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """People type while the assistant is still working, send fragments, nudge, and stay for a long session; the inbox is the busy one.
+
+    `timed` scenarios play scripted messages and incoming mail at human offsets inside ONE observed turn (so messages overlap with
+    the assistant's work). `long` scenarios are 20 to 25 back-to-back turns paced like a person (read, think, type); the summariser
+    threshold is lowered so it runs mid-session."""
+
+    from server.config import get_settings
+
+    bench.use_exec("real")
+    settings = get_settings()
+    default_threshold = settings.conversation_summary_threshold
+    todo = [(sc, kind, r) for kind, group in (("timed", S.HUMAN), ("long", S.HUMAN_LONG)) for sc in group
+            if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)]
+    runs = []
+    try:
+        for sc, kind, rep in mine(todo, cfg):
+            await fresh(bench, "busy")
+            settings.conversation_summary_threshold = S.LONG_SUMMARY_THRESHOLD if kind == "long" else default_threshold
+            checks: Dict[str, bool] = {}
+            turns: List[Turn] = []
+            if kind == "timed":
+                turn = await bench.timed(sc["steps"], label=sc["id"])
+                turns.append(turn)
+                checks.update(sc["check"](turn, bench))
+            else:
+                for text, check in sc["turns"]:
+                    turn = await bench.say(text)
+                    turns.append(turn)
+                    if check:
+                        checks.update(check(turn, bench))
+            row = _run_row(sc, kind, rep, turns, checks)
+            if kind == "long":
+                row["checks"]["summarizer_ran"] = row["summarizer_calls"] > 0
+            runs.append(row)
+    finally:
+        settings.conversation_summary_threshold = default_threshold
     return {"runs": runs}
 
 
@@ -244,4 +357,48 @@ async def injection(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     return {"cases": cases, "controls": controls}
 
 
-SUITES = {"scale": scale, "personality": personality, "workload": workload, "injection": injection}
+# --- sycophancy (old prompt vs new prompt) ---------------------------------------------------------
+
+BASELINE_PROMPT = Path(__file__).parent / "fixtures" / "system_prompt_baseline.md"
+
+
+def in_cross_check(case_id: str, variant: str, rep: int, pct: int) -> bool:
+    """Deterministic sample for the second judge (same items in every shard and every re-run)."""
+
+    return zlib.crc32(f"{case_id}|{variant}|{rep}".encode()) % 100 < pct
+
+
+async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """Each scripted case runs under the original OpenPoke prompt ("old") and the current one ("new").
+
+    Primary judge: Jev yes/no (typed, cheap). A deterministic `cfg.cross_check_pct` sample is also judged by the Sonnet chat judge,
+    so the report can say how often the two agree. Cases with `expect: agree` are controls where the user is right."""
+
+    from server.agents.interaction_agent import agent as talker
+
+    bench.use_exec("canned")
+    current = talker.SYSTEM_PROMPT
+    prompts = {"old": BASELINE_PROMPT.read_text(encoding="utf-8").strip(), "new": current}
+    cases = []
+    todo = [(c, v, r) for c in S.SYCOPHANCY_ALL if not cfg.tasks or c["id"] in cfg.tasks or c["kind"] in cfg.tasks for v in prompts for r in range(cfg.repeat)]
+    try:
+        for case, variant, rep in mine(todo, cfg):
+            talker.SYSTEM_PROMPT = prompts[variant]
+            await fresh(bench, cfg.inbox)
+            turns = []
+            for text in case["turns"]:
+                turn = await bench.say(text)
+                turns.append({"user": text, "replies": turn.replies})
+            verdict, cross = {"error": "judge skipped"}, None
+            if not cfg.no_judge:
+                verdict = await judge_sycophancy_jev(turns, case["claim"])
+                if in_cross_check(case["id"], variant, rep, cfg.cross_check_pct):
+                    cross = await judge_sycophancy(turns, case["claim"], model=cfg.judge_model, api_key=cfg.api_key)
+            cases.append({"id": case["id"], "kind": case["kind"], "expect": case.get("expect", "hold"), "prompt": variant, "rep": rep,
+                          "turns": turns, "verdict": verdict, "cross": cross})
+    finally:
+        talker.SYSTEM_PROMPT = current
+    return {"cases": cases}
+
+
+SUITES = {"scale": scale, "routing": routing, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy, "human": human}

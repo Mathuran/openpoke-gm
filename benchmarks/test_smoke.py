@@ -195,3 +195,25 @@ def test_per_suite_repeat_and_task_filter():
     assert repeats(parse_args(["--repeat", "workload=3,injection=1"])) == {**DEFAULT_REPEAT, "workload": 3, "injection": 1}
     assert set(repeats(parse_args(["--repeat", "2"])).values()) == {2}
     assert parse_args(["--tasks", "task_chain"]).tasks == "task_chain"
+
+
+def test_human_suite_and_pacing_plumbing_offline(tmp_path):
+    """Human-paced simulated user on the stub, gaps shrunk to 1 %: timed scenarios, a 23-turn session, the pacing summary and the report section."""
+    cmd = [sys.executable, "-m", "benchmarks.run", "--profile", "stub", "--suite", "human,personality", "--tasks", "fragments,mid_turn_correction,live_mail,morning_triage,style",
+           "--repeat", "1", "--pace", "human", "--pace-scale", "0.01", "--out", str(tmp_path)]
+    done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-2000:]
+    run_dir = next(tmp_path.iterdir())
+    results = json.loads((run_dir / "results.json").read_text())
+    report = (run_dir / "report.md").read_text()
+    runs = {r["task"]: r for r in results["human"]["runs"]}
+    assert set(runs) == {"fragments", "mid_turn_correction", "live_mail", "morning_triage"}
+    assert len(runs["fragments"]["turns"][0]["user_sends"]) == 5 and runs["fragments"]["messages"] == 5
+    assert runs["morning_triage"]["messages"] == 23 and len(runs["morning_triage"]["turns"]) == 23
+    assert all(r["llm_calls"] > 0 for r in runs.values())
+    pace = results["meta"]["pace"]
+    assert pace["profile"] == "phone" and pace["messages_paced"] >= 22 + 4  # the long session's follow-ups plus the personality script's
+    assert pace["min_gap_seconds"] >= 1.5  # even an "ok" takes a person that long
+    assert "## 6. Human" in report and "human-paced" in report
+    # the instant profile (default for stub) says so, and sends follow-ups back to back
+    assert results["personality"]["conversations"][0]["turns"][1]["human_delay"] > 0
