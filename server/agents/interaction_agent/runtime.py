@@ -110,6 +110,30 @@ class _LoopSummary:
     chose_silence: bool = False  # the last tool was ``wait``, with nothing new since
 
 
+# Tools after which the model has nothing left to say: it replied, handed the work to an agent, or chose silence.
+_QUIET_TOOLS = frozenset({"wait", "send_message_to_user", "send_message_to_agent"})
+
+
+def _turn_is_over(tool_calls: list[_ToolCall], succeeded: list[bool], summary: _LoopSummary) -> bool:
+    """Whether this round of tool calls finished the turn, so the loop need not ask the model again.
+
+    Only a reply with no tool call used to end a turn, and Sonnet answered, then called ``wait`` seven times in a row
+    until the iteration limit (78% of its interaction calls in the 7 Dec workload run were ``wait`` alone). Two rounds
+    are final by design: nothing but ``wait`` ("say nothing"), and a hand-off to an agent once the user has been told
+    (an agent's result starts the next turn). A hand-off that was refused ("similar agent exists") is not final.
+    """
+
+    names = [call.name for call in tool_calls]
+    if all(name == "wait" for name in names):
+        return True
+    return (
+        all(name in _QUIET_TOOLS for name in names)
+        and all(succeeded)
+        and "send_message_to_agent" in names
+        and bool(summary.user_messages)
+    )
+
+
 class InteractionAgentRuntime:
     """Manages the interaction agent's request processing."""
 
@@ -192,7 +216,9 @@ class InteractionAgentRuntime:
         ran = len(summary.tool_names)
         retry = [] if ran else list(events)
         retry += [event for event, ran_before in steered if ran_before == ran]
-        gave_up = ran > 0
+        # Only a tool that changed something is given up on: a reply, a hand-off or silence leaves nothing undone,
+        # and the notice after a good reply read as an error in the user's own conversation.
+        gave_up = any(name not in _QUIET_TOOLS for name in summary.tool_names)
         if retry:
             from ...services.conversation.event_queue import requeue
 
@@ -341,11 +367,10 @@ class InteractionAgentRuntime:
             if not parsed_tool_calls:
                 break
 
-            messages.extend([await self._run_tool_call(tool_call, summary) for tool_call in parsed_tool_calls])
+            ran = [await self._run_tool_call(tool_call, summary) for tool_call in parsed_tool_calls]
+            messages.extend(message for message, _ in ran)
 
-            if all(tool_call.name == "wait" for tool_call in parsed_tool_calls):
-                # ``wait`` means "say nothing": the turn is over. Going round again only invites the model to call
-                # it again (Sonnet did so 7 times running, hit the iteration limit and the user got the failure notice).
+            if _turn_is_over(parsed_tool_calls, [ok for _, ok in ran], summary):
                 break
         else:
             raise RuntimeError("Reached tool iteration limit without final response")
@@ -505,8 +530,8 @@ class InteractionAgentRuntime:
 
     # Format tool execution results into JSON for LLM consumption
 
-    async def _run_tool_call(self, tool_call: _ToolCall, summary: _LoopSummary) -> dict[str, Any]:
-        """Run one tool call of the loop, note it in ``summary`` and return the tool message for the model."""
+    async def _run_tool_call(self, tool_call: _ToolCall, summary: _LoopSummary) -> tuple[dict[str, Any], bool]:
+        """Run one tool call of the loop, note it in ``summary``; returns the tool message for the model and success."""
 
         summary.tool_names.append(tool_call.name)
         summary.chose_silence = tool_call.name == "wait"
@@ -533,11 +558,12 @@ class InteractionAgentRuntime:
         if result.user_message:
             summary.user_messages.append(result.user_message)
 
-        return {
+        message = {
             "role": "tool",
             "tool_call_id": tool_call.identifier or tool_call.name,
             "content": self._format_tool_result(tool_call, result),
         }
+        return message, result.success
 
     def _format_tool_result(self, tool_call: _ToolCall, result: ToolResult) -> str:
         """Render a tool execution result back to the LLM."""

@@ -894,6 +894,12 @@ def sections(results: dict[str, Any]) -> tuple:
             head.append(
                 f"- Note: {llm_errors} of {total_calls} LLM calls failed with a transient provider error (first: {str(first)[:120]}); the agents carried on."
             )
+    guard = meta.get("guard") or {}
+    if guard.get("retries"):
+        head.append(
+            f"- Note: {guard['retries']:.0f} calls were refused with a provider 402 and retried after a wait "
+            f"({guard['waited_seconds']:.0f} s in all); those calls' latency includes the wait."
+        )
     if meta.get("stopped"):
         head.append(
             f"- **INCOMPLETE RUN, spend cap hit: {'; '.join(meta['stopped'])}**. Results below are missing the work those shards did not finish."

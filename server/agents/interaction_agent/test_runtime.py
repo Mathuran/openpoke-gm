@@ -252,7 +252,7 @@ async def test_failed_turn_requeues_steered_messages_once(runtime, monkeypatch):
     assert runtime.conversation_log.entries == before
 
 
-async def _fail_turn(runtime, monkeypatch, events, tool_replies=0, steering=(), already_retried=False):
+async def _fail_turn(runtime, monkeypatch, events, tool_replies=0, steering=(), already_retried=False, tool="noop"):
     """Run a turn whose model call fails after ``tool_replies`` tool-calling replies.
 
     ``steering`` lists what each drain returns. Returns (requeued texts, whether the user was told).
@@ -270,7 +270,7 @@ async def _fail_turn(runtime, monkeypatch, events, tool_replies=0, steering=(), 
         return []
 
     monkeypatch.setattr(event_queue_mod, "requeue", fake_requeue)
-    replies = [{"choices": [{"message": {"content": "", "tool_calls": [_tool_call("noop")]}}]}] * tool_replies
+    replies = [{"choices": [{"message": {"content": "", "tool_calls": [_tool_call(tool)]}}]}] * tool_replies
 
     async def flaky_llm(system_prompt, messages):
         if replies:
@@ -451,3 +451,57 @@ async def test_wait_after_a_reply_ends_the_turn_but_other_tools_keep_it_going(ru
     monkeypatch.setattr(runtime, "_make_llm_call", fake_llm)
     summary = await runtime._run_interaction_loop("sys", [{"role": "user", "content": "hey"}])
     assert len(calls) == 2 and summary.tool_names == ["send_message_to_user", "wait"]
+
+
+async def test_failure_after_only_a_reply_or_a_hand_off_does_not_alarm_the_user(runtime, monkeypatch):
+    # the user was answered (or the work is running): nothing was given up, so no "something went wrong"
+    for tool in ("send_message_to_user", "send_message_to_agent"):
+        assert await _fail_turn(runtime, monkeypatch, [_user("hi")], tool_replies=1, tool=tool) == ([], False)
+
+
+async def _rounds(runtime, monkeypatch, rounds, results=None):
+    """Run the loop over scripted rounds of tool calls; returns (LLM calls made, summary)."""
+    script = iter(rounds)
+    calls = []
+
+    async def fake_llm(system_prompt, messages):
+        calls.append(1)
+        try:
+            names = next(script)
+        except StopIteration:
+            return {"choices": [{"message": {"content": "done"}}]}  # a plain reply ends any loop
+        return {"choices": [{"message": {"content": "", "tool_calls": [_tool_call(n) for n in names]}}]}
+
+    monkeypatch.setattr(runtime, "_make_llm_call", fake_llm)
+    if results is not None:
+        monkeypatch.setattr(rt, "handle_tool_call", results)
+    summary = await runtime._run_interaction_loop("sys", [{"role": "user", "content": "x"}])
+    return len(calls), summary
+
+
+def _told_user(name, args):
+    return rt.ToolResult(success=True, payload="ok", user_message="on it" if name == "send_message_to_user" else None)
+
+
+async def test_telling_the_user_and_handing_off_ends_the_turn_in_one_call(runtime, monkeypatch):
+    calls, summary = await _rounds(
+        runtime, monkeypatch, [["send_message_to_user", "send_message_to_agent"]], results=_told_user
+    )
+    assert calls == 1 and summary.user_messages == ["on it"]
+
+
+async def test_a_hand_off_before_the_user_was_told_keeps_the_turn_going(runtime, monkeypatch):
+    calls, _ = await _rounds(
+        runtime, monkeypatch, [["send_message_to_agent"], ["send_message_to_user"]], results=_told_user
+    )
+    assert calls == 3  # agent, then the message, then the model's own plain reply
+
+
+async def test_a_refused_hand_off_gives_the_model_another_round(runtime, monkeypatch):
+    def refused(name, args):
+        if name == "send_message_to_agent":
+            return rt.ToolResult(success=False, payload={"error": "similar agent exists: Bob"})
+        return _told_user(name, args)
+
+    calls, _ = await _rounds(runtime, monkeypatch, [["send_message_to_user", "send_message_to_agent"]], results=refused)
+    assert calls == 2  # the model must be able to retry with the similar agent's name

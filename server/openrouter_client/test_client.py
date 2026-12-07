@@ -86,3 +86,15 @@ async def test_system_prompt_is_built_once_per_turn(monkeypatch):
     monkeypatch.setattr(rt, "handle_tool_call", lambda n, a: rt.ToolResult(success=True, payload="ok"))
     await r._run_interaction_loop("SYS v1", [{"role": "user", "content": "x"}])
     assert seen == ["SYS v1", "SYS v1"]
+
+
+async def test_system_tail_follows_the_breakpoint_and_joins_the_prompt_when_caching_is_off(captured, monkeypatch):
+    await oc.request_chat_completion(
+        model="anthropic/claude-haiku-5.5", messages=[], system="shared head", system_tail=" own tail"
+    )
+    assert captured["payload"]["messages"][0]["content"] == [
+        {"type": "text", "text": "shared head", "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": " own tail"},  # no breakpoint here: only the shared head is cached across callers
+    ]
+    await oc.request_chat_completion(model="openai/gpt-x", messages=[], system="shared head", system_tail=" own tail")
+    assert captured["payload"]["messages"][0]["content"] == "shared head own tail"

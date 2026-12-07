@@ -81,7 +81,7 @@ class ExecutionAgentRuntime:
         """Execute the agent with given instructions."""
         try:
             # Build system prompt with history
-            system_prompt = self.agent.build_system_prompt_with_history()
+            system_prompt = self.agent.system_prompt_parts()
 
             # Start conversation with the instruction
             messages = [{"role": "user", "content": instructions}]
@@ -187,14 +187,20 @@ class ExecutionAgentRuntime:
             return ExecutionResult(agent_name=self.agent.name, success=False, response=failure_text, error=error_msg)
 
     # Execute OpenRouter API call with system prompt, messages, and optional tool schemas
-    async def _make_llm_call(self, system_prompt: str, messages: list[dict], with_tools: bool) -> dict:
+    async def _make_llm_call(self, system_prompt: tuple[str, str], messages: list[dict], with_tools: bool) -> dict:
         """Make an LLM call."""
         tools_to_send = self.tool_schemas if with_tools else None
         logger.info(
             f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}"
         )
+        shared, own = system_prompt  # see ExecutionAgent.system_prompt_parts: the shared head is cached across agents
         return await request_chat_completion(
-            model=self.model, messages=messages, system=system_prompt, api_key=self.api_key, tools=tools_to_send
+            model=self.model,
+            messages=messages,
+            system=shared,
+            system_tail=own,
+            api_key=self.api_key,
+            tools=tools_to_send,
         )
 
     # Parse and validate tool calls from LLM response into structured format

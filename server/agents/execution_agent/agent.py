@@ -170,6 +170,20 @@ class ExecutionAgent:
             sections.append("# Execution History\n\n" + "\n".join(lines))
         return "\n\n".join(sections)
 
+    def system_prompt_parts(self) -> tuple[str, str]:
+        """``build_system_prompt_with_history()`` split where this agent's name first appears.
+
+        The head is the same for every execution agent, so it can be cached across them (with the tool schemas before
+        it); the tail is this agent's own. ``head + tail`` is exactly the full prompt.
+        """
+
+        full = self.build_system_prompt_with_history()
+        head, marker, _ = SYSTEM_PROMPT_TEMPLATE.partition("Agent Name: {agent_name}")
+        head = head.format(agent_name=self.name, agent_purpose="") if marker else ""
+        if not head or not full.startswith(head):
+            return full, ""  # an unexpected template: no split, nothing lost
+        return head, full[len(head) :]
+
     def _render_card(self) -> str:
         try:
             rec = get_agent_directory().get(self.name)
