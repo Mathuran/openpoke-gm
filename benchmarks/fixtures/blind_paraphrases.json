@@ -1,0 +1,563 @@
+{
+ "version": 1,
+ "author_model": "anthropic/claude-haiku-5.5",
+ "generated_at": "2026-12-04T22:22:06+00:00",
+ "prompt_template": "A while ago you asked your assistant to take care of this: {intent}. It involves {person}, who is in {city}. Write the one short message you would send now to ask how it is going. Word it the way you naturally would; mention only the details you would actually mention.",
+ "system": "You write the short chat messages a busy person sends to their personal assistant. Reply with the message only: no quotes, no preamble.",
+ "spent_usd_estimate": 0.003082,
+ "items": [
+  {
+   "key": "budget|Alice|Lima",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Alice",
+   "city": "Lima",
+   "text": "Hey, quick check-in on the three-month budget for the group. How's it coming along? Anything you need from me, or anything that's stuck because of Alice being in Lima?"
+  },
+  {
+   "key": "budget|Iris|Seoul",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Iris",
+   "city": "Seoul",
+   "text": "Hey, quick check-in on the group budget plan for the next three months. How's it coming along? Anything you need from me, especially on the Iris side since she's in Seoul?"
+  },
+  {
+   "key": "budget|Kira|Nairobi",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Kira",
+   "city": "Nairobi",
+   "text": "Hey, quick check-in on the three-month budget plan for the group. How's it coming along, especially the part that needs Kira in Nairobi? Anything you need from me to finish it?"
+  },
+  {
+   "key": "budget|Kira|Seoul",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Kira",
+   "city": "Seoul",
+   "text": "Hey, quick check-in on the three-month budget plan for the group. How's it coming along? If you need anything from me on Kira's side since she's in Seoul, just let me know."
+  },
+  {
+   "key": "budget|Mina|Perth",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Mina",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the three-month budget plan for the group. How's it coming along, and have you been able to loop in Mina in Perth yet? Thanks!"
+  },
+  {
+   "key": "budget|Rosa|Tokyo",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Rosa",
+   "city": "Tokyo",
+   "text": "Hey, quick check-in on the three-month budget plan for the group. Did you get Rosa's numbers from Tokyo yet? Let me know where it stands when you get a sec."
+  },
+  {
+   "key": "budget|Sven|Perth",
+   "intent": "planning how much money the group can use over the next three months",
+   "person": "Sven",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the three-month budget planning for the group, the one involving Sven in Perth. How's it coming along? Anything you need from me to finish it?"
+  },
+  {
+   "key": "contract|Chen|Austin",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Chen",
+   "city": "Austin",
+   "text": "Hey, quick check-in on the Chen deal. Any word from legal on the review yet, and is the written agreement close to going out? Let me know if anything is stuck on Chen's side in Austin."
+  },
+  {
+   "key": "contract|Dara|Austin",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Dara",
+   "city": "Austin",
+   "text": "Hey, quick check-in on the Dara deal review. Where does it stand? Did it get reviewed and put in writing yet, or is something holding it up? Thanks."
+  },
+  {
+   "key": "contract|Gita|Austin",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Gita",
+   "city": "Austin",
+   "text": "Hey, quick check-in on the deal review and getting it in writing. Any word from Gita in Austin yet? Let me know where it stands."
+  },
+  {
+   "key": "contract|Iris|Lima",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Iris",
+   "city": "Lima",
+   "text": "Hey, quick check-in on the Iris deal. Has the contract review come back yet, and is the written version ready to send to her in Lima? Let me know if anything's stuck."
+  },
+  {
+   "key": "contract|Iris|Lisbon",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Iris",
+   "city": "Lisbon",
+   "text": "Hey, quick check-in on the contract review with Iris in Lisbon. Where does it stand? Happy to jump on a call if anything's stuck."
+  },
+  {
+   "key": "contract|Liam|Tokyo",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Liam",
+   "city": "Tokyo",
+   "text": "Hey, quick check-in on the Liam deal. Any word yet on the contract review, and has it gone out in writing? I know he's in Tokyo, so timing may be tricky, but let me know where things stand when you get a chance."
+  },
+  {
+   "key": "contract|Mina|Perth",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Mina",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the deal review and getting it in writing. Any update from Mina in Perth? Let me know if anything is holding it up."
+  },
+  {
+   "key": "contract|Priya|Austin",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Priya",
+   "city": "Austin",
+   "text": "Hey, quick check-in on the Priya deal. Has the agreement been reviewed and turned into a written version yet? If not, what's the holdup? Thanks!"
+  },
+  {
+   "key": "contract|Sven|Lima",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Sven",
+   "city": "Lima",
+   "text": "Hey, quick check-in on the Sven deal. Where are we on getting the terms reviewed and the agreement drafted? Anything you need from me before it goes back to him in Lima?"
+  },
+  {
+   "key": "contract|Sven|Tokyo",
+   "intent": "getting a formal deal reviewed and put in writing",
+   "person": "Sven",
+   "city": "Tokyo",
+   "text": "Hey, quick check-in on the Sven deal. Has the contract review come back yet, and is the written version ready to go? Sven's in Tokyo, so if it's easier to send over his time zone, let me know. Thanks!"
+  },
+  {
+   "key": "flight|Alice|Tokyo",
+   "intent": "getting seats to fly somewhere",
+   "person": "Alice",
+   "city": "Tokyo",
+   "text": "Hey, any update on the flights to Tokyo for Alice? Did you get seats booked yet? Let me know if anything's giving you trouble."
+  },
+  {
+   "key": "flight|Chen|Austin",
+   "intent": "getting seats to fly somewhere",
+   "person": "Chen",
+   "city": "Austin",
+   "text": "Hey, any update on the flights for Chen in Austin? Did the seats get booked yet? Let me know when you have a chance."
+  },
+  {
+   "key": "flight|Gita|Lima",
+   "intent": "getting seats to fly somewhere",
+   "person": "Gita",
+   "city": "Lima",
+   "text": "Hey, any update on the flights to Lima for Gita? Did the seats get booked yet? Let me know when you can."
+  },
+  {
+   "key": "flight|Gita|Lisbon",
+   "intent": "getting seats to fly somewhere",
+   "person": "Gita",
+   "city": "Lisbon",
+   "text": "Hey, any update on the flights to Lisbon for Gita? Did you manage to get seats sorted yet?"
+  },
+  {
+   "key": "flight|Jonas|Lisbon",
+   "intent": "getting seats to fly somewhere",
+   "person": "Jonas",
+   "city": "Lisbon",
+   "text": "Hey, any update on the flights to Lisbon for Jonas? Did the seats get booked yet? Let me know when you can."
+  },
+  {
+   "key": "flight|Mina|Oslo",
+   "intent": "getting seats to fly somewhere",
+   "person": "Mina",
+   "city": "Oslo",
+   "text": "Hey, any update on the flights to Oslo for Mina? Did the seats get booked yet?"
+  },
+  {
+   "key": "flight|Tara|Lima",
+   "intent": "getting seats to fly somewhere",
+   "person": "Tara",
+   "city": "Lima",
+   "text": "Hey, any update on the flights to Lima for Tara? Did you get seats sorted yet? Let me know when you can."
+  },
+  {
+   "key": "hiring|Alice|Seoul",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Alice",
+   "city": "Seoul",
+   "text": "Hey, quick check-in on the new hire search. Any updates on candidates? And how's Alice doing with the Seoul side of things? Let me know when you get a chance."
+  },
+  {
+   "key": "hiring|Chen|Perth",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Chen",
+   "city": "Perth",
+   "text": "Hey, any update on the new hire for the group? Chen in Perth, how's that coming along? Let me know if you need anything from my side."
+  },
+  {
+   "key": "hiring|Dara|Perth",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Dara",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the hire for the group. How's it going with Dara in Perth? Anything you need from me to move it along?"
+  },
+  {
+   "key": "hiring|Gita|Lisbon",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Gita",
+   "city": "Lisbon",
+   "text": "Hey, quick check-in on the new hire search. How's it going with Gita in Lisbon? Any candidates lined up yet, or anything you need from me to move it forward?"
+  },
+  {
+   "key": "hiring|Jonas|Nairobi",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Jonas",
+   "city": "Nairobi",
+   "text": "Hey, quick check-in on the new hire for the group. How's it going with Jonas in Nairobi? Anything you need from me to move it forward?"
+  },
+  {
+   "key": "hiring|Jonas|Perth",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Jonas",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the hiring for the group. Any update on Jonas in Perth and the new person? Let me know where things stand when you get a chance."
+  },
+  {
+   "key": "hiring|Mina|Perth",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Mina",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the hire for the group. How's it going with Mina in Perth? Any news on whether she's keen, or anything I need to weigh in on?"
+  },
+  {
+   "key": "hiring|Noor|Lima",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Noor",
+   "city": "Lima",
+   "text": "Hey, how's the hiring for the group going? Any word from Noor in Lima yet? Let me know where things stand when you get a chance."
+  },
+  {
+   "key": "hiring|Omar|Lisbon",
+   "intent": "finding and bringing on a new person for the group",
+   "person": "Omar",
+   "city": "Lisbon",
+   "text": "Hey, quick check-in on the new hire for the group. How's it going with Omar in Lisbon? Any candidates lined up yet, or anything you need from me?"
+  },
+  {
+   "key": "invoice|Alice|Austin",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Alice",
+   "city": "Austin",
+   "text": "Hey, quick check-in on Alice in Austin and the overdue invoice. Any word from her yet? If she's stalling, let me know and we can decide next steps."
+  },
+  {
+   "key": "invoice|Bruno|Oslo",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Bruno",
+   "city": "Oslo",
+   "text": "Hey, quick check-in on the Bruno payment in Oslo. Any word from him yet? If he's still dragging his feet, let me know and we can decide on next steps. Thanks!"
+  },
+  {
+   "key": "invoice|Bruno|Perth",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Bruno",
+   "city": "Perth",
+   "text": "Hi! Quick check-in on the Bruno invoice in Perth. Any word from him yet on payment? If he's still dragging his feet, let me know and we can decide on next steps. Thanks!"
+  },
+  {
+   "key": "invoice|Chen|Oslo",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Chen",
+   "city": "Oslo",
+   "text": "Hi, quick check-in on Chen in Oslo and the outstanding payment. Any update? Did they confirm a payment date? Thanks."
+  },
+  {
+   "key": "invoice|Gita|Perth",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Gita",
+   "city": "Perth",
+   "text": "Hi, quick check-in on the Gita invoice. Any word from her yet on payment? Let me know if you need anything from my side."
+  },
+  {
+   "key": "invoice|Liam|Lima",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Liam",
+   "city": "Lima",
+   "text": "Hey, quick check-in on the Liam payment. Any update from him yet? Let me know if you need anything from my side."
+  },
+  {
+   "key": "invoice|Omar|Lisbon",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Omar",
+   "city": "Lisbon",
+   "text": "Hey, quick check-in on Omar in Lisbon and the outstanding payment. Any update? Did he confirm a date? Thanks."
+  },
+  {
+   "key": "invoice|Quinn|Austin",
+   "intent": "getting a client to pay what they owe for work already done",
+   "person": "Quinn",
+   "city": "Austin",
+   "text": "Hey, quick check-in on the Quinn payment in Austin. Any update yet? If they're still dragging their feet, let me know and we can decide on next steps. Thanks!"
+  },
+  {
+   "key": "lease|Alice|Seoul",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Alice",
+   "city": "Seoul",
+   "text": "Hi, just checking in on the flat paperwork. Any update from Alice in Seoul? Let me know if you need anything from my side."
+  },
+  {
+   "key": "lease|Dara|Oslo",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Dara",
+   "city": "Oslo",
+   "text": "Hey, quick check-in on the flat paperwork. Any news from Dara in Oslo yet? Let me know if anything's stuck on my end."
+  },
+  {
+   "key": "lease|Elif|Nairobi",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Elif",
+   "city": "Nairobi",
+   "text": "Hi, just checking in on the flat paperwork. Any news from Elif in Nairobi? Let me know where things stand when you get a chance. Thanks!"
+  },
+  {
+   "key": "lease|Gita|Oslo",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Gita",
+   "city": "Oslo",
+   "text": "Hi! Quick check-in on the flat paperwork. Any news from Gita in Oslo? Let me know where things stand when you get a chance. Thanks!"
+  },
+  {
+   "key": "lease|Jonas|Lima",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Jonas",
+   "city": "Lima",
+   "text": "Hi! Quick check-in on the flat paperwork. How's it going with Jonas in Lima? Anything you need from me to move it forward?"
+  },
+  {
+   "key": "lease|Kira|Austin",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Kira",
+   "city": "Austin",
+   "text": "Hi Kira, quick check-in on the flat paperwork. Where are things at? Anything you need from me to move it along?"
+  },
+  {
+   "key": "lease|Kira|Lisbon",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Kira",
+   "city": "Lisbon",
+   "text": "Hi! Quick check-in on the flat paperwork for Kira in Lisbon. Where are things at? Anything you need from me to move it forward?"
+  },
+  {
+   "key": "lease|Kira|Seoul",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Kira",
+   "city": "Seoul",
+   "text": "Hey, any update on the flat paperwork with Kira in Seoul? Let me know where things stand when you get a chance. Thanks!"
+  },
+  {
+   "key": "lease|Kira|Tokyo",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Kira",
+   "city": "Tokyo",
+   "text": "Hey, how's the flat paperwork going? Any news from Kira in Tokyo? Let me know if anything needs my signature or a payment from my end."
+  },
+  {
+   "key": "lease|Liam|Lima",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Liam",
+   "city": "Lima",
+   "text": "Hey, how's the flat paperwork going? Any news from Liam in Lima yet?"
+  },
+  {
+   "key": "lease|Noor|Perth",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Noor",
+   "city": "Perth",
+   "text": "Hey Noor, how's the flat paperwork coming along? Anything you need from me to get it moving?"
+  },
+  {
+   "key": "lease|Omar|Seoul",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Omar",
+   "city": "Seoul",
+   "text": "Hey, any news on the flat paperwork for Omar in Seoul? Let me know where things stand when you get a chance. Thanks!"
+  },
+  {
+   "key": "lease|Quinn|Seoul",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Quinn",
+   "city": "Seoul",
+   "text": "Hey, quick check-in on the flat paperwork. Any news from Quinn in Seoul? Let me know where things stand when you get a sec."
+  },
+  {
+   "key": "lease|Rosa|Tokyo",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Rosa",
+   "city": "Tokyo",
+   "text": "Hi! Quick check-in on the flat paperwork. How's it going with Rosa in Tokyo? Anything you need from me to move it along?"
+  },
+  {
+   "key": "lease|Sven|Lima",
+   "intent": "sorting out the paperwork for a flat to live in",
+   "person": "Sven",
+   "city": "Lima",
+   "text": "Hi, quick check-in on the flat paperwork. How is it going with Sven in Lima? Anything you need from me to move it forward?"
+  },
+  {
+   "key": "offsite|Bruno|Tokyo",
+   "intent": "organising a few days away with colleagues",
+   "person": "Bruno",
+   "city": "Tokyo",
+   "text": "Hey, how's the colleagues' trip coming along? Any news from Bruno in Tokyo on his dates? Let me know what's still open."
+  },
+  {
+   "key": "offsite|Farid|Oslo",
+   "intent": "organising a few days away with colleagues",
+   "person": "Farid",
+   "city": "Oslo",
+   "text": "Hi, quick check-in on the team trip. How's it coming along? Anything you need from me, or anything still waiting on Farid in Oslo?"
+  },
+  {
+   "key": "offsite|Hugo|Seoul",
+   "intent": "organising a few days away with colleagues",
+   "person": "Hugo",
+   "city": "Seoul",
+   "text": "Hey, quick check-in on the team trip. Any news on flights and hotel? Hugo's coming in from Seoul, so I need to know his arrival time and whether he's sorted for the same dates as everyone else. Thanks!"
+  },
+  {
+   "key": "offsite|Priya|Oslo",
+   "intent": "organising a few days away with colleagues",
+   "person": "Priya",
+   "city": "Oslo",
+   "text": "Hey, how's the Oslo trip planning coming along? Any news from Priya yet on her dates and flights? Let me know what's still open."
+  },
+  {
+   "key": "offsite|Tara|Perth",
+   "intent": "organising a few days away with colleagues",
+   "person": "Tara",
+   "city": "Perth",
+   "text": "Hey, how's the trip planning going? Did you get anything sorted with Tara in Perth yet? Let me know where things stand when you get a chance."
+  },
+  {
+   "key": "onboarding|Alice|Oslo",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Alice",
+   "city": "Oslo",
+   "text": "Hey, quick check-in on getting the new colleague set up. How's it going with Alice in Oslo? Anything you need from me?"
+  },
+  {
+   "key": "onboarding|Bruno|Austin",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Bruno",
+   "city": "Austin",
+   "text": "Hey, quick check-in on the new hire onboarding. How's it going with Bruno in Austin? Anything he's still missing for his first few days, like laptop, accounts, or building access?"
+  },
+  {
+   "key": "onboarding|Chen|Austin",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Chen",
+   "city": "Austin",
+   "text": "Hey, how's the onboarding for the new colleague going? Did Chen get everything sorted for them in Austin? Let me know if anything's stuck."
+  },
+  {
+   "key": "onboarding|Dara|Oslo",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Dara",
+   "city": "Oslo",
+   "text": "Hey, quick check-in on the new starter setup. How's it going with Dara in Oslo? Anything still outstanding, or are they all sorted?"
+  },
+  {
+   "key": "onboarding|Dara|Perth",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Dara",
+   "city": "Perth",
+   "text": "Hey, quick check-in on the new starter onboarding. How's it going with Dara in Perth? Anything blocking them or needing my input? Thanks!"
+  },
+  {
+   "key": "onboarding|Gita|Perth",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Gita",
+   "city": "Perth",
+   "text": "Hi Gita, quick check-in on the new colleague's first-days setup. How's it going so far? Anything you're stuck on or need from me?"
+  },
+  {
+   "key": "onboarding|Iris|Perth",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Iris",
+   "city": "Perth",
+   "text": "Hi Iris, how's the new colleague's setup going? Are they all sorted with accounts, equipment and access, or is anything still outstanding? Thanks."
+  },
+  {
+   "key": "onboarding|Quinn|Tokyo",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Quinn",
+   "city": "Tokyo",
+   "text": "Hey, quick check-in on the new colleague's onboarding. How's it going with Quinn in Tokyo? Anything blocking them, or is the setup on track?"
+  },
+  {
+   "key": "onboarding|Rosa|Tokyo",
+   "intent": "getting a newly joined colleague set up in their first days",
+   "person": "Rosa",
+   "city": "Tokyo",
+   "text": "Hey, quick check-in on the new colleague's onboarding. How's it going so far? Especially curious whether Rosa in Tokyo has everything she needs for her setup. Thanks!"
+  },
+  {
+   "key": "restaurant|Alice|Lisbon",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Alice",
+   "city": "Lisbon",
+   "text": "Hey, how's the dinner plan for Alice in Lisbon coming along? Did you manage to find a place yet?"
+  },
+  {
+   "key": "restaurant|Dara|Austin",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Dara",
+   "city": "Austin",
+   "text": "Hey, any luck on dinner with Dara in Austin? Let me know where you landed when you get a chance."
+  },
+  {
+   "key": "restaurant|Hugo|Lisbon",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Hugo",
+   "city": "Lisbon",
+   "text": "Hey, any luck on dinner for Hugo in Lisbon? Let me know where you've landed."
+  },
+  {
+   "key": "restaurant|Kira|Perth",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Kira",
+   "city": "Perth",
+   "text": "Hey, how's the dinner plan with Kira going? Did you manage to find somewhere in Perth for this evening? Let me know if you need anything from me."
+  },
+  {
+   "key": "restaurant|Mina|Oslo",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Mina",
+   "city": "Oslo",
+   "text": "Hey, how's the dinner plan for Mina in Oslo coming along? Did you manage to find a place for tonight?"
+  },
+  {
+   "key": "restaurant|Omar|Perth",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Omar",
+   "city": "Perth",
+   "text": "Hey, how's the dinner search going? Did you manage to find somewhere for tonight with Omar in Perth? Let me know if you need anything from me."
+  },
+  {
+   "key": "restaurant|Priya|Lisbon",
+   "intent": "finding somewhere to eat out in the evening",
+   "person": "Priya",
+   "city": "Lisbon",
+   "text": "Hey, any update on the dinner spot for Priya in Lisbon? Did you manage to find somewhere good for this evening? Let me know what you've got."
+  },
+  {
+   "key": "webinar|Gita|Austin",
+   "intent": "running an online session for an audience",
+   "person": "Gita",
+   "city": "Austin",
+   "text": "Hey, how's the online session for Gita in Austin coming along? Anything I need to approve or sort out on my end?"
+  },
+  {
+   "key": "webinar|Mina|Oslo",
+   "intent": "running an online session for an audience",
+   "person": "Mina",
+   "city": "Oslo",
+   "text": "Hi! Quick check-in on the online session with Mina in Oslo. How's it coming along? Anything you need from me before it goes live?"
+  }
+ ]
+}

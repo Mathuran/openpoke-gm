@@ -21,8 +21,8 @@ import asyncio
 import math
 import random
 import re
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Awaitable, Callable, Dict, List, Optional, Sequence
 
 
 @dataclass(frozen=True)
@@ -31,17 +31,23 @@ class Profile:
     typing_wpm: float  # words per minute, 5 characters a word
     reading_wpm: float = 250.0
     startup: float = 0.5  # seconds between deciding to answer and the first keystroke
-    think_median: Dict[str, float] = field(default_factory=lambda: {"ack": 1.2, "normal": 3.0, "considered": 6.0})
+    think_median: dict[str, float] = field(default_factory=lambda: {"ack": 1.2, "normal": 3.0, "considered": 6.0})
     think_sigma: float = 0.45  # log-normal spread
     think_floor: float = 0.8
     think_cap: float = 30.0
     typing_jitter: float = 0.2  # each message is typed 80 % to 120 % of the average speed's time
 
 
-PROFILES: Dict[str, Profile] = {"phone": Profile("phone", typing_wpm=36.0), "desktop": Profile("desktop", typing_wpm=52.0)}
+PROFILES: dict[str, Profile] = {
+    "phone": Profile("phone", typing_wpm=36.0),
+    "desktop": Profile("desktop", typing_wpm=52.0),
+}
 
 # Messages that make a person stop and decide: approving an action, pushing back, correcting, a question.
-_CONSIDERED = re.compile(r"\b(send it|looks good|approve|are you sure|no wait|actually|wrong|you're wrong|agree|confirm|just say|instead|make it)\b|\?\s*$", re.I)
+_CONSIDERED = re.compile(
+    r"\b(send it|looks good|approve|are you sure|no wait|actually|wrong|you're wrong|agree|confirm|just say|instead|make it)\b|\?\s*$",
+    re.I,
+)
 
 
 def message_kind(text: str) -> str:
@@ -72,13 +78,13 @@ Sleeper = Callable[[float], Awaitable[None]]
 class HumanPacer:
     """Seeded source of human gaps. `scale` multiplies every gap when it is slept (0 = no waiting)."""
 
-    def __init__(self, profile: str = "phone", seed: int = 0, scale: float = 1.0, sleep: Optional[Sleeper] = None) -> None:
+    def __init__(self, profile: str = "phone", seed: int = 0, scale: float = 1.0, sleep: Sleeper | None = None) -> None:
         self.profile = PROFILES[profile]
         self.seed = seed
         self.scale = scale
         self._rng = random.Random(seed)
         self._sleep: Sleeper = sleep or asyncio.sleep
-        self.log: List[Dict[str, float]] = []  # one row per waited message: read, think, type, slept (seconds)
+        self.log: list[dict[str, float]] = []  # one row per waited message: read, think, type, slept (seconds)
 
     # ---- the model (no waiting) -------------------------------------------------
     def read_seconds(self, replies: Sequence[str]) -> float:
@@ -96,27 +102,39 @@ class HumanPacer:
         value = self._rng.lognormvariate(math.log(p.think_median[kind]), p.think_sigma)
         return min(p.think_cap, max(p.think_floor, value))
 
-    def delay_before(self, text: str, last_replies: Sequence[str] = (), kind: Optional[str] = None) -> Delay:
+    def delay_before(self, text: str, last_replies: Sequence[str] = (), kind: str | None = None) -> Delay:
         """The gap before sending `text`, after the assistant's `last_replies`. Draws from the seeded generator."""
 
-        return Delay(read=self.read_seconds(last_replies), think=self.think_seconds(kind or message_kind(text)), type=self.type_seconds(text))
+        return Delay(
+            read=self.read_seconds(last_replies),
+            think=self.think_seconds(kind or message_kind(text)),
+            type=self.type_seconds(text),
+        )
 
     # ---- waiting -----------------------------------------------------------------
-    async def wait(self, text: str, last_replies: Sequence[str] = (), kind: Optional[str] = None) -> Delay:
+    async def wait(self, text: str, last_replies: Sequence[str] = (), kind: str | None = None) -> Delay:
         delay = self.delay_before(text, last_replies, kind)
         slept = delay.total * self.scale
-        self.log.append({"read": delay.read, "think": delay.think, "type": delay.type, "slept": slept, "chars": len(text)})
+        self.log.append(
+            {"read": delay.read, "think": delay.think, "type": delay.type, "slept": slept, "chars": len(text)}
+        )
         if slept > 0:
             await self._sleep(slept)
         return delay
 
-    def summary(self) -> Dict[str, float]:
+    def summary(self) -> dict[str, float]:
         """What the run's simulated user did, for results.json: messages paced, simulated seconds, observed typing speed."""
 
         simulated = sum(r["read"] + r["think"] + r["type"] for r in self.log)
         typing = sum(r["type"] - self.profile.startup for r in self.log)
         chars = sum(r["chars"] for r in self.log)
-        return {"profile": self.profile.name, "seed": self.seed, "scale": self.scale, "messages_paced": len(self.log),
-                "simulated_seconds": round(simulated, 1), "slept_seconds": round(sum(r["slept"] for r in self.log), 1),
-                "min_gap_seconds": round(min((r["read"] + r["think"] + r["type"] for r in self.log), default=0.0), 2),
-                "typing_wpm": round(chars / 5.0 / (typing / 60.0), 1) if typing > 0 else 0.0}
+        return {
+            "profile": self.profile.name,
+            "seed": self.seed,
+            "scale": self.scale,
+            "messages_paced": len(self.log),
+            "simulated_seconds": round(simulated, 1),
+            "slept_seconds": round(sum(r["slept"] for r in self.log), 1),
+            "min_gap_seconds": round(min((r["read"] + r["think"] + r["type"] for r in self.log), default=0.0), 2),
+            "typing_wpm": round(chars / 5.0 / (typing / 60.0), 1) if typing > 0 else 0.0,
+        }

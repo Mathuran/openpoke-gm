@@ -1,6 +1,7 @@
 """The simulated user's pacing model, on a fake clock (no real waiting)."""
 
 import asyncio
+import itertools
 
 from benchmarks.human import PROFILES, HumanPacer, message_kind
 
@@ -30,7 +31,11 @@ def test_a_person_cannot_send_ten_messages_in_a_few_seconds():
 
 def test_reading_time_grows_with_the_reply_and_long_replies_are_skimmed():
     pacer = HumanPacer()
-    short, medium, long_ = pacer.read_seconds(["word " * 10]), pacer.read_seconds(["word " * 50]), pacer.read_seconds(["word " * 200])
+    short, medium, long_ = (
+        pacer.read_seconds(["word " * 10]),
+        pacer.read_seconds(["word " * 50]),
+        pacer.read_seconds(["word " * 200]),
+    )
     assert short < medium
     assert 2.0 < medium < 20 and long_ <= 20.0  # capped
     assert pacer.read_seconds(["word " * 100]) < 100 / (250 / 60)  # skimmed below the plain reading time
@@ -82,7 +87,7 @@ def test_scripted_fragments_are_not_typed_faster_than_a_person_can():
     profile = PROFILES["phone"]
     for sc in S.HUMAN:
         says = [s for s in sc["steps"] if "say" in s]
-        for earlier, later in zip(says, says[1:]):
+        for earlier, later in itertools.pairwise(says):
             need = profile.startup + len(later["say"]) / (profile.typing_wpm * 5 / 60) * (1 - profile.typing_jitter)
             assert later["at"] - earlier["at"] >= need, (sc["id"], later["say"])
 
