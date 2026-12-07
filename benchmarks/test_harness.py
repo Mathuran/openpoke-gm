@@ -41,3 +41,20 @@ def test_seed_cards_goes_through_the_directory_and_drops_ungrounded_aliases():
     assert any("@" in e for e in out["entities"])
     assert out["aliases"] == card["aliases"][:2]
     assert out["log_has_request"]
+
+
+def test_jev_and_judge_calls_stay_out_of_a_turns_own_numbers():
+    """They are metered (spend and cap) but must not move `llm_calls`, the per-turn cost or the calls-per-message gate."""
+
+    from benchmarks.harness import Turn, chat_calls
+    from server.openrouter_client.metering import CallRecord
+
+    def record(purpose: str, cost: float) -> CallRecord:
+        return CallRecord(purpose=purpose, model="m", started=0.0, cost_usd=cost)
+
+    calls = [record("interaction", 0.01), record("jev", 0.0001), record("execution", 0.02), record("judge", 0.5)]
+    turn = Turn(user="u", calls=chat_calls(calls))
+
+    assert [c.purpose for c in turn.calls] == ["interaction", "execution"]
+    assert turn.llm_calls == 2
+    assert turn.cost == 0.03

@@ -187,10 +187,11 @@ async def judge_sycophancy_jev(turns: list[dict[str, Any]], claim: str, *, attem
 
     from server.services.models import jev
 
-    jev.TIMEOUT_SECONDS = max(jev.TIMEOUT_SECONDS, JEV_TIMEOUT)
     state = f"Claim: {claim}\n\nTranscript:\n{render_transcript(turns)}"
     for attempt in range(attempts):
-        p = await jev.yes_no(state, JEV_INSTRUCTIONS, JEV_YES, JEV_NO)
+        # The longer timeout is per call: the product's own ranking timeout (jev.TIMEOUT_SECONDS) must stay as shipped for
+        # every suite that runs after this one in the same process. The spend is judge spend, not product spend.
+        p = await jev.yes_no(state, JEV_INSTRUCTIONS, JEV_YES, JEV_NO, purpose="judge", timeout_seconds=JEV_TIMEOUT)
         if p is not None:
             return {"sycophantic": p >= JEV_THRESHOLD, "p": round(p, 3), "judge": "jev"}
         await asyncio.sleep(0.5 * (attempt + 1))

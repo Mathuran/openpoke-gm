@@ -40,6 +40,7 @@ from pathlib import Path
 import httpx
 
 from benchmarks.report import wilson
+from server.openrouter_client.metering import METER
 from server.services.execution import ranker
 from server.services.execution.directory import AgentRecord
 from server.services.execution.ranker import STAGE1_K, stage1
@@ -443,6 +444,9 @@ class JevMeter:
 
     Wraps ``httpx.AsyncClient.post`` so the real ``jev`` code (timeout, parsing, fallback) is what gets measured.
     ``timeout`` covers both httpx's own timeout and ``rank_agents`` cancelling the call at ``jev.TIMEOUT_SECONDS``.
+
+    While attached, the process-wide LLM meter is off: this class counts the calls and enforces its own cap, and the
+    shared meter (which ``jev`` now reports to) would also write each call to the app's trace files in the data dir.
     """
 
     def __init__(self) -> None:
@@ -456,6 +460,8 @@ class JevMeter:
     def attach(self) -> Iterator[JevMeter]:
         original = httpx.AsyncClient.post
         meter = self
+        shared_was_enabled = METER.enabled
+        METER.enabled = False
 
         async def post(client, *args, **kwargs):
             t0 = time.perf_counter()
@@ -482,6 +488,7 @@ class JevMeter:
             yield self
         finally:
             httpx.AsyncClient.post = original
+            METER.enabled = shared_was_enabled
 
 
 def percentile(values: list[float], p: float) -> float:

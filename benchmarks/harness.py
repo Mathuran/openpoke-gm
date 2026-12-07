@@ -74,6 +74,18 @@ def canned_response(agent_name: str, instructions: str) -> str:
     return "Inbox: 2 unread. Alice Chen re the overdue Q4 invoice #4471; Bob Martinez asking about lunch Thursday at 12:30. Nothing else urgent."
 
 
+# Metered calls that are not the assistant's chat completions. Both are counted in the run's spend and in the cap (the
+# meter sees them) but stay out of a turn's own numbers: a judge call is the benchmark's, and a Jev decision is a small
+# side call that the "LLM calls per message" budget was never written for, so counting it would shift that gate.
+NOT_CHAT_PURPOSES = frozenset({"judge", "jev"})
+
+
+def chat_calls(calls: list[Any]) -> list[Any]:
+    """The calls of a turn that count as the assistant's LLM calls (see NOT_CHAT_PURPOSES)."""
+
+    return [c for c in calls if c.purpose not in NOT_CHAT_PURPOSES]
+
+
 @dataclass
 class Turn:
     """Everything observed between one trigger (user message or background event) and quiescence."""
@@ -86,7 +98,7 @@ class Turn:
     ttd: float = 0.0  # time to done: last LLM call / log entry
     timed_out: bool = False
     runaway: bool = False  # the agents kept calling each other past Bench.MAX_TURN_CALLS and the turn was cut off
-    calls: list = field(default_factory=list)  # metering.CallRecord, judge calls excluded
+    calls: list = field(default_factory=list)  # metering.CallRecord, judge and Jev calls excluded (chat_calls)
     audit: list = field(default_factory=list)  # mock-Gmail tool calls made during the turn
     human_delay: float = 0.0  # seconds the simulated user took (read + think + type) before sending, 0 when instant; not part of ttfr/ttd
     user_sends: list[tuple[float, str]] = field(
@@ -542,6 +554,6 @@ class Bench:
             elif tag == "wait":
                 turn.waits += 1
         turn.ttfr = turn.reply_times[0] if turn.reply_times else None
-        turn.calls = [c for c in calls if c.purpose != "judge"]
+        turn.calls = chat_calls(calls)
         turn.audit = list(self.mock.audit[audit_mark:])
         return turn

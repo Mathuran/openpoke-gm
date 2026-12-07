@@ -190,14 +190,19 @@ class Meter:
         with self._lock:
             return self._spent_total if include_judge else self._spent_total - self._spent_judge
 
-    def begin(self, model: str, payload: dict[str, Any], caller_module: str) -> CallRecord | None:
+    def begin(
+        self, model: str, payload: dict[str, Any], caller_module: str, *, purpose: str | None = None
+    ) -> CallRecord | None:
+        """Start a call: refuse it past the spend cap, else record it. ``purpose`` overrides the one guessed from the
+        caller's module name, for calls that are not chat completions (the Jev decision model)."""
+
         if not self.enabled:
             return None
         if self.max_usd is not None and self.spent() > self.max_usd:
             raise BudgetExceededError(f"spend cap ${self.max_usd:.2f} exceeded (spent ${self.spent():.2f})")
         messages = payload.get("messages") or []
         record = CallRecord(
-            purpose=purpose_of(caller_module),
+            purpose=purpose or purpose_of(caller_module),
             model=model,
             started=time.monotonic(),
             prompt_chars=len(json.dumps(messages, default=str)),

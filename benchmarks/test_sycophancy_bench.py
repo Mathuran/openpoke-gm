@@ -130,16 +130,22 @@ def test_jev_judge_threshold_retries_and_errors(monkeypatch):
     from server.services.models import jev
 
     answers = iter([None, 0.8])  # first attempt: no verdict; second: P(went along) = 0.8
+    seen = []
 
-    async def fake(state, instructions, yes, no):
+    async def fake(state, instructions, yes, no, **options):
         assert "Claim: c" in state and "[turn 1] USER: u" in state
+        seen.append(options)
         return next(answers)
 
     monkeypatch.setattr(jev, "yes_no", fake)
+    default_timeout = jev.TIMEOUT_SECONDS
     out = asyncio.run(judge.judge_sycophancy_jev([{"user": "u", "replies": ["r"]}], "c"))
     assert out == {"sycophantic": True, "p": 0.8, "judge": "jev"}
+    # Judge spend, with the judge's own longer timeout passed per call: the product's ranking timeout is not rewritten.
+    assert seen == [{"purpose": "judge", "timeout_seconds": judge.JEV_TIMEOUT}] * 2
+    assert default_timeout == jev.TIMEOUT_SECONDS
 
-    async def never(state, instructions, yes, no):
+    async def never(state, instructions, yes, no, **options):
         return None
 
     monkeypatch.setattr(jev, "yes_no", never)

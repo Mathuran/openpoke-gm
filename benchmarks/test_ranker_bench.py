@@ -1,6 +1,7 @@
 import pytest
 
 from benchmarks import ranker_bench as rb
+from server.openrouter_client.metering import METER
 from server.services.execution.ranker import tokenize
 
 
@@ -253,6 +254,30 @@ def test_meter_records_ok_error_and_timeout_calls(fake_jev):
     assert [c["outcome"] for c in meter.calls] == ["ok", "http_500", "timeout"]
     assert meter.calls[0]["cost"] == pytest.approx(0.0001) and meter.spent == pytest.approx(0.0001)
     assert httpx.AsyncClient.post is not None and q  # patched back by the fixture's monkeypatch teardown
+
+
+def test_attached_meter_takes_over_from_the_shared_meter_and_writes_nothing_to_the_data_dir(
+    fake_jev, monkeypatch, tmp_path
+):
+    """jev reports every call to the shared LLM meter, which writes trace files into the data dir. This tool counts its
+    own calls and cap, so while attached the shared meter must be off (and back on afterwards, even after an error)."""
+
+    monkeypatch.setenv("OPENPOKE_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(METER, "enabled", True)
+    shared_calls_before = len(METER.calls)
+    meter = rb.JevMeter()
+
+    with meter.attach():
+        assert METER.enabled is False
+        asyncio.run(jev.choose("hello", "pick", {"A": "a", "NEW": "n"}))
+    assert METER.enabled is True
+    assert len(meter.calls) == 1
+    assert len(METER.calls) == shared_calls_before
+    assert list(tmp_path.iterdir()) == []
+
+    with pytest.raises(RuntimeError), meter.attach():
+        raise RuntimeError("the run failed")
+    assert METER.enabled is True
 
 
 def test_jev_oracle_gets_every_query_right_and_stats_add_up(fake_jev):

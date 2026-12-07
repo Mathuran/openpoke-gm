@@ -237,7 +237,7 @@ def install_stub_jev(p_yes: float = 0.1) -> None:
 
     from server.services.models import jev
 
-    async def ask(state: str, question: dict[str, Any]) -> dict[str, Any]:
+    async def ask(state: str, question: dict[str, Any], **_options: Any) -> dict[str, Any]:  # purpose, timeout_seconds
         return {"type": question.get("type", "noul"), "noul": p_yes}
 
     jev._ask = ask
