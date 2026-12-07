@@ -27,6 +27,16 @@ class CallGuard:
         self.calls = 0
         self.failed = 0
         self.truncated = 0
+        self.retries = 0  # 402 "in flight" refusals that were waited out
+        self.waited_seconds = 0.0  # time those waits added to the calls' latency
+
+    def summary(self) -> dict[str, float]:
+        return {
+            "calls": self.calls,
+            "failed": self.failed,
+            "retries": self.retries,
+            "waited_seconds": round(self.waited_seconds, 1),
+        }
 
     def abort_reason(self) -> str | None:
         if self.calls >= ABORT_AFTER_CALLS and self.failed / self.calls > ABORT_FAILURE_RATE:
@@ -49,6 +59,8 @@ class CallGuard:
                     data = await post(url, payload, api_key)
                 except RuntimeError as exc:
                     if wait is not None and "in_flight_budget_exhausted" in str(exc):
+                        self.retries += 1
+                        self.waited_seconds += wait
                         await asyncio.sleep(wait)
                         continue
                     self.failed += 1

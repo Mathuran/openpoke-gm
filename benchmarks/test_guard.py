@@ -86,3 +86,23 @@ def test_a_mostly_healthy_run_is_not_aborted():
         except RuntimeError:
             assert i < 2
     run(make([OK])[0]("u", {}, None))
+
+
+def test_waits_are_counted_so_the_report_can_say_which_latencies_they_inflate():
+    refusal = RuntimeError("OpenRouter request failed (402): in_flight_budget_exhausted")
+    seen = [refusal, refusal, OK]
+
+    async def post(url, payload, api_key):
+        item = seen.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    guarded = guard.CallGuard()
+    run(guarded.wrap(post)("u", {}, None))
+    assert guarded.summary() == {
+        "calls": 1,
+        "failed": 0,
+        "retries": 2,
+        "waited_seconds": guard.IN_FLIGHT_WAITS[0] + guard.IN_FLIGHT_WAITS[1],
+    }
