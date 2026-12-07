@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -326,7 +327,8 @@ async def _perform_search(
     )
 
     try:
-        raw_result = execute_gmail_tool(
+        raw_result = await asyncio.to_thread(
+            execute_gmail_tool,
             "GMAIL_FETCH_EMAILS",
             composio_user_id,
             arguments=composio_arguments,
@@ -339,7 +341,8 @@ async def _perform_search(
             error=str(exc),
         )
 
-    processed_emails, next_page_token = parse_gmail_fetch_response(
+    processed_emails, next_page_token = await asyncio.to_thread(
+        parse_gmail_fetch_response,
         raw_result,
         query=query,
         cleaner=_EMAIL_CLEANER,

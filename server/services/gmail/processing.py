@@ -15,6 +15,12 @@ from bs4 import BeautifulSoup
 from ...logging_config import logger
 from ...utils.timezones import convert_to_user_timezone
 
+# The cleaner is plain synchronous Python: its regexes are quadratic in the length of one line, and rewriting links in
+# the HTML tree is quadratic in the number of links. A hostile or merely huge mail (Gmail allows 25 MB) would hold the
+# interpreter for minutes, so a body is cut to this many characters before it is cleaned.
+MAX_BODY_CHARS = 100_000
+_SPAN = r".{0,1000}?"  # a bounded "anything": the noise phrases are short, so a longer gap is not the same phrase
+
 
 def find_part_text(part: Any, mime_type: str) -> str | None:
     """Depth-first search of a Gmail payload tree for the first inline part of `mime_type`.
@@ -36,6 +42,10 @@ def find_part_text(part: Any, mime_type: str) -> str | None:
         if found:
             return found
     return None
+
+
+def _cut(body: str | None) -> str | None:
+    return body[:MAX_BODY_CHARS] if body and len(body) > MAX_BODY_CHARS else body
 
 
 def _decode_base64url(data: str) -> str | None:
@@ -84,8 +94,8 @@ class EmailTextCleaner:
     def clean_email_content(self, message: dict[str, Any]) -> str:
         """Return cleaned plain-text representation of a Gmail message."""
 
-        html_content = self._extract_html_body(message)
-        text_content = self._extract_plain_body(message)
+        html_content = _cut(self._extract_html_body(message))
+        text_content = _cut(self._extract_plain_body(message))
 
         if html_content:
             return self.clean_html_email(html_content)
@@ -189,19 +199,19 @@ class EmailTextCleaner:
         text = re.sub(r"\n ", "\n", text)
 
         noise_patterns = [
-            r"View this email in your browser.*?\n",
-            r"If you can't see this email.*?\n",
-            r"This is a system-generated email.*?\n",
-            r"Please do not reply to this email.*?\n",
-            r"Unsubscribe.*?preferences.*?\n",
-            r"© \d{4}.*?All rights reserved.*?\n",
-            r"\[Image:.*?\]",
+            rf"View this email in your browser{_SPAN}\n",
+            rf"If you can't see this email{_SPAN}\n",
+            rf"This is a system-generated email{_SPAN}\n",
+            rf"Please do not reply to this email{_SPAN}\n",
+            rf"Unsubscribe{_SPAN}preferences{_SPAN}\n",
+            rf"© \d{{4}}{_SPAN}All rights reserved{_SPAN}\n",
+            rf"\[Image:{_SPAN}\]",
             r"\[Image\]",
-            r"<image>.*?</image>",
+            rf"<image>{_SPAN}</image>",
             r"\(image\)",
             r"\(Image\)",
-            r"Image: .*?\n",
-            r"Alt text: .*?\n",
+            rf"Image: {_SPAN}\n",
+            rf"Alt text: {_SPAN}\n",
         ]
 
         for pattern in noise_patterns:

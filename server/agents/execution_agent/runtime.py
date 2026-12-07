@@ -1,5 +1,6 @@
 """Simplified Execution Agent Runtime."""
 
+import asyncio
 import inspect
 import json
 from dataclasses import dataclass
@@ -242,9 +243,14 @@ class ExecutionAgentRuntime:
             return False, {"error": f"Unknown tool: {tool_name}"}
 
         try:
-            result = tool_func(**arguments)
-            if inspect.isawaitable(result):
-                result = await result
+            if inspect.iscoroutinefunction(tool_func):
+                result = await tool_func(**arguments)
+            else:
+                # A sync tool (every real Gmail call is a blocking HTTP request) runs in a worker thread, so the chat,
+                # the scheduler and the other agents keep running while it waits.
+                result = await asyncio.to_thread(tool_func, **arguments)
+                if inspect.isawaitable(result):
+                    result = await result
             return True, result
         except Exception as e:
             return False, {"error": str(e)}

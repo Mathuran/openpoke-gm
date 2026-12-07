@@ -203,7 +203,10 @@ class ImportantEmailWatcher:
         }
 
         try:
-            raw_result = execute_gmail_tool("GMAIL_FETCH_EMAILS", composio_user_id, arguments=arguments)
+            # The Composio SDK blocks; in a thread, the server keeps answering while Gmail is slow.
+            raw_result = await asyncio.to_thread(
+                execute_gmail_tool, "GMAIL_FETCH_EMAILS", composio_user_id, arguments=arguments
+            )
         except Exception as exc:
             logger.warning(
                 "Failed to fetch Gmail messages for watcher",
@@ -211,7 +214,9 @@ class ImportantEmailWatcher:
             )
             return
 
-        processed_emails, _ = parse_gmail_fetch_response(
+        # Cleaning mail is CPU work (HTML parsing, regexes): in a thread, the loop keeps serving between its steps.
+        processed_emails, _ = await asyncio.to_thread(
+            parse_gmail_fetch_response,
             raw_result,
             query=query,
             cleaner=self._cleaner,

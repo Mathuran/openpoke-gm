@@ -95,7 +95,14 @@ def _format_email_payload(email: ProcessedEmail) -> str:
         f"Attachment filenames: {attachments}",
     ]
 
-    return "Email Metadata:\n" + "\n".join(header_lines) + "\n\nCleaned Body:\n" + (email.clean_text or "(empty body)")
+    body = email.clean_text or "(empty body)"
+    if len(body) > MAX_CLASSIFIED_BODY_CHARS:
+        body = body[:MAX_CLASSIFIED_BODY_CHARS] + "\n[... the rest of the mail is left out]"
+    return "Email Metadata:\n" + "\n".join(header_lines) + "\n\nCleaned Body:\n" + body
+
+
+# The classifier decides from the start of a mail; a long one is cut so it cannot cost an unbounded prompt.
+MAX_CLASSIFIED_BODY_CHARS = 20_000
 
 
 class ClassificationError(RuntimeError):
