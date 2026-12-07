@@ -112,7 +112,7 @@ def scale_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
     )
 
 
-def wilson(k: int, n: int, z: float = 1.959964) -> tuple:
+def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     """95% Wilson score interval for k of n."""
     if n == 0:
         return 0.0, 1.0
@@ -145,7 +145,7 @@ def routing_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
         "## 1b. Live routing with realistic cards\n",
         "Each agent is seeded with a card (description, summary, an entity, aliases the user's own words ground) and the interaction agent's "
         "first call decides routing (execution agents off). The queries are the offline ranker bench's. Cells are rates with 95% Wilson intervals; "
-        "`correct` = reused exactly the right agent (or, for NEW, reused none); `dup spawn` = made a new agent although the right one existed; "
+        "`correct` = reused the right agent, even if it also messaged another (or, for NEW, reused none); `dup spawn` = made a new agent although the right one existed; "
         "`wrong reuse` = reused an unrelated agent.\n",
     ]
     for n in sizes:

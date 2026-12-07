@@ -277,7 +277,7 @@ class Bench:
         InteractionAgentRuntime.MAX_TOOL_ITERATIONS = 1 if on else self._orig_iterations
 
     def seed_history(self, messages: int) -> None:
-        """Pre-existing conversation of `messages` user/assistant messages (summarisation is parked above that size)."""
+        """Pre-existing conversation of `messages` user/assistant messages (summarization is parked above that size)."""
 
         from server.config import get_settings
         from server.services.conversation import get_conversation_log
@@ -318,16 +318,6 @@ class Bench:
             seed_busy(self.mock)
         else:
             self.mock.seed_demo()
-
-    def seed_agents(self, agents: list[tuple[str, str, str]]) -> None:
-        """Pre-existing execution agents: (name, an earlier request, its earlier response)."""
-
-        add_agent, _ = _agent_names_api()
-        logs = _execution_logs()
-        for name, request, response in agents:
-            add_agent(name)
-            logs.record_request(name, request)
-            logs.record_agent_response(name, response)
 
     def seed_cards(self, cards: list[dict[str, Any]]) -> dict[str, int]:
         """Pre-existing execution agents with realistic cards, written the way a real run writes them.

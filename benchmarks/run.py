@@ -190,7 +190,7 @@ async def execute(args: argparse.Namespace) -> int:
     if not args.verbose:
         logging.getLogger("openpoke.server").setLevel(logging.WARNING)
 
-    out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}"
+    out = stamped_dir(args.out, args.profile)
     out.mkdir(parents=True, exist_ok=True)
     os.environ["OPENPOKE_LLM_TRACE"] = str(out / "traces.jsonl")
 
@@ -373,12 +373,17 @@ def merge_results(parts: list[dict[str, Any]]) -> dict[str, Any]:
     return merged
 
 
+def stamped_dir(base: str | Path, profile: str, tag: str = "") -> Path:
+    """``<base>/<date>-<time>-<profile>[-<tag>]-<pid>``: the pid keeps two runs started in the same second apart (B1-09)."""
+
+    parts = [f"{datetime.now():%Y%m%d-%H%M%S}", profile, *([tag] if tag else []), str(os.getpid())]
+    return Path(base) / "-".join(parts)
+
+
 def run_sharded(args: argparse.Namespace) -> int:
     """Launch `--jobs` child processes (each: own data dir, meter and share of the spend cap), then merge and report."""
 
-    out = (
-        Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-{os.getpid()}"
-    )  # pid: two sharded runs may start in the same second
+    out = stamped_dir(args.out, args.profile)
     procs = []
     for i in range(args.jobs):
         shard_dir = out / "shards" / str(i)
@@ -658,7 +663,7 @@ def combine(args: argparse.Namespace) -> int:
         "judge_usd": sum(p["judge_usd"] for p in parts),
         "spent_usd_all_parts": sum(p["spent_usd"] for p in parts),
     }
-    out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-combined"
+    out = stamped_dir(args.out, args.profile, "combined")
     out.mkdir(parents=True)
     from benchmarks.report import render
 

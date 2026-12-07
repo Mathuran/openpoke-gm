@@ -124,3 +124,20 @@ def test_realistic_rows_appear_in_the_table():
         and "| 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |" in text
     )
     assert "1002 ms before the interaction agent takes it" in text
+
+
+def test_the_driver_removes_the_data_dir_it_made_and_keeps_one_it_was_given(tmp_path, monkeypatch):
+    """One burst-* directory used to be left behind per driver run, 25 per full burst bench (review B3-08)."""
+    scratch = tmp_path / "tmp"
+    scratch.mkdir()
+    monkeypatch.setenv("TMPDIR", str(scratch))
+
+    monkeypatch.delenv("OPENPOKE_DATA_DIR", raising=False)
+    drive(ROOT, "--agents", "2")
+    assert list(scratch.glob("burst-*")) == []
+
+    given = tmp_path / "given"
+    given.mkdir()
+    monkeypatch.setenv("OPENPOKE_DATA_DIR", str(given))
+    drive(ROOT, "--agents", "2")
+    assert given.is_dir() and list(scratch.glob("burst-*")) == []

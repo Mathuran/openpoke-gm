@@ -31,6 +31,7 @@ import json
 import math
 import os
 import random
+import shutil
 import sys
 import tempfile
 import time
@@ -51,7 +52,6 @@ async def run(
     sigma: float = 0.6,
     user_at: float = 0.0,
 ) -> dict:
-    os.environ.setdefault("OPENPOKE_DATA_DIR", tempfile.mkdtemp(prefix="burst-"))
     os.environ["OPENPOKE_JEV"] = "off"
     sys.path.insert(0, os.getcwd())
 
@@ -227,21 +227,29 @@ def main() -> None:
     import logging
 
     logging.disable(logging.CRITICAL)
-    with contextlib.redirect_stdout(sys.stderr):
-        out = asyncio.run(
-            run(
-                a.agents,
-                a.gap,
-                a.shared_batch,
-                a.legacy_dispatch,
-                a.llm_latency,
-                a.arrivals,
-                a.seed,
-                a.median,
-                a.sigma,
-                a.user_at,
+    # A data directory the caller did not choose is private to this run and removed at the end (B3-08).
+    own_dir = None if os.environ.get("OPENPOKE_DATA_DIR") else tempfile.mkdtemp(prefix="burst-")
+    if own_dir:
+        os.environ["OPENPOKE_DATA_DIR"] = own_dir
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            out = asyncio.run(
+                run(
+                    a.agents,
+                    a.gap,
+                    a.shared_batch,
+                    a.legacy_dispatch,
+                    a.llm_latency,
+                    a.arrivals,
+                    a.seed,
+                    a.median,
+                    a.sigma,
+                    a.user_at,
+                )
             )
-        )
+    finally:
+        if own_dir:
+            shutil.rmtree(own_dir, ignore_errors=True)
     print(json.dumps(out))
 
 

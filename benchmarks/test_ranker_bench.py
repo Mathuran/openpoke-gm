@@ -370,3 +370,9 @@ def test_ambiguous_count_needs_lookalike_cards_and_no_city():
     assert rb.ambiguous_count(records, [vague]) == 1
     assert rb.ambiguous_count(records, [precise]) == 0
     assert rb.ambiguous_count(records, [{"kind": "new", "expected": None, "text": "x"}]) == 0
+
+
+def test_the_ranker_bench_uses_the_one_wilson_interval_of_the_report():
+    from benchmarks import report
+
+    assert rb.wilson is report.wilson

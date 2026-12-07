@@ -39,6 +39,7 @@ from pathlib import Path
 
 import httpx
 
+from benchmarks.report import wilson
 from server.services.execution import ranker
 from server.services.execution.directory import AgentRecord
 from server.services.execution.ranker import STAGE1_K, stage1
@@ -317,17 +318,6 @@ def run(blind: dict | None = None) -> dict[int, dict]:
 
 RANKERS = ("bm25", "bm25+aliases")
 ALPHA = 0.05
-
-
-def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
-    """95% Wilson score interval for k successes out of n (stays inside [0, 1], sane at 0 and n)."""
-    if n == 0:
-        return 0.0, 1.0
-    p = k / n
-    denom = 1 + z * z / n
-    centre = (p + z * z / (2 * n)) / denom
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
-    return max(0.0, centre - half), min(1.0, centre + half)
 
 
 def mcnemar_exact(a: list[bool], b: list[bool]) -> tuple[int, int, float]:

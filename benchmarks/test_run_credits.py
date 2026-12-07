@@ -43,3 +43,16 @@ def test_calibrate_refuses_when_the_balance_is_below_the_cap(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         run.main(["calibrate", "--max-usd", "2"])
     assert "below the cap" in str(exc.value)
+
+
+def test_two_runs_started_in_the_same_second_get_different_directories(tmp_path, monkeypatch):
+    """The run directory carries the pid, so concurrent runs never share traces.jsonl or overwrite results.json."""
+    import os
+
+    names = set()
+    for pid in (101, 102):
+        monkeypatch.setattr(os, "getpid", lambda pid=pid: pid)
+        names.add(run.stamped_dir(tmp_path, "cheap").name)
+    assert len(names) == 2
+    assert all(name.endswith(("-cheap-101", "-cheap-102")) for name in names)
+    assert run.stamped_dir(tmp_path, "cheap", "combined").name.endswith("-cheap-combined-102")
