@@ -12,4 +12,4 @@ Set `OPENPOKE_GMAIL_BACKEND=mock` to swap Composio for Mock Gmail, a local Gmail
 
 ## Testing against it
 
-In tests, the `mock_gmail` fixture (`server/services/mock_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `uv run --no-sync python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead. The plan for the remaining phases is in [.claude/plans/mocked-gmail-plan.md](../../../.claude/plans/mocked-gmail-plan.md).
+In tests, the `mock_gmail` fixture (`server/services/mock_gmail/conftest.py`) can simulate the other side of a conversation: `deliver(...)`, `reply(as_=...)`, `forward(as_=...)` and `mark(...)`. You can also check what OpenPoke did with `calls(slug)` and `wire`. To refresh the Composio schemas the mock validates against, run `uv run --no-sync python scripts/snapshot_composio_schemas.py`. Add `--check` to detect drift instead.
