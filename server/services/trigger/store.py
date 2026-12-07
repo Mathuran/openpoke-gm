@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,7 @@ class TriggerStore:
             timezone TEXT,
             status TEXT NOT NULL DEFAULT 'active',
             last_error TEXT,
+            failure_count INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
@@ -54,14 +56,14 @@ class TriggerStore:
         CREATE INDEX IF NOT EXISTS idx_triggers_agent_next
         ON triggers (agent_name, next_fire_at);
         """
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute(schema_sql)
             migrate_triggers_schema(conn)  # before the index: an old table still has the old column name
             conn.execute(index_sql)
 
     def insert(self, payload: dict[str, Any]) -> int:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             columns = ", ".join(payload.keys())
             placeholders = ", ".join([":" + key for key in payload])
             sql = f"INSERT INTO triggers ({columns}) VALUES ({placeholders})"
@@ -70,7 +72,7 @@ class TriggerStore:
             return int(trigger_id)
 
     def fetch_one(self, trigger_id: int, agent_name: str) -> TriggerRecord | None:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT * FROM triggers WHERE id = ? AND agent_name = ?",
                 (trigger_id, agent_name),
@@ -91,12 +93,12 @@ class TriggerStore:
             "trigger_id": trigger_id,
             "agent_name": agent_name,
         }
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             cursor = conn.execute(sql, payload)
             return cursor.rowcount > 0
 
     def list_for_agent(self, agent_name: str) -> list[TriggerRecord]:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM triggers WHERE agent_name = ? ORDER BY next_fire_at IS NULL, next_fire_at",
                 (agent_name,),
@@ -105,13 +107,13 @@ class TriggerStore:
 
     def list_all(self) -> list[TriggerRecord]:
         """Every trigger, oldest first (activity feed)."""
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             rows = conn.execute("SELECT * FROM triggers ORDER BY created_at, id").fetchall()
         return [self._row_to_record(row) for row in rows]
 
     def agents_with_active_triggers(self) -> list[str]:
         """Names of agents that own at least one active trigger (one query)."""
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             rows = conn.execute("SELECT DISTINCT agent_name FROM triggers WHERE status = 'active'").fetchall()
         return [row["agent_name"] for row in rows]
 
@@ -122,12 +124,12 @@ class TriggerStore:
             sql += " AND agent_name = ?"
             params.append(agent_name)
         sql += " ORDER BY next_fire_at, id"
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             rows = conn.execute(sql, params).fetchall()
         return [self._row_to_record(row) for row in rows]
 
     def clear(self) -> None:
-        with self._lock, self._connect() as conn:
+        with self._lock, closing(self._connect()) as conn:
             conn.execute("DELETE FROM triggers")
 
     def _row_to_record(self, row: sqlite3.Row) -> TriggerRecord:

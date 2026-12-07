@@ -60,14 +60,13 @@ class TriggerScheduler:
                 logger.info("Trigger scheduler stopped")
 
     async def _run(self) -> None:
-        try:
-            while self._running:
+        while self._running:
+            try:
                 await self._poll_once()
-                await asyncio.sleep(self._poll_interval)
-        except asyncio.CancelledError:  # pragma: no cover - shutdown path
-            raise
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.exception("Trigger scheduler loop crashed", extra={"error": str(exc)})
+            except Exception as exc:
+                # One bad poll (a locked database, a corrupt row) must not end the loop: no reminder would ever fire again.
+                logger.exception("Trigger scheduler poll failed; trying again", extra={"error": str(exc)})
+            await asyncio.sleep(self._poll_interval)
 
     async def _poll_once(self) -> None:
         now = _utc_now()
@@ -138,7 +137,7 @@ class TriggerScheduler:
         if trigger.recurrence_rule:
             self._service.schedule_next_occurrence(trigger, fired_at=fired_at)
         else:
-            self._service.clear_next_fire(trigger.id, agent_name=trigger.agent_name)
+            self._service.retry_or_fail(trigger, fired_at=fired_at)
 
     def _format_instructions(self, trigger: TriggerRecord, fired_at: datetime) -> str:
         scheduled_for = trigger.next_fire_at or _isoformat(fired_at)

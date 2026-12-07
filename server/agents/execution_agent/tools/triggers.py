@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from functools import partial
 from typing import Any
 
 from server import wire
@@ -234,14 +233,25 @@ def _list_triggers_tool(*, agent_name: str) -> dict[str, Any]:
     return {"triggers": [_trigger_record_to_payload(record) for record in records]}
 
 
+def _bound_to(tool: Callable[..., Any], agent_name: str) -> Callable[..., Any]:
+    """`tool` with its agent fixed. A model-supplied `agent_name` is dropped: a `partial` would let it win and let one
+    agent read, pause or rewrite another agent's triggers."""
+
+    def call(**arguments: Any) -> Any:
+        arguments.pop("agent_name", None)
+        return tool(agent_name=agent_name, **arguments)
+
+    return call
+
+
 # Return trigger tool callables bound to a specific agent
 def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:
     """Return trigger tool callables bound to a specific agent."""
 
     return {
-        wire.CREATE_TRIGGER: partial(_create_trigger_tool, agent_name=agent_name),
-        wire.UPDATE_TRIGGER: partial(_update_trigger_tool, agent_name=agent_name),
-        wire.LIST_TRIGGERS: partial(_list_triggers_tool, agent_name=agent_name),
+        wire.CREATE_TRIGGER: _bound_to(_create_trigger_tool, agent_name),
+        wire.UPDATE_TRIGGER: _bound_to(_update_trigger_tool, agent_name),
+        wire.LIST_TRIGGERS: _bound_to(_list_triggers_tool, agent_name),
     }
 
 

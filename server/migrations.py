@@ -17,7 +17,7 @@ LEGACY_DATA_FILES = {
     "conversation/working_memory.log": "conversation/poke_working_memory.log",
 }
 
-TRIGGERS_SCHEMA_VERSION = 1  # 1: ``next_trigger`` became ``next_fire_at``
+TRIGGERS_SCHEMA_VERSION = 2  # 1: ``next_trigger`` became ``next_fire_at``; 2: ``failure_count`` was added
 
 
 def data_file(data_dir: Path, name: str) -> Path:
@@ -62,6 +62,8 @@ def migrate_triggers_schema(conn: sqlite3.Connection) -> None:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(triggers)")}
         if "next_trigger" in columns and "next_fire_at" not in columns:
             conn.execute("ALTER TABLE triggers RENAME COLUMN next_trigger TO next_fire_at")  # the index follows
+        if "failure_count" not in columns:
+            conn.execute("ALTER TABLE triggers ADD COLUMN failure_count INTEGER NOT NULL DEFAULT 0")
         conn.execute(f"PRAGMA user_version = {TRIGGERS_SCHEMA_VERSION}")
         conn.execute("COMMIT")
     except Exception:

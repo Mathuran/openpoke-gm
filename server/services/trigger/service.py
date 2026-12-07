@@ -8,6 +8,7 @@ from ...logging_config import logger
 from .records import TriggerRecord
 from .store import TriggerStore
 from .utils import (
+    FAILED_STATUS,
     build_recurrence,
     coerce_start_datetime,
     load_rrule,
@@ -19,6 +20,8 @@ from .utils import (
 )
 
 MISSED_TRIGGER_GRACE_PERIOD = timedelta(minutes=5)
+# Delays before the 1st and 2nd retry of a one-shot reminder whose run failed; after a third failure it is marked failed.
+ONE_SHOT_RETRY_DELAYS = (timedelta(minutes=1), timedelta(minutes=5))
 
 
 class TriggerService:
@@ -147,6 +150,9 @@ class TriggerService:
         elif schedule_inputs_changed:
             fields["recurrence_rule"] = stored_recurrence
 
+        if status_changed_to_active or schedule_inputs_changed:
+            fields["failure_count"] = 0  # a reminder the user re-arms or reschedules starts with a clean slate
+
         if clear_error:
             fields["last_error"] = None
         elif last_error is not None:
@@ -179,8 +185,22 @@ class TriggerService:
                 "status": "completed",
                 "next_fire_at": None,
                 "last_error": None,
+                "failure_count": 0,
             },
         )
+
+    def retry_or_fail(self, trigger: TriggerRecord, *, fired_at: datetime) -> TriggerRecord | None:
+        """A one-shot reminder whose run failed: try again after a delay, then mark it failed (visible, not lost)."""
+
+        attempts = trigger.failure_count + 1
+        fields: dict[str, Any] = {"failure_count": attempts}
+        if attempts <= len(ONE_SHOT_RETRY_DELAYS):
+            fields["next_fire_at"] = to_storage_timestamp(fired_at + ONE_SHOT_RETRY_DELAYS[attempts - 1])
+        else:
+            fields["next_fire_at"] = None
+            fields["status"] = FAILED_STATUS
+        self._store.update(trigger.id, trigger.agent_name, fields)
+        return self._store.fetch_one(trigger.id, trigger.agent_name)
 
     def schedule_next_occurrence(
         self,
@@ -211,16 +231,6 @@ class TriggerService:
                 "last_error": error,
             },
         )
-
-    def clear_next_fire(self, trigger_id: int, *, agent_name: str) -> TriggerRecord | None:
-        self._store.update(
-            trigger_id,
-            agent_name,
-            {
-                "next_fire_at": None,
-            },
-        )
-        return self._store.fetch_one(trigger_id, agent_name)
 
     def clear(self) -> None:
         self._store.clear()
@@ -264,4 +274,4 @@ class TriggerService:
         return next_occurrence.astimezone(tz)
 
 
-__all__ = ["MISSED_TRIGGER_GRACE_PERIOD", "TriggerService"]
+__all__ = ["MISSED_TRIGGER_GRACE_PERIOD", "ONE_SHOT_RETRY_DELAYS", "TriggerService"]

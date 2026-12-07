@@ -24,7 +24,7 @@ def scheduler(tmp_path, monkeypatch):
     s._service = SimpleNamespace(
         schedule_next_occurrence=lambda *a, **k: calls.append("next"),
         record_failure=lambda *a, **k: calls.append("failure"),
-        clear_next_fire=lambda *a, **k: None,
+        retry_or_fail=lambda *a, **k: calls.append("retry"),
     )
     calls: list[str] = []
     s.directory, s.calls = d, calls
@@ -70,7 +70,7 @@ async def test_trigger_run_records_result_and_entities(scheduler, monkeypatch):
 async def test_failed_trigger_run_does_not_touch_card(scheduler, monkeypatch):
     _patch_run(monkeypatch, SimpleNamespace(success=False, response="Execution failed", error="Timeout", tool_args=[]))
     await scheduler._execute_trigger(_trigger())
-    assert scheduler.directory.get("Daily digest").summary == "" and scheduler.calls == ["failure"]
+    assert scheduler.directory.get("Daily digest").summary == "" and scheduler.calls == ["failure", "retry"]
 
 
 async def test_card_update_error_never_fails_the_trigger(scheduler, monkeypatch):

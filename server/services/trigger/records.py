@@ -17,6 +17,7 @@ class TriggerRecord(BaseModel):
     timezone: str | None = None
     status: str
     last_error: str | None = None
+    failure_count: int = 0
     created_at: str
     updated_at: str
 

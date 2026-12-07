@@ -12,6 +12,7 @@ import re
 import sqlite3
 import threading
 from collections.abc import Iterable
+from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -140,7 +141,7 @@ class AgentDirectory:
         return conn
 
     def _ensure_schema(self) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute(
                 """CREATE TABLE IF NOT EXISTS agents (
@@ -157,7 +158,7 @@ class AgentDirectory:
             )
 
     def _load(self) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute("SELECT * FROM agents").fetchall()
         for row in rows:
             self._records[row["name"]] = AgentRecord(
@@ -181,7 +182,7 @@ class AgentDirectory:
         row["created_at"] = rec.created_at.isoformat()
         row["last_used_at"] = rec.last_used_at.isoformat()
         try:
-            with self._connect() as conn:
+            with closing(self._connect()) as conn:
                 conn.execute(
                     """INSERT OR REPLACE INTO agents
                     (name, description, summary, entities, aliases, status, created_at, last_used_at, use_count)
@@ -292,7 +293,7 @@ class AgentDirectory:
         with self._lock:
             self._records.clear()
             if self._db_path is not None:
-                with self._connect() as conn:
+                with closing(self._connect()) as conn:
                     conn.execute("DELETE FROM agents")
 
 

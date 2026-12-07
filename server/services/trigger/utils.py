@@ -10,6 +10,9 @@ from ...logging_config import logger
 
 DEFAULT_STATUS = "active"
 VALID_STATUSES = {"active", "paused", "completed"}
+# Spellings a model uses for "stop this reminder"; the prompt tells it to use "paused".
+STATUS_SYNONYMS = {"cancelled": "paused", "canceled": "paused"}
+FAILED_STATUS = "failed"  # set by the scheduler when a one-shot reminder has used up its attempts; never set by a tool
 
 
 def utc_now() -> datetime:
@@ -39,17 +42,14 @@ def resolve_timezone(timezone_name: str | None) -> ZoneInfo:
 
 
 def normalize_status(status: str | None) -> str:
-    """Clamp trigger status to the known set."""
+    """Return a status the tools may set; an unknown one raises, so "cancel" can never fail open as "active"."""
 
     if not status:
         return DEFAULT_STATUS
-    normalized = status.lower()
+    normalized = status.strip().lower()
+    normalized = STATUS_SYNONYMS.get(normalized, normalized)
     if normalized not in VALID_STATUSES:
-        logger.warning(
-            "invalid status supplied; defaulting to active",
-            extra={"status": status},
-        )
-        return DEFAULT_STATUS
+        raise ValueError(f"status must be one of: {', '.join(sorted(VALID_STATUSES))} (got {status!r})")
     return normalized
 
 
