@@ -27,14 +27,7 @@ Python and web code is checked by `./scripts/lint.sh` (ruff lint and format, myp
 
 The simulated user is human-paced on paid runs by default (`--pace human`: reads, thinks and types like a person before each follow-up, so a paid run takes about 7 more minutes of wall time at `--jobs 4`, $0 extra; `python -m benchmarks.run plan` shows it). Use `--pace instant` only for quick debugging, and never compare an instant-paced run with a human-paced one. `--suite human` (opt-in; estimated at $0.15 to $0.30 on Haiku, not yet measured) runs the typing-while-it-works scenarios and two 23-turn sessions on the busy mailbox; `--mailbox busy` puts personality and workload on it too.
 
-Do not create scheduled tasks, loops or CI jobs that run paid profiles. Paid runs happen only when someone asks for them in a conversation. Scheduled or automatic runs use `--profile stub` only.
-
-**One approved exception (4 Dec 2026, until the build ends Mon 7 Dec):** the cloud scheduled task "OpenPoke upgrades hourly builder" may make **at most one Haiku run per hourly run**: `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2`. It may run it only when all of these hold:
-- the offline step (row 1) has passed first;
-- the run measures a change the builder just made, or a baseline comparison the plan calls for;
-- the balance rules below still hold, including the Sonnet reserve.
-
-The builder never runs Sonnet or `--profile prod`; that final run stays a step for a person.
+Do not create scheduled tasks, loops or CI jobs that run paid profiles. Paid runs happen only when someone asks for them in a conversation. Scheduled or automatic runs use `--profile stub` only. There is no standing exception: the hourly builder that had one ended on 7 Dec 2026 and its scheduled task is disabled.
 
 ### Sonnet runs (final stages only)
 
