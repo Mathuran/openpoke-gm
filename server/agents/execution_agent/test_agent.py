@@ -90,3 +90,15 @@ def test_history_tool_registered_and_searches(stores):
     assert "search_agent_history" in [s["function"]["name"] for s in build_tool_schemas()]
     out = get_tool_registry("Bob")["search_agent_history"](query="zebra7")
     assert out["total_entries"] == 100 and out["results"][0]["content"].endswith("zebra7")
+
+
+def test_prompt_parts_are_the_full_prompt_and_the_head_is_shared_by_every_agent(stores):
+    logs, d = stores
+    d.touch_request("Bob", "Email Bob about the lease")
+    _fill(logs, 5)
+    bob = agent_mod.ExecutionAgent("Bob", history_tokens=400)
+    sam = agent_mod.ExecutionAgent("Sam Invoice", history_tokens=400)
+    head, tail = bob.system_prompt_parts()
+    assert head + tail == bob.build_system_prompt_with_history()  # the model reads exactly what it always read
+    assert head == sam.system_prompt_parts()[0]  # one cached head and tool list for all agents
+    assert "Bob" not in head and tail.startswith("Agent Name: Bob") and "First task: Email Bob" in tail

@@ -175,7 +175,7 @@ Environment variables are documented here because `.env.example` is protected fr
 |---|---|
 | `OPENPOKE_DATA_DIR` | root for every on-disk file (benchmarks point it at a temp dir) |
 | `OPENPOKE_GMAIL_BACKEND` | `composio` or `mock` |
-| `OPENPOKE_*_MODEL` | per-role model overrides (`INTERACTION_AGENT`, `EXECUTION_AGENT`, `EXECUTION_AGENT_SEARCH`, `EMAIL_CLASSIFIER`, `SUMMARIZER`) |
+| `OPENPOKE_*_MODEL` | per-role model overrides; `EXECUTION_AGENT_SEARCH` defaults to Haiku (`SEARCH_MODEL`) whatever the others use (`INTERACTION_AGENT`, `EXECUTION_AGENT`, `EXECUTION_AGENT_SEARCH`, `EMAIL_CLASSIFIER`, `SUMMARIZER`) |
 | `OPENROUTER_BASE_URL`, `OPENPOKE_LLM_TRACE` | benchmark hooks: where LLM calls go, and trace on/off |
 | `OPENPOKE_JEV`, `OPENPOKE_PROMPT_CACHE`, `OPENPOKE_HISTORY_SEARCH`, `OPENPOKE_HISTORY_TOKENS` | feature switches and budgets |
 | `OPENPOKE_HEARTBEAT_SECONDS`, `OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS` | timings |
