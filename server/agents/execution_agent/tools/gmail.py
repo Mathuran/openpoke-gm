@@ -73,7 +73,7 @@ _SCHEMAS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "gmail_execute_draft",
-            "description": "Send a previously created Gmail draft using Composio.",
+            "description": "SENDS a previously created Gmail draft immediately using Composio. Only after the user confirmed the draft.",
             "parameters": {
                 "type": "object",
                 "properties": {

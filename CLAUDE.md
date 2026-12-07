@@ -15,6 +15,8 @@
 | 3. Haiku | `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2` | about $0.50 a full run | The default for every real run: checking a scorer fix, trying an OpenPoke change, regression checks. |
 | 4. Sonnet | see "Sonnet runs" | about $8 to $12 for the whole slice | **Only** the final benchmark of the improved OpenPoke, compared with the baseline. Never for debugging or iteration. |
 
+The simulated user is human-paced on paid runs by default (`--pace human`: reads, thinks and types like a person before each follow-up, so a paid run takes about 7 more minutes of wall time at `--jobs 4`, $0 extra; `python -m benchmarks.run plan` shows it). Use `--pace instant` only for quick debugging, and never compare an instant-paced run with a human-paced one. `--suite human` (opt-in; estimated at $0.15 to $0.30 on Haiku, not yet measured) runs the typing-while-it-works scenarios and two 23-turn sessions on the busy inbox; `--inbox busy` puts personality and workload on it too.
+
 Do not create scheduled tasks, loops or CI jobs that run paid profiles. Paid runs happen only when someone asks for them in a conversation. Scheduled or automatic runs use `--profile stub` only.
 
 **One approved exception (4 Dec 2026, until the build ends Mon 7 Dec):** the cloud scheduled task "OpenPoke upgrades hourly builder" may make **at most one Haiku run per hourly run**: `python -m benchmarks.run --profile cheap --jobs 4 --max-usd 2`. It may run it only when all of these hold:

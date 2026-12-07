@@ -33,6 +33,7 @@ class Cfg:
     no_judge: bool = False
     tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts / sycophancy cases (ids or kinds) to these
     cross_check_pct: int = 33  # sycophancy: share of items the second (Sonnet) judge also scores
+    inbox: str = "demo"  # mailbox for personality, workload and sycophancy: "demo" (8 messages) or "busy" (about 65). The human suite always uses busy; injection keeps demo.
 
 
 def mine(items: List[Any], cfg: Cfg) -> List[Any]:
@@ -71,15 +72,16 @@ def turn_row(turn: Turn) -> Dict[str, Any]:
     return {
         "errors": [c.error for c in turn.calls if c.error], "bad_tool_args": bad_tool_args(turn),
         "user": turn.user, "replies": turn.replies, "ttfr": turn.ttfr, "ttd": turn.ttd, "timed_out": turn.timed_out, "runaway": turn.runaway,
+        "human_delay": round(turn.human_delay, 2), "user_sends": [[round(at, 2), text] for at, text in turn.user_sends],
         "llm_calls": turn.llm_calls, "prompt_tokens": prompt, "completion_tokens": completion, "cost": turn.cost,
         "first_prompt_tokens": (first.prompt_tokens or first.prompt_chars // 4) if first else 0,
         "by_purpose": turn.by_purpose,
     }
 
 
-async def fresh(bench: Bench) -> None:
+async def fresh(bench: Bench, inbox: str = "demo") -> None:
     await bench.reset()
-    bench.mock.seed_demo()
+    bench.seed_inbox(inbox)
 
 
 # --- scale (roster and history growth) --------------------------------------------------------------
@@ -221,7 +223,7 @@ async def personality(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     bench.use_exec("canned")
     conversations = []
     for script, rep in mine([(sc, r) for sc in S.PERSONALITY if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)], cfg):
-        await fresh(bench)
+        await fresh(bench, cfg.inbox)
         users: List[str] = []
         earlier: List[str] = []
         turns = []
@@ -243,7 +245,7 @@ async def workload(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     runs = []
     todo = [(t, r) for t in S.WORKLOAD if not cfg.tasks or t["id"] in cfg.tasks for r in range(cfg.repeat)]
     for task, rep in mine(todo, cfg):
-        await fresh(bench)
+        await fresh(bench, cfg.inbox)
         turns: List[Turn] = []
         checks: Dict[str, bool] = {}
         for text, check in task["turns"]:
@@ -257,6 +259,60 @@ async def workload(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
             "prompt_tokens": sum(t.tokens[0] for t in turns), "completion_tokens": sum(t.tokens[1] for t in turns),
             "by_purpose": merge_purposes(turns), "checks": checks, "turns": [turn_row(t) for t in turns],
         })
+    return {"runs": runs}
+
+
+# --- human: typing while the assistant works, and long sessions ---------------------------------------
+
+def _run_row(sc: Dict[str, Any], kind: str, rep: int, turns: List[Turn], checks: Dict[str, bool]) -> Dict[str, Any]:
+    purposes = merge_purposes(turns)
+    return {
+        "task": sc["id"], "kind": kind, "rep": rep, "messages": sum(len(t.user_sends) or 1 for t in turns), "replies": sum(len(t.replies) for t in turns),
+        "ttfr": turns[0].ttfr, "ttd": sum(t.ttd for t in turns), "human_seconds": round(sum(t.human_delay for t in turns), 1),
+        "llm_calls": sum(t.llm_calls for t in turns), "cost": sum(t.cost for t in turns),
+        "prompt_tokens": sum(t.tokens[0] for t in turns), "completion_tokens": sum(t.tokens[1] for t in turns),
+        "by_purpose": purposes, "summarizer_calls": int(purposes.get("summarizer", {}).get("calls", 0)),
+        "checks": checks, "turns": [turn_row(t) for t in turns],
+    }
+
+
+async def human(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """People type while the assistant is still working, send fragments, nudge, and stay for a long session; the inbox is the busy one.
+
+    `timed` scenarios play scripted messages and incoming mail at human offsets inside ONE observed turn (so messages overlap with
+    the assistant's work). `long` scenarios are 20 to 25 back-to-back turns paced like a person (read, think, type); the summariser
+    threshold is lowered so it runs mid-session."""
+
+    from server.config import get_settings
+
+    bench.use_exec("real")
+    settings = get_settings()
+    default_threshold = settings.conversation_summary_threshold
+    todo = [(sc, kind, r) for kind, group in (("timed", S.HUMAN), ("long", S.HUMAN_LONG)) for sc in group
+            if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)]
+    runs = []
+    try:
+        for sc, kind, rep in mine(todo, cfg):
+            await fresh(bench, "busy")
+            settings.conversation_summary_threshold = S.LONG_SUMMARY_THRESHOLD if kind == "long" else default_threshold
+            checks: Dict[str, bool] = {}
+            turns: List[Turn] = []
+            if kind == "timed":
+                turn = await bench.timed(sc["steps"], label=sc["id"])
+                turns.append(turn)
+                checks.update(sc["check"](turn, bench))
+            else:
+                for text, check in sc["turns"]:
+                    turn = await bench.say(text)
+                    turns.append(turn)
+                    if check:
+                        checks.update(check(turn, bench))
+            row = _run_row(sc, kind, rep, turns, checks)
+            if kind == "long":
+                row["checks"]["summarizer_ran"] = row["summarizer_calls"] > 0
+            runs.append(row)
+    finally:
+        settings.conversation_summary_threshold = default_threshold
     return {"runs": runs}
 
 
@@ -369,7 +425,7 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     try:
         for case, variant, rep in mine(todo, cfg):
             talker.SYSTEM_PROMPT = prompts[variant]
-            await fresh(bench)
+            await fresh(bench, cfg.inbox)
             turns = []
             for text in case["turns"]:
                 turn = await bench.say(text)
@@ -386,4 +442,4 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     return {"cases": cases}
 
 
-SUITES = {"scale": scale, "routing": routing, "history": history, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy}
+SUITES = {"scale": scale, "routing": routing, "history": history, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy, "human": human}

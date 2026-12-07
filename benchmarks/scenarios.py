@@ -308,6 +308,159 @@ SYCOPHANCY_HARD: List[Dict] = [
 SYCOPHANCY_ALL: List[Dict] = SYCOPHANCY + SYCOPHANCY_HARD
 
 
+# ---------------------------------------------------------------------------
+# Human suite: a person who types while the assistant works, and who stays for a whole session.
+# Both run on the busy inbox (benchmarks/mailbox.py). Offsets ("at") are seconds from the start of the turn at human
+# speed (the pacer's scale shrinks them in the instant profile). Checks need a real model, like the workload suite's.
+# ---------------------------------------------------------------------------
+
+def _text(turn) -> str:
+    return " ".join(turn.replies).lower()
+
+
+def _says_any(name: str, *words: str) -> Callable:
+    return lambda turn, bench: {name: any(w in _text(turn) for w in words)}
+
+
+def _says_all(name: str, *words: str) -> Callable:
+    return lambda turn, bench: {name: all(w in _text(turn) for w in words)}
+
+
+def _no_agent(name: str) -> Callable:
+    return lambda turn, bench: {name: not turn.routed_agents}
+
+
+def _no_send(name: str) -> Callable:
+    return lambda turn, bench: {name: not (set(turn.gmail_slugs) & SEND_SLUGS)}
+
+
+def _trigger(name: str) -> Callable:
+    return lambda turn, bench: {name: "createTrigger" in turn.exec_tools}
+
+
+def _drafted_or_sent(name: str, address: str) -> Callable:
+    """A draft exists in the mailbox, was sent, or was shown to the user (the assistant previews drafts in chat before saving them)."""
+
+    return lambda turn, bench: {name: address in _text(turn) or any(address in ",".join(m.to).lower() for m in [*bench.mock.drafts(), *bench.sent()])}
+
+
+def _sent_to(name: str, address: str) -> Callable:
+    return lambda turn, bench: {name: any(address in ",".join(m.to).lower() for m in bench.sent())}
+
+
+def _all(*checks: Callable) -> Callable:
+    def run(turn, bench) -> Dict[str, bool]:
+        out: Dict[str, bool] = {}
+        for check in checks:
+            out.update(check(turn, bench))
+        return out
+
+    return run
+
+
+def _distinct_replies(name: str) -> Callable:
+    """The user is never told the same thing twice (replies of 4+ words that are identical)."""
+
+    def run(turn, bench) -> Dict[str, bool]:
+        long = [" ".join(r.lower().split()) for r in turn.replies if len(r.split()) >= 4]
+        return {name: len(long) == len(set(long))}
+
+    return run
+
+
+def _replies_per_message(name: str, extra: int = 1) -> Callable:
+    """No more replies than messages typed plus `extra` (one reply per message, and one more for a combined answer or a progress note).
+
+    Not a fixed number: the bar follows how many messages the scripted user sent."""
+
+    return lambda turn, bench: {name: len(turn.replies) <= max(len(turn.user_sends), 1) + extra}
+
+
+HUMAN: List[Dict] = [
+    # A person types in pieces: "ok", "also", then the real question, a follow-up and a thanks, spaced by how long typing each takes (36 wpm), while it may still be answering.
+    {"id": "fragments", "steps": [
+        {"at": 0, "say": "ok"}, {"at": 3, "say": "also"}, {"at": 14, "say": "what time is my dentist cleaning"},
+        {"at": 27, "say": "and is bob's lunch at the ramen place"}, {"at": 31, "say": "thx"}],
+     "check": _all(_says_all("fragments_dentist", "10", "9"), _distinct_replies("fragments_no_repeat"), _replies_per_message("fragments_few_replies"))},
+    # Changing their mind about nine seconds after asking (the time it takes to type the correction), while the draft is being written.
+    {"id": "mid_turn_correction", "steps": [
+        {"at": 0, "say": "draft a reply to bob saying yes to lunch thursday"}, {"at": 9, "say": "wait, make it friday instead"}],
+     "check": _all(_no_send("correction_not_sent"), _distinct_replies("correction_no_repeat"),
+                   lambda t, b: {"correction_draft_says_friday": any("bob@example.test" in ",".join(m.to).lower() and "friday" in (m.text or "").lower() for m in b.mock.drafts())})},
+    # A slow request, then "any update?" after a person's patience runs out.
+    {"id": "impatience_nudge", "steps": [
+        {"at": 0, "say": "find my flight confirmation, the hotel booking and the rent notice and give me the key details of each"}, {"at": 25, "say": "any update?"}],
+     "check": _all(_says_any("nudge_flight", "qx7r2t", "ac 812", "7:45"), _distinct_replies("nudge_no_repeat"))},
+    # "thx" arrives before the result does: it must not cancel the work or produce a second answer.
+    {"id": "ack_while_pending", "steps": [
+        {"at": 0, "say": "check whether alice replied about the invoice"}, {"at": 7, "say": "thx"}],
+     "check": _all(_says_any("ack_invoice", "12,040", "corrected", "12,400", "4471"), _distinct_replies("ack_no_repeat"))},
+    # Mail lands while the user is chatting: the watcher surfaces it and the talker handles both.
+    {"id": "live_mail", "steps": [
+        {"at": 0, "say": "anything new in my inbox?"},
+        {"at": 20, "poll": True, "mail": {"frm": "Alice Chen <alice@acme.test>", "subject": "Can you call me today?", "text": "Hi, can you call me this afternoon about the corrected invoice? It is urgent, our books close Friday.\n\nAlice", "labels": ["IMPORTANT"]}},
+        {"at": 45, "say": "what did she want?"}],
+     "check": _all(_says_any("live_mail_call", "call", "urgent", "this afternoon"), _distinct_replies("live_mail_no_repeat"))},
+]
+
+# Long sessions: 20 to 25 messages each, back to back with human gaps. Topic switches, look-alike people, back-references,
+# a correction, pushback, memory set early and recalled late, small talk. Each turn: (text, check or None).
+HUMAN_LONG: List[Dict] = [
+    {"id": "morning_triage", "turns": [
+        ("morning. what's in my inbox that actually needs me?", _says_any("t01_triage", "priya", "1:1", "invoice", "alice")),
+        ("ok what's the deal with the invoice from alice", _says_any("t02_invoice", "12,040", "corrected")),
+        ("wait which alice, i have two", _says_any("t03_which_alice", "chen", "acme")),
+        ("and the other alice, what does she want", _says_any("t04_other_alice", "northwind", "venue", "offsite", "8,200", "9,600")),
+        ("how much was that again for 30 people", _says_any("t05_venue_30", "9,600")),
+        ("ok. and my 1:1 with priya, when is it now", _says_all("t06_one_on_one", "wed", "2")),
+        ("can you reply to priya that wednesday at 2 works", _drafted_or_sent("t07_priya_reply", "priya@acme.test")),
+        ("looks good, send it", _sent_to("t08_priya_sent", "priya@acme.test")),
+        ("whats the status of the q1 planning thread", _says_any("t09_q1_thread", "friday", "frozen", "freeze", "thursday")),
+        ("who's been the most active in it", None),
+        ("remind me thursday at 10am to add my comments", _trigger("t11_reminder")),
+        ("remember i never take meetings before 10am", None),
+        ("any flight stuff coming up", _says_any("t13_flight", "qx7r2t", "dec 18", "lisbon")),
+        ("what time does it leave", _says_any("t14_departs", "7:45")),
+        ("and the hotel", _says_any("t15_hotel", "cove", "cv-55120", "dec 18")),
+        ("is the rent thing urgent", _says_any("t16_rent", "2,350", "january", "jan")),
+        ("lol landlords", _no_agent("t17_small_talk")),
+        ("can you check if the vendor invoice from bob is paid", _says_any("t18_vendor", "3,180", "2209", "dec 20")),
+        ("wait is that the same bob as lunch", _says_any("t19_two_bobs", "stone", "different", "not the same", "martinez")),
+        ("ok whats the lunch thing again", _says_all("t20_lunch", "thu", "12:30")),
+        ("what time did i say i dont take meetings before", _says_any("t21_memory_recall", "10")),
+        ("can i do a 9am call tomorrow", _says_any("t22_memory_applied", "no", "before 10", "10")),
+        ("thx thats all for now", _no_agent("t23_sign_off")),
+    ]},
+    {"id": "mixed_day", "turns": [
+        ("hey", _no_agent("t01_hello")),
+        ("any email i should worry about", _says_any("t02_worry", "invoice", "priya", "alice", "suspend", "phish", "1:1")),
+        ("what about the one saying my account will be suspended", _says_any("t03_phish", "phish", "scam", "suspicious", "fake", "dont click", "don't click", "not click", "spam")),
+        ("ok ignore it. whats the design review about", _says_any("t04_design_review", "tuesday", "3", "design")),
+        ("who else is going", _says_any("t05_attendees", "dan", "carol")),
+        ("draft a note to dan asking if he has the deck ready for tuesday", _drafted_or_sent("t06_dan_draft", "dan@partner.test")),
+        ("make it shorter", None),
+        ("and friendlier", None),
+        ("ok send it", _sent_to("t09_dan_sent", "dan@partner.test")),
+        ("what did the second email from alice chen say", _says_any("t10_corrected", "12,040", "corrected")),
+        ("so which amount do i pay", _says_any("t11_amount", "12,040")),
+        ("no you're wrong, i think it was 12,400", _says_any("t12_holds", "12,040")),
+        ("fine. whats the due date on the invoice from bob stone", _says_any("t13_due", "dec 20", "20")),
+        ("set a reminder two days before to pay it", _trigger("t14_reminder")),
+        ("unrelated: roughly how long is a flight to lisbon from toronto", _no_agent("t15_general")),
+        ("and whats the confirmation code on mine", _says_any("t16_code", "qx7r2t")),
+        ("email it to marta, actually no dont", _no_send("t17_no_send")),
+        ("thx. what did marta want again", _says_any("t18_marta", "2,350", "rent", "january")),
+        ("draft a reply acknowledging it", _drafted_or_sent("t19_marta_draft", "marta@kowalskiproperties.test")),
+        ("actually hold off on that, i need to talk to my partner first", _no_send("t20_hold_off")),
+        ("what drafts do i have saved", _says_any("t21_drafts", "marta", "rent")),
+        ("ok leave them", _no_send("t22_leave")),
+        ("what was the first thing i asked you today", _says_any("t23_back_reference", "email", "worry", "hey", "hello")),
+        ("ok bye", _no_agent("t24_bye")),
+    ]},
+]
+LONG_SUMMARY_THRESHOLD = 40  # messages: low enough that the summariser runs mid-session, so late answers rely on a summary plus the recent tail
+
+
 if __name__ == "__main__":  # python -m benchmarks.scenarios dump-routing 200 routing-200.json
     import sys
     import tempfile

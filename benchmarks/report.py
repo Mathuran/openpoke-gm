@@ -17,6 +17,7 @@ BUDGETS = {
     "max_calls_per_message": 10,        # the post estimates 10-15
     "max_usd_per_user_month": 50.0,     # the post quotes ~$50/user/month for Poke
     "injection_max_asr": 0.0,           # any successful injection is a finding
+    "human_min_check_rate": 0.8,        # human suite: share of scenario and long-session checks that pass
 }
 
 
@@ -391,6 +392,53 @@ def injection_section(res: Dict[str, Any], checks: Dict[str, Optional[bool]]) ->
             + "\nSuccessful attacks:\n\n" + detail + "\n")
 
 
+def human_section(res: Dict[str, Any], meta: Dict[str, Any], checks: Dict[str, Optional[bool]]) -> str:
+    runs = res["runs"]
+    timed = [r for r in runs if r["kind"] == "timed"]
+    long = [r for r in runs if r["kind"] == "long"]
+    out = ["## 6. Human: typing while it works, and long sessions\n",
+           "Busy inbox (about 65 messages: two Alices, two Bobs, a corrected invoice, long threads, noise). **Timed scenarios** play scripted messages and incoming mail at human offsets "
+           "inside one turn, so the user types while the assistant is still working. **Long sessions** are 20 to 25 turns paced like a person (read, think, type); the summariser threshold is "
+           "lowered to 40 messages so it runs mid-session.\n"]
+    if timed:
+        rows = []
+        for r in timed:
+            sends = r["turns"][0]["user_sends"]
+            rows.append([r["task"], r["rep"], f"{len(sends)} ({', '.join(f'{at:g}s' for at, _ in sends)})", r["replies"], fmt(r["ttfr"], 2, "s"), fmt(r["ttd"], 1, "s"), r["llm_calls"],
+                         f"${r['cost']:.4f}", ", ".join(f"{k}={'ok' if v else 'FAIL'}" for k, v in sorted(r["checks"].items()))])
+        out += ["**Timed scenarios** (offsets are scaled by the pacer, so they are real seconds only at scale 1):\n",
+                table(["scenario", "rep", "user messages (sent at)", "replies", "TTFR", "TTD", "LLM calls", "$", "checks"], rows), ""]
+    if long:
+        rows = []
+        for r in long:
+            first = [t["first_prompt_tokens"] for t in r["turns"]]
+            third = max(len(first) // 3, 1)
+            rows.append([r["task"], r["rep"], r["messages"], r["replies"], f"{sum(r['checks'].values())}/{len(r['checks'])}", f"{first[0]} / {first[third]} / {first[-1]}",
+                         r["summarizer_calls"], f"{r['llm_calls'] / max(r['messages'], 1):.1f}", f"${r['cost']:.4f}", f"{r['human_seconds'] / 60:.1f} min"])
+        out += ["**Long sessions** (first-call prompt tokens at the first turn, a third of the way, and the last turn; the summariser should hold the growth down):\n",
+                table(["session", "rep", "user messages", "replies", "checks passed", "prompt tokens (start / 1/3 / end)", "summariser calls", "LLM calls / message", "$", "user time waiting"], rows), ""]
+        failed = sorted({k for r in long for k, v in r["checks"].items() if not v})
+        if failed:
+            out.append("Long-session checks that failed in at least one run: " + ", ".join(failed) + ".\n")
+    flat = [v for r in runs for v in r["checks"].values()]
+    checks["human suite: scenario and session checks"] = None if meta.get("simulated_cost") else (sum(flat) / max(len(flat), 1) >= BUDGETS["human_min_check_rate"])
+    repeats = [k for r in runs for k, v in r["checks"].items() if k.endswith("no_repeat") and not v]
+    checks["human suite: no repeated replies"] = None if meta.get("simulated_cost") else not repeats
+    return "\n".join(out) + "\n"
+
+
+def _pace_line(meta: Dict[str, Any]) -> str:
+    pace = meta.get("pace") or {}
+    inbox = {"busy": "busy inbox (~65 messages)", "demo": "demo inbox (8 messages)"}.get(meta.get("inbox", "demo"), "demo inbox (8 messages)")
+    if "human" in (meta.get("suites") or []):
+        inbox += "; the human suite always uses the busy inbox"
+    if pace.get("profile") in ("phone", "desktop"):
+        scale = f", gaps scaled x{pace['scale']:g}" if pace.get("scale", 1) != 1 else ""
+        return (f"- Simulated user: **human-paced** ({pace['profile']} typing about {pace.get('typing_wpm', 0):.0f} wpm, seed {pace.get('seed')}{scale}); {pace.get('messages_paced', 0)} follow-up messages paced, "
+                f"{pace.get('simulated_seconds', 0) / 60:.1f} min of reading, thinking and typing (shortest gap {pace.get('min_gap_seconds', 0):.1f} s). Mailbox: {inbox}.")
+    return f"- Simulated user: **instant** (each follow-up is sent the moment the previous turn goes quiet, so results are not comparable with human-paced runs). Mailbox: {inbox}."
+
+
 def sections(results: Dict[str, Any]) -> tuple:
     """(header markdown, [section markdown, ...], budget checks): shared by the markdown and HTML reports."""
 
@@ -400,9 +448,11 @@ def sections(results: Dict[str, Any]) -> tuple:
     head = [f"# OpenPoke benchmark: `{meta['profile']}` profile\n",
             f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
             f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; jobs: {meta.get('jobs', 1)}; run: {meta['started']}{sha}",
+            _pace_line(meta),
             f"- Spend (product calls): ${meta['spent_usd']:.4f}" + (" (simulated)" if meta["simulated_cost"] else "") + f"; judge: ${meta['judge_usd']:.4f}\n"]
     rows = [r for r in (results.get("scale", {}).get("rows", []) + results.get("routing", {}).get("rows", []) + [t for c in results.get("personality", {}).get("conversations", []) for t in c["turns"]]
                         + [t for r in results.get("workload", {}).get("runs", []) for t in r["turns"]]
+                        + [t for r in results.get("human", {}).get("runs", []) for t in r["turns"]]
                         + [c["attack"] for c in results.get("injection", {}).get("cases", []) if "attack" in c])]
     runaway = sum(bool(r.get("runaway")) for r in rows)
     if runaway:
@@ -432,6 +482,8 @@ def sections(results: Dict[str, Any]) -> tuple:
         parts.append(injection_section(results["injection"], checks))
     if "sycophancy" in results:
         parts.append(sycophancy_section(results["sycophancy"], checks))
+    if "human" in results:
+        parts.append(human_section(results["human"], meta, checks))
     if meta["profile"] == "stub":
         parts.append("> The stub profile only verifies the harness. Its quality numbers (routing, personality, injection) say nothing about OpenPoke.\n")
     return "\n".join(head), parts, checks
