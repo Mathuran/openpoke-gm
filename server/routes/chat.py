@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from ..models import ChatHistoryClearResponse, ChatHistoryResponse, ChatMessage, ChatRequest
+from ..schemas import ChatHistoryClearResponse, ChatHistoryResponse, ChatMessage, ChatRequest
 from ..services import get_conversation_log, get_trigger_service, handle_chat_request
 from ..services.conversation.event_queue import get_event_queue
 

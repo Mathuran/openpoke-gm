@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from ...config import data_dir, get_settings
 from ...logging_config import logger
-from ...models import ChatMessage
+from ...schemas import ChatMessage
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
 

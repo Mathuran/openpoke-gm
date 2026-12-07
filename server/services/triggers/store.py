@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ...logging_config import logger
-from .models import TriggerRecord
+from .records import TriggerRecord
 from .utils import to_storage_timestamp, utc_now
 
 

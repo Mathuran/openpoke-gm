@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ...config import data_dir
-from .models import TriggerRecord
+from .records import TriggerRecord
 from .service import TriggerService
 from .store import TriggerStore
 

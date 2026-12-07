@@ -6,7 +6,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from server.models import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
+from server.schemas import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
 from server.services.gmail import client as gmail_client
 from server.services.mock_gmail import MockGmail
 

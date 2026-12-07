@@ -303,7 +303,7 @@ def test_legacy_lines_get_a_turn_by_time(env):
 
 
 def test_watcher_trigger_and_wire_rows(env):
-    from server.services.triggers.models import TriggerRecord
+    from server.services.triggers.records import TriggerRecord
 
     env.conv.record_agent_message("Important: invoice overdue", source="watcher")
     env.conv.record_agent_message("[SUCCESS] Standup-reminder: sent", source="trigger")

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from ...config import Settings, get_settings
 from ...logging_config import logger
-from ...models import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
+from ...schemas import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
 from ...utils import error_response
 
 _CLIENT_LOCK = threading.Lock()

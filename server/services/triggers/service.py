@@ -5,7 +5,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from ...logging_config import logger
-from .models import TriggerRecord
+from .records import TriggerRecord
 from .store import TriggerStore
 from .utils import (
     build_recurrence,

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from ..config import Settings, get_settings
-from ..models import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
+from ..schemas import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
 from ..services import disconnect_account, fetch_status, initiate_connect
 
 router = APIRouter(prefix="/gmail", tags=["gmail"])

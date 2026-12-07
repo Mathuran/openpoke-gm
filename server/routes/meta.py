@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..config import Settings, get_settings
-from ..models import (
+from ..schemas import (
     HealthResponse,
     RootResponse,
     SetTimezoneRequest,

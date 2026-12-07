@@ -14,18 +14,6 @@
   "V11": {
     "benchmarks/mailbox.py": 1
   },
-  "V12": {
-    "server/routes/chat.py": 1,
-    "server/routes/gmail.py": 1,
-    "server/routes/meta.py": 1,
-    "server/services/conversation/chat_handler.py": 1,
-    "server/services/conversation/log.py": 1,
-    "server/services/gmail/client.py": 1,
-    "server/services/mock_gmail/test_connections.py": 1,
-    "server/services/triggers/__init__.py": 1,
-    "server/services/triggers/service.py": 1,
-    "server/services/triggers/store.py": 1
-  },
   "V3": {
     "server/agents/interaction_agent/system_prompt.md": 1
   },
@@ -64,7 +52,7 @@
     "server/services/test_activity.py": 1,
     "server/services/test_trigger_scheduler.py": 1,
     "server/services/trigger_scheduler.py": 2,
-    "server/services/triggers/models.py": 1,
+    "server/services/triggers/records.py": 1,
     "server/services/triggers/service.py": 6,
     "server/services/triggers/store.py": 5,
     "web/components/qa/StateDrawer.tsx": 1,
