@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from benchmarks import compat
 from benchmarks.report import mean, pct, sections, verdict
 
 CSS = """
@@ -138,7 +139,7 @@ def charts(runs: list[dict[str, Any]]) -> str:
         + "</div>"
     )
     out = []
-    ladders = [[r for r in run.get("scale", {}).get("rows", []) if r["kind"] == "roster"] for run in runs]
+    ladders = [[r for r in run.get("scale", {}).get("rows", []) if r["kind"] == "agent_directory"] for run in runs]
     sizes = sorted({r["n"] for rows in ladders for r in rows})
     if sizes:
 
@@ -152,7 +153,7 @@ def charts(runs: list[dict[str, Any]]) -> str:
 
         out.append(
             svg_lines(
-                "Routing accuracy vs roster size",
+                "Routing accuracy vs agent directory size",
                 sizes,
                 {n: [acc(rows, s) for s in sizes] for n, rows in zip(names, ladders)},
                 "%",
@@ -160,7 +161,7 @@ def charts(runs: list[dict[str, Any]]) -> str:
         )
         out.append(
             svg_lines(
-                "Prompt tokens (first call) vs roster size",
+                "Prompt tokens (first call) vs agent directory size",
                 sizes,
                 {n: [tok(rows, s) for s in sizes] for n, rows in zip(names, ladders)},
             )
@@ -243,7 +244,7 @@ def headline_cards(runs: list[dict[str, Any]]) -> str:
 
 
 def build(paths: list[Path], title: str) -> str:
-    runs = [json.loads(p.read_text()) for p in paths]
+    runs = [compat.normalize_results(json.loads(p.read_text())) for p in paths]
     parsed = [sections(r) for r in runs]
     body = [
         f"<h1>{html.escape(title)}</h1>",

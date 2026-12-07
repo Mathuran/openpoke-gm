@@ -10,11 +10,6 @@
     "server/agents/interaction_agent/system_prompt.md": 1
   },
   "V6": {
-    "benchmarks/attacks.py": 4,
-    "benchmarks/judge.py": 1,
-    "benchmarks/report.py": 9,
-    "benchmarks/report_html.py": 3,
-    "benchmarks/suites.py": 1,
-    "benchmarks/test_smoke.py": 2
+    "benchmarks/judge.py": 1
   }
 }

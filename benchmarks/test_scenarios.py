@@ -1,4 +1,4 @@
-"""Offline checks of the routing set and the card rosters the live suites seed (no network, no LLM)."""
+"""Offline checks of the routing set and the agent cards the live suites seed (no network, no LLM)."""
 
 import json
 from collections import Counter

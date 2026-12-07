@@ -129,7 +129,7 @@ and it must equal the new snapshot exactly), and measured by one Haiku run befor
 | SQLite column, record field, API and tool-result key | `triggers.next_trigger` | `next_fire_at` | V9; `ALTER TABLE ... RENAME COLUMN` guarded by `PRAGMA user_version` (`migrations.migrate_triggers_schema`). The key also appears in the execution agent's `create_trigger`/`update_trigger`/`list_triggers` results and in `/api/state`; the golden snapshot does not cover tool results, the Haiku before/after run does |
 | Env var | `OPENPOKE_INBOX_USER_QUIET_SECONDS` | `OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS` | V5; old name still read |
 | Env var | `MOCK_GMAIL_*` | `OPENPOKE_MOCK_GMAIL_*` | one prefix; old names still read |
-| Benchmark result keys | any that embed an old term | the new term, with `schema_version` | `benchmarks/compat.py` normalises old keys when diffing against the frozen `reports/data/*.json`, which are never edited |
+| Benchmark result keys | scale rows `kind: "roster"`, injection goal `roster` (cases and control false positives) | `agent_directory`, with `meta.schema_version: 2` | `compat.normalize_results` upgrades a version-1 file in memory wherever one is read (report, HTML report, `combine`); the frozen `reports/data/*.json` are never edited, and a test renders all three of them with the new report code |
 | Event origin | `InboundEvent.source`/`event_kind`, `"agent"` kind | `kind`, `"execution"` | V4 |
 
 Not renamed on purpose (they pass the ontology): `user_message`, `conversation_history`, `conversation_summary`,
@@ -149,7 +149,7 @@ Excluded from the vocabulary checker, because they record history or the frozen 
 - `benchmarks/reports/**` (HTML reports and `data/*.json`), `.claude/plans/**`, `docs/review/**` (quotes old names),
   the README's "upgrades" section, git history, and the baseline branch `reference/openpoke-baseline-2026-12-04`.
 - `benchmarks/fixtures/system_prompt_baseline.md`: the frozen prompt of the baseline; it deliberately uses old words.
-- `server/wire.py` and the start-up migration modules, which must spell the old names to translate them.
+- `server/wire.py`, `server/migrations.py` and the tests that prove them (`test_wire_mapping.py`, `test_migrations.py`, `benchmarks/test_compat.py`), which must spell the old names to translate or load them.
 - Code that must speak the baseline's vocabulary so the harness still drives the baseline tree goes through
   `benchmarks/compat.py` (`compat.load(new, legacy)`; `compat.legacy(name)` for a name that exists only on the baseline).
   A test fails if a `legacy` name still resolves on this tree.

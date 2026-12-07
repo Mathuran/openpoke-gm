@@ -140,7 +140,9 @@ async def scale(bench: Bench, cfg: Cfg) -> dict[str, Any]:
 async def _scale(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     # N=0 has nothing to route among, so a single (spawn) probe is enough there.
     items = [
-        ("roster", n, 0, text, expected) for n in cfg.sizes for text, expected in (S.PROBES if n else S.PROBES[-1:])
+        ("agent_directory", n, 0, text, expected)
+        for n in cfg.sizes
+        for text, expected in (S.PROBES if n else S.PROBES[-1:])
     ]
     items += [("history", 10, h, *S.PROBES[0]) for h in cfg.history]
     rows = []

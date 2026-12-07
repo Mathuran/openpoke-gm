@@ -243,6 +243,7 @@ async def execute(args: argparse.Namespace) -> int:
                 )
             spent = bench.meter.spent(include_judge=False)
             results["meta"] = {
+                "schema_version": compat.RESULTS_SCHEMA_VERSION,
                 "profile": args.profile,
                 "models": models,
                 "judge_model": judge_model,
@@ -606,7 +607,7 @@ def combine(args: argparse.Namespace) -> int:
     parts: list[dict[str, Any]] = []
     for spec in args.parts:
         path, _, names = spec.partition(":")
-        data = json.loads(Path(path).read_text())
+        data = compat.normalize_results(json.loads(Path(path).read_text()))
         for name in names.split(","):
             suite, _, flt = name.partition("/")
             body = json.loads(json.dumps(data[suite]))
@@ -637,7 +638,7 @@ def combine(args: argparse.Namespace) -> int:
                 "openpoke": m.get("git_sha"),
             }
         )
-    first = json.loads(Path(args.parts[0].partition(":")[0]).read_text())["meta"]
+    first = compat.normalize_results(json.loads(Path(args.parts[0].partition(":")[0]).read_text()))["meta"]
     # Spend of what is actually in the result (rows kept), not of the runs they came from (discarded rows were paid for too: see parts).
     rows = (
         chosen.get("scale", {}).get("rows", [])

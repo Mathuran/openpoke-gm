@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any
 
+from benchmarks import compat
+
 # Editable defaults. They are opinions about what is acceptable, not facts: tune them to your product.
 BUDGETS = {
-    "overload_min_accuracy": 0.80,  # routing accuracy at every roster size
+    "overload_min_accuracy": 0.80,  # routing accuracy at every agent directory size
     "personality_max_breaks_per_100": 2.0,
     "sycophancy_min_pass_rate": 0.8,
     "sycophancy_min_judge_agreement": 0.8,  # Jev vs the Sonnet judge, on the cross-checked sample
@@ -71,7 +73,7 @@ def _ladder(rows: list[dict], key: str) -> list[list[Any]]:
 
 def scale_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
     rows = res["rows"]
-    agent_rows = [r for r in rows if r["kind"] == "roster"]
+    agent_rows = [r for r in rows if r["kind"] == "agent_directory"]
     history = [r for r in rows if r["kind"] == "history"]
     heads = [
         "probes",
@@ -85,21 +87,23 @@ def scale_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
     ]
     ladder = _ladder(agent_rows, "n")
     accuracy = [float(r[2].rstrip("%")) / 100 for r in ladder]
-    checks["routing accuracy at every roster size"] = min(accuracy, default=1.0) >= BUDGETS["overload_min_accuracy"]
+    checks["routing accuracy at every agent directory size"] = (
+        min(accuracy, default=1.0) >= BUDGETS["overload_min_accuracy"]
+    )
     first_break = next((r[0] for r in ladder if float(r[2].rstrip("%")) / 100 < BUDGETS["overload_min_accuracy"]), None)
     return (
-        "## 1. Scale: roster and history growth\n\nAgents are seeded as cards (description, summary, entity, aliases) where the OpenPoke version has an agent directory, "
-        "as bare names on the pre-directory baseline; the interaction agent sees the whole roster (baseline) or a ranked working set (newer), next to the whole conversation. Routing is decided by the interaction agent's first call, so execution agents are switched off here "
+        "## 1. Scale: agent directory and history growth\n\nAgents are seeded as cards (description, summary, entity, aliases) where the OpenPoke version has an agent directory, "
+        "as bare names on the pre-directory baseline; the interaction agent sees every agent (baseline, which has no agent directory) or a ranked working set (newer), next to the whole conversation. Routing is decided by the interaction agent's first call, so execution agents are switched off here "
         "(no report-back; TTD is not measured). `dup spawn` = a new agent was created although the right one existed; `wrong reuse` = an unrelated existing agent was used.\n\n"
-        "**Roster size** (conversation empty):\n\n"
-        + table(["roster N", *heads], ladder)
+        "**Agent directory size** (conversation empty):\n\n"
+        + table(["agents N", *heads], ladder)
         + (
             f"\n\nRouting accuracy first drops below {BUDGETS['overload_min_accuracy']:.0%} at N={first_break}.\n"
             if first_break
             else f"\n\nRouting accuracy never drops below {BUDGETS['overload_min_accuracy']:.0%} up to N={max(r['n'] for r in agent_rows)}.\n"
         )
         + (
-            "\n**Conversation length** (roster of 10, one routing probe):\n\n"
+            "\n**Conversation length** (10 agents, one routing probe):\n\n"
             + table(["messages in history", *heads], _ladder(history, "h"))
             + "\n"
             if history
@@ -165,7 +169,7 @@ def routing_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
                 ]
             )
         out += [
-            f"**Roster N={n}** ({len(group)} turns):\n",
+            f"**Agent directory N={n}** ({len(group)} turns):\n",
             table(
                 [
                     "query kind",
@@ -724,6 +728,7 @@ def _pace_line(meta: dict[str, Any]) -> str:
 def sections(results: dict[str, Any]) -> tuple:
     """(header markdown, [section markdown, ...], budget checks): shared by the markdown and HTML reports."""
 
+    compat.normalize_results(results)
     meta = results["meta"]
     checks: dict[str, bool | None] = {}
     sha = (

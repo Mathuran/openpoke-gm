@@ -1,6 +1,6 @@
 """Offline routing benchmark for the agent directory ranker ($0, deterministic, no LLM).
 
-Compares rankers on synthetic rosters (N = 50/200/1000):
+Compares rankers on synthetic agent directories (N = 50/200/1000):
   bm25              name + description + summary + entities
   bm25+aliases      the same plus the aliases the execution agent wrote
   bm25+aliases+Jev  the real two-stage ``rank_agents`` (needs live Jev calls: ``--jev``, a few cents)

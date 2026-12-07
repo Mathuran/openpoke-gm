@@ -53,7 +53,7 @@ def stub_run(tmp_path_factory):
 def test_every_suite_ran_and_report_written(stub_run):
     assert {"scale", "personality", "workload", "injection"} <= set(stub_run.results)
     for heading in (
-        "Scale: roster and history growth",
+        "Scale: agent directory and history growth",
         "Personality",
         "Latency",
         "Economics",
@@ -73,7 +73,10 @@ def test_trace_meters_every_role_with_tokens_and_cost(stub_run):
 
 def test_agent_count_is_visible_in_the_interaction_prompt(stub_run):
     rows = stub_run.results["scale"]["rows"]
-    agents = {n: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "roster" and r["n"] == n) for n in (0, 10)}
+    agents = {
+        n: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "agent_directory" and r["n"] == n)
+        for n in (0, 10)
+    }
     assert agents[10] > agents[0]
     history = {
         h: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "history" and r["h"] == h) for h in (0, 10)

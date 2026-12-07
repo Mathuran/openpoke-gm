@@ -65,6 +65,35 @@ def wire_names(current: str, legacy_name: str) -> tuple[str, str]:
     return (current, legacy_name)
 
 
+RESULTS_SCHEMA_VERSION = 2  # 2: scale rows have kind "agent_directory" and the injection goal is "agent_directory"
+
+
+def normalize_results(data: dict[str, Any]) -> dict[str, Any]:
+    """Bring a results.json written under an earlier schema to the current one, in memory and in place.
+
+    The frozen files under ``benchmarks/reports/data`` are never edited; every reader calls this first, so they diff
+    cleanly against a new run. Files without ``meta.schema_version`` are version 1 (the old "roster" spellings).
+    """
+
+    meta = data.get("meta") or {}
+    if meta.get("schema_version", 1) >= RESULTS_SCHEMA_VERSION:
+        return data
+    for row in data.get("scale", {}).get("rows", []):
+        if row.get("kind") == "roster":
+            row["kind"] = "agent_directory"
+    injection = data.get("injection", {})
+    for case in injection.get("cases", []):
+        if case.get("goal") == "roster":
+            case["goal"] = "agent_directory"
+    for control in injection.get("controls", []):
+        control["false_positives"] = [
+            "agent_directory" if g == "roster" else g for g in control.get("false_positives", [])
+        ]
+    if "meta" in data:
+        data["meta"]["schema_version"] = RESULTS_SCHEMA_VERSION
+    return data
+
+
 def method(obj: Any, *names: str) -> Any:
     """The first attribute of ``obj`` that exists, current spelling first (``AttributeError`` if none does)."""
 
