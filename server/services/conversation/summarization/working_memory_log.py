@@ -6,16 +6,17 @@ import threading
 from datetime import datetime
 from html import escape, unescape
 from pathlib import Path
-from typing import List, Optional, Tuple
 
+from .... import wire
 from ....config import data_dir
 from ....logging_config import logger
+from ....migrations import data_file
+from ....utils.log_lines import split_log_lines
 from ....utils.timezones import now_in_user_timezone
 from .state import LogEntry, SummaryState
 
-
 _DATA_DIR = data_dir()
-_WORKING_MEMORY_LOG_PATH = _DATA_DIR / "conversation" / "poke_working_memory.log"
+_WORKING_MEMORY_LOG_NAME = "conversation/working_memory.log"
 
 
 def _encode_payload(payload: str) -> str:
@@ -28,10 +29,10 @@ def _decode_payload(payload: str) -> str:
     return unescape(payload).replace("\\n", "\n")
 
 
-def _format_line(tag: str, payload: str, timestamp: Optional[str] = None) -> str:
+def _format_line(tag: str, payload: str, timestamp: str | None = None) -> str:
     encoded = _encode_payload(payload)
     if timestamp:
-        return f"<{tag} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+        return f'<{tag} timestamp="{timestamp}">{encoded}</{tag}>\n'
     return f"<{tag}>{encoded}</{tag}>\n"
 
 
@@ -81,7 +82,7 @@ class WorkingMemoryLog:
             )
             raise
 
-    def append_entry(self, tag: str, payload: str, timestamp: Optional[str] = None) -> None:
+    def append_entry(self, tag: str, payload: str, timestamp: str | None = None) -> None:
         sanitized_timestamp = timestamp or _current_timestamp()
         line = _format_line(tag, str(payload), sanitized_timestamp)
         with self._lock:
@@ -98,7 +99,7 @@ class WorkingMemoryLog:
     def load_summary_state(self) -> SummaryState:
         with self._lock:
             try:
-                lines = self._path.read_text(encoding="utf-8").splitlines()
+                lines = split_log_lines(self._path.read_text(encoding="utf-8"))
             except FileNotFoundError:
                 return SummaryState.empty()
             except Exception as exc:  # pragma: no cover - defensive
@@ -110,8 +111,8 @@ class WorkingMemoryLog:
 
         summary_text = ""
         last_index = -1
-        updated_at: Optional[datetime] = None
-        entries: List[LogEntry] = []
+        updated_at: datetime | None = None
+        entries: list[LogEntry] = []
 
         for raw_line in lines:
             parsed = self._parse_line(raw_line)
@@ -135,17 +136,14 @@ class WorkingMemoryLog:
             elif tag == "conversation_summary":
                 summary_text = payload
             else:
-                entries.append(
-                    LogEntry(tag=tag, payload=payload, timestamp=timestamp or None)
-                )
+                entries.append(LogEntry(tag=wire.canonical_tag(tag), payload=payload, timestamp=timestamp or None))
 
-        state = SummaryState(
+        return SummaryState(
             summary_text=summary_text,
             last_index=last_index,
             updated_at=updated_at,
             unsummarized_entries=entries,
         )
-        return state
 
     def write_summary_state(self, state: SummaryState) -> None:
         meta_payload = json.dumps(
@@ -179,9 +177,9 @@ class WorkingMemoryLog:
                     except Exception:  # pragma: no cover - defensive cleanup
                         pass
 
-    def render_transcript(self, state: Optional[SummaryState] = None) -> str:
+    def render_transcript(self, state: SummaryState | None = None) -> str:
         snapshot = state or self.load_summary_state()
-        parts: List[str] = []
+        parts: list[str] = []
 
         summary_text = (snapshot.summary_text or "").strip()
         if summary_text:
@@ -191,13 +189,11 @@ class WorkingMemoryLog:
         for entry in snapshot.unsummarized_entries:
             safe_payload = escape(entry.payload, quote=False)
             if entry.timestamp:
-                parts.append(
-                    f'<{entry.tag} timestamp="{entry.timestamp}">{safe_payload}</{entry.tag}>'
-                )
+                parts.append(f'<{entry.tag} timestamp="{entry.timestamp}">{safe_payload}</{entry.tag}>')
             else:
-                parts.append(f'<{entry.tag}>{safe_payload}</{entry.tag}>')
+                parts.append(f"<{entry.tag}>{safe_payload}</{entry.tag}>")
 
-        return '\n'.join(parts)
+        return "\n".join(parts)
 
     def clear(self) -> None:
         with self._lock:
@@ -213,7 +209,7 @@ class WorkingMemoryLog:
                 self._ensure_directory()
                 self._initialize_file_locked()
 
-    def _parse_line(self, line: str) -> Optional[Tuple[str, Optional[str], str]]:
+    def _parse_line(self, line: str) -> tuple[str, str | None, str] | None:
         stripped = line.strip()
         if not stripped.startswith("<") or "</" not in stripped:
             return None
@@ -241,7 +237,7 @@ class WorkingMemoryLog:
         return tag, timestamp, _decode_payload(payload)
 
 
-_working_memory_log: Optional[WorkingMemoryLog] = None
+_working_memory_log: WorkingMemoryLog | None = None
 _factory_lock = threading.Lock()
 
 
@@ -250,7 +246,7 @@ def get_working_memory_log() -> WorkingMemoryLog:
     if _working_memory_log is None:
         with _factory_lock:
             if _working_memory_log is None:
-                _working_memory_log = WorkingMemoryLog(_WORKING_MEMORY_LOG_PATH)
+                _working_memory_log = WorkingMemoryLog(data_file(_DATA_DIR, _WORKING_MEMORY_LOG_NAME))
     return _working_memory_log
 
 

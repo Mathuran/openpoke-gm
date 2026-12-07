@@ -7,7 +7,13 @@ interface ChatHeaderProps {
   onTogglePanel: () => void;
 }
 
-export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panelOpen, onTogglePanel }: ChatHeaderProps) {
+export function ChatHeader({
+  onOpenSettings,
+  onClearHistory,
+  gmailBackend,
+  panelOpen,
+  onTogglePanel,
+}: ChatHeaderProps) {
   return (
     <header className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
       <div className="flex items-center">
@@ -21,7 +27,7 @@ export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panel
                 ? 'bg-amber-50 text-amber-700 ring-amber-200'
                 : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
             }`}
-            title={gmailBackend === 'mock' ? 'Gmail is the local mock inbox' : 'Gmail is your real account via Composio'}
+            title={gmailBackend === 'mock' ? 'Gmail is the mock mailbox' : 'Gmail is your real account via Composio'}
           >
             Gmail: {gmailBackend === 'mock' ? 'Mock' : 'Real'}
           </span>
@@ -31,7 +37,7 @@ export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panel
             panelOpen ? 'border-gray-900 bg-gray-900 text-white hover:bg-gray-800' : 'border-gray-200 hover:bg-gray-50'
           }`}
           onClick={onTogglePanel}
-          title="Activity feed, mock inbox and state"
+          title="Activity feed, mock mailbox and state"
         >
           QA panel
         </button>

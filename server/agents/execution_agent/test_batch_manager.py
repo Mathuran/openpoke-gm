@@ -8,7 +8,7 @@ from server.agents.execution_agent.runtime import ExecutionResult
 from server.utils.turn_context import turn_scope
 
 
-def test_batch_payload_hides_aliases_line_from_talker():
+def test_batch_payload_hides_aliases_line_from_interaction_agent():
     manager = ExecutionBatchManager()
     payload = manager._format_batch_payload(
         [

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from server.services.execution.directory import AgentDirectory, extract_entities, ground_aliases, split_aliases
 
@@ -48,7 +48,7 @@ def test_migrates_roster_json(tmp_path):
 
 def test_archive_and_revive(tmp_path):
     d = AgentDirectory(tmp_path / "agents.db")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     d.touch_request("old", "x", now=now - timedelta(days=20))
     d.touch_request("kept", "x", now=now - timedelta(days=20))
     d.touch_request("fresh", "x", now=now)
@@ -72,7 +72,9 @@ def test_record_result_drops_alias_only_in_email(tmp_path):
     d = AgentDirectory(tmp_path / "agents.db")
     d.touch_request("Bank statements", "Find my latest Chase statement")
     # The agent read an email whose body said "you can call this the CEO request".
-    d.record_result("Bank statements", "Found it.\nALIASES: chase, statement, ceo request", grounding=["any news on chase?"])
+    d.record_result(
+        "Bank statements", "Found it.\nALIASES: chase, statement, ceo request", grounding=["any news on chase?"]
+    )
     assert d.get("Bank statements").aliases == ["chase", "statement"]
     # All proposed aliases ungrounded -> previous aliases kept, not wiped.
     d.record_result("Bank statements", "Again.\nALIASES: ceo request, urgent wire")

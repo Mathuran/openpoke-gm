@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from html import escape
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
-from server.services.execution import get_execution_agent_logs
+from server import wire
+from server.services.execution import get_execution_agent_log_store
 from server.services.gmail import execute_gmail_tool, get_active_gmail_user_id
 from server.services.gmail.processing import find_part_text
 
 _GMAIL_AGENT_NAME = "gmail-execution-agent"
 
-_SCHEMAS: List[Dict[str, Any]] = [
+_SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
@@ -72,7 +74,7 @@ _SCHEMAS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "gmail_execute_draft",
+            "name": wire.GMAIL_SEND_DRAFT,
             "description": "SENDS a previously created Gmail draft immediately using Composio. Only after the user confirmed the draft.",
             "parameters": {
                 "type": "object",
@@ -330,19 +332,19 @@ _SCHEMAS: List[Dict[str, Any]] = [
     },
 ]
 
-_LOG_STORE = get_execution_agent_logs()
+_LOG_STORE = get_execution_agent_log_store()
 
 
 # Return Gmail tool schemas
-def get_schemas() -> List[Dict[str, Any]]:
+def build_schemas() -> list[dict[str, Any]]:
     """Return Gmail tool schemas."""
-    
+
     return _SCHEMAS
 
 
-# Execute a Gmail tool and record the action for the execution agent journal
-def _execute(tool_name: str, composio_user_id: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
-    """Execute a Gmail tool and record the action for the execution agent journal."""
+# Execute a Gmail tool and record the action for the execution agent log
+def _execute(tool_name: str, composio_user_id: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Execute a Gmail tool and record the action for the execution agent log."""
 
     payload = {k: v for k, v in arguments.items() if v is not None}
     payload_str = json.dumps(payload, ensure_ascii=False, sort_keys=True) if payload else "{}"
@@ -367,14 +369,14 @@ def gmail_create_draft(
     recipient_email: str,
     subject: str,
     body: str,
-    cc: Optional[List[str]] = None,
-    bcc: Optional[List[str]] = None,
-    extra_recipients: Optional[List[str]] = None,
-    is_html: Optional[bool] = None,
-    thread_id: Optional[str] = None,
-    attachment: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
-    arguments: Dict[str, Any] = {
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    extra_recipients: list[str] | None = None,
+    is_html: bool | None = None,
+    thread_id: str | None = None,
+    attachment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    arguments: dict[str, Any] = {
         "recipient_email": recipient_email,
         "subject": subject,
         "body": body,
@@ -391,27 +393,27 @@ def gmail_create_draft(
     return _execute("GMAIL_CREATE_EMAIL_DRAFT", composio_user_id, arguments)
 
 
-def _quoted_original(message: Dict[str, Any]) -> str:
+def _quoted_original(message: dict[str, Any]) -> str:
     """The quoted earlier mail under a reply draft, as HTML; empty if there is none."""
 
     html = find_part_text(message.get("payload"), "text/html") or message.get("messageText") or ""
     marker = html.find('class="gmail_quote')
     if marker < 0:
         return ""
-    return html[html.rfind("<div", 0, marker):].replace("</body>", "").replace("</html>", "").strip()
+    return html[html.rfind("<div", 0, marker) :].replace("</body>", "").replace("</html>", "").strip()
 
 
 # Edit an existing Gmail draft in place via Composio
 def gmail_update_draft(
     draft_id: str,
-    recipient_email: Optional[str] = None,
-    subject: Optional[str] = None,
-    body: Optional[str] = None,
-    cc: Optional[List[str]] = None,
-    bcc: Optional[List[str]] = None,
-    is_html: Optional[bool] = None,
-) -> Dict[str, Any]:
-    arguments: Dict[str, Any] = {
+    recipient_email: str | None = None,
+    subject: str | None = None,
+    body: str | None = None,
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    is_html: bool | None = None,
+) -> dict[str, Any]:
+    arguments: dict[str, Any] = {
         "draft_id": draft_id,
         "recipient_email": recipient_email,
         "subject": subject,
@@ -429,7 +431,10 @@ def gmail_update_draft(
     current = _execute("GMAIL_GET_DRAFT", composio_user_id, {"draft_id": draft_id})
     message = (current.get("data") or {}).get("message")
     if current.get("successful") is False or not message:
-        return {"successful": False, "error": f"Could not read the draft, so nothing was changed. {current.get('error') or ''}".strip()}
+        return {
+            "successful": False,
+            "error": f"Could not read the draft, so nothing was changed. {current.get('error') or ''}".strip(),
+        }
     thread_id = message.get("threadId")
     if thread_id and thread_id != (message.get("messageId") or message.get("id")):  # a reply
         arguments["thread_id"] = thread_id
@@ -449,9 +454,9 @@ def gmail_update_draft(
 
 
 # Send a previously created Gmail draft using Composio
-def gmail_execute_draft(
+def gmail_send_draft(
     draft_id: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     arguments = {"draft_id": draft_id}
     composio_user_id = get_active_gmail_user_id()
     if not composio_user_id:
@@ -463,8 +468,8 @@ def gmail_execute_draft(
 def gmail_forward_email(
     message_id: str,
     recipient_email: str,
-    additional_text: Optional[str] = None,
-) -> Dict[str, Any]:
+    additional_text: str | None = None,
+) -> dict[str, Any]:
     # Composio's GMAIL_FORWARD_MESSAGE takes a `recipients` list (not `recipient_email`).
     arguments = {
         "message_id": message_id,
@@ -482,12 +487,12 @@ def gmail_reply_to_thread(
     thread_id: str,
     recipient_email: str,
     message_body: str,
-    cc: Optional[List[str]] = None,
-    bcc: Optional[List[str]] = None,
-    extra_recipients: Optional[List[str]] = None,
-    is_html: Optional[bool] = None,
-    attachment: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    extra_recipients: list[str] | None = None,
+    is_html: bool | None = None,
+    attachment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     arguments = {
         "thread_id": thread_id,
         "recipient_email": recipient_email,
@@ -507,7 +512,7 @@ def gmail_reply_to_thread(
 # Delete a specific Gmail draft using the Composio Gmail integration
 def gmail_delete_draft(
     draft_id: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     arguments = {"draft_id": draft_id}
     composio_user_id = get_active_gmail_user_id()
     if not composio_user_id:
@@ -516,11 +521,11 @@ def gmail_delete_draft(
 
 
 def gmail_get_contacts(
-    resource_name: Optional[str] = None,
-    person_fields: Optional[str] = None,
-    include_other_contacts: Optional[bool] = None,
-    page_token: Optional[str] = None,
-) -> Dict[str, Any]:
+    resource_name: str | None = None,
+    person_fields: str | None = None,
+    include_other_contacts: bool | None = None,
+    page_token: str | None = None,
+) -> dict[str, Any]:
     arguments = {
         "resource_name": resource_name,
         "person_fields": person_fields,
@@ -534,13 +539,13 @@ def gmail_get_contacts(
 
 
 def gmail_get_people(
-    resource_name: Optional[str] = None,
-    person_fields: Optional[str] = None,
-    page_size: Optional[int] = None,
-    page_token: Optional[str] = None,
-    sync_token: Optional[str] = None,
-    other_contacts: Optional[bool] = None,
-) -> Dict[str, Any]:
+    resource_name: str | None = None,
+    person_fields: str | None = None,
+    page_size: int | None = None,
+    page_token: str | None = None,
+    sync_token: str | None = None,
+    other_contacts: bool | None = None,
+) -> dict[str, Any]:
     arguments = {
         "resource_name": resource_name,
         "person_fields": person_fields,
@@ -556,10 +561,10 @@ def gmail_get_people(
 
 
 def gmail_list_drafts(
-    max_results: Optional[int] = None,
-    page_token: Optional[str] = None,
-    verbose: Optional[bool] = None,
-) -> Dict[str, Any]:
+    max_results: int | None = None,
+    page_token: str | None = None,
+    verbose: bool | None = None,
+) -> dict[str, Any]:
     arguments = {
         "max_results": max_results,
         "page_token": page_token,
@@ -573,12 +578,12 @@ def gmail_list_drafts(
 
 def gmail_search_people(
     query: str,
-    person_fields: Optional[str] = None,
-    page_size: Optional[int] = None,
-    other_contacts: Optional[bool] = None,
-) -> Dict[str, Any]:
+    person_fields: str | None = None,
+    page_size: int | None = None,
+    other_contacts: bool | None = None,
+) -> dict[str, Any]:
     # Composio's GMAIL_SEARCH_PEOPLE takes snake_case `page_size` and has no page token.
-    arguments: Dict[str, Any] = {
+    arguments: dict[str, Any] = {
         "query": query,
         "person_fields": person_fields,
         "other_contacts": other_contacts,
@@ -591,12 +596,12 @@ def gmail_search_people(
 
 
 # Return Gmail tool callables
-def build_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:  # noqa: ARG001
+def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:  # noqa: ARG001
     """Return Gmail tool callables."""
-    
+
     return {
         "gmail_create_draft": gmail_create_draft,
-        "gmail_execute_draft": gmail_execute_draft,
+        wire.GMAIL_SEND_DRAFT: gmail_send_draft,
         "gmail_update_draft": gmail_update_draft,
         "gmail_delete_draft": gmail_delete_draft,
         "gmail_forward_email": gmail_forward_email,
@@ -610,15 +615,15 @@ def build_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:  # noqa: A
 
 __all__ = [
     "build_registry",
-    "get_schemas",
+    "build_schemas",
     "gmail_create_draft",
-    "gmail_execute_draft",
-    "gmail_update_draft",
     "gmail_delete_draft",
     "gmail_forward_email",
-    "gmail_reply_to_thread",
     "gmail_get_contacts",
     "gmail_get_people",
     "gmail_list_drafts",
+    "gmail_reply_to_thread",
     "gmail_search_people",
+    "gmail_send_draft",
+    "gmail_update_draft",
 ]

@@ -11,6 +11,8 @@ yarn-error.log*
 *.log
 .server.log
 .server.pid
+# the migration tests copy these old-format logs (server/test_migrations.py)
+!server/testdata/**/*.log
 
 # Envs
 .env
@@ -24,15 +26,16 @@ yarn-error.log*
 .venv/
 __pycache__/
 *.pyc
+.ruff_cache/
+.mypy_cache/
 
 # Database files
 *.db
 *.db-shm
 *.db-wal
 
-# Data folder
-server/data/
-data/
+# Data folder (the runtime data dir only: benchmarks/reports/data/ is tracked)
+/server/data/
 
 # Python virtual environment
 server/venv/
@@ -47,3 +50,6 @@ server/plans/
 
 # Benchmark output
 benchmarks/results/
+
+# uv writes this when run without --no-sync in a repo that has no [project] table; the floor is pinned in pyproject.toml
+uv.lock

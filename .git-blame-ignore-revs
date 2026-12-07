@@ -1,0 +1,10 @@
+# Mechanical commits that touched most files; hide them from `git blame`.
+# Enable locally with: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# (GitHub reads this file automatically.)
+
+# Apply ruff safe auto-fixes (typing syntax, import order, datetime.UTC)
+be6843d6be2b495d48c62eb158d11f18d94d37f6
+# Format all Python with ruff format (line length 120)
+1c66619d24a973e316d0ed6a304de15a3de7bbf7
+# Format web with Prettier
+69cd280361a6a3efe739e32b158803b21172f90b

@@ -7,7 +7,8 @@ import json
 
 import pytest
 
-from server.agents.execution_agent.tools.registry import get_tool_schemas
+from server import wire
+from server.agents.execution_agent.tools.registry import build_tool_schemas
 from server.services import avatar
 from server.services.avatar import AvatarBus, event_stream, label_for
 
@@ -33,10 +34,10 @@ def never_gone():
 
 def test_events_get_increasing_ids_a_timestamp_and_default_labels(bus):
     a = bus.emit("thinking")
-    b = bus.emit("tool_started", tool="task_email_search")
+    b = bus.emit("tool_started", tool=wire.SEARCH_EMAIL)
     assert (a.id, b.id) == ("1", "2")
     assert a.ts.endswith("+00:00") and a.label == "Thinking it over…"
-    assert b.label == "Searching your inbox…" and b.tool == "task_email_search"
+    assert b.label == "Searching your inbox…" and b.tool == wire.SEARCH_EMAIL
 
 
 def test_the_ring_buffer_keeps_only_the_newest_events():
@@ -121,7 +122,7 @@ def test_a_slow_stream_loses_its_oldest_events_not_the_newest(bus):
 
 # -- labels --------------------------------------------------------------------------------------
 def test_every_tool_an_execution_agent_can_call_has_its_own_label():
-    names = {s["function"]["name"] for s in get_tool_schemas()}
+    names = {s["function"]["name"] for s in build_tool_schemas()}
     assert names and names <= set(avatar.TOOL_LABELS), names - set(avatar.TOOL_LABELS)
 
 
@@ -130,7 +131,7 @@ def test_an_unknown_tool_gets_a_plain_label_not_its_name():
 
 
 def test_no_caption_uses_words_the_user_does_not_see():
-    words = ("agent", "tool", "roster", "calendar")
+    words = ("agent", "tool", "calendar")
     captions = [*avatar.TOOL_LABELS.values(), avatar.DEFAULT_TOOL_LABEL, *avatar.EVENT_LABELS.values()]
     for caption in captions:
         assert not any(w in caption.lower() for w in words), caption
@@ -184,7 +185,7 @@ async def test_closing_a_stream_unsubscribes_even_mid_run(bus):
 
 async def test_mock_mode_plays_whole_runs_that_end_in_run_finished_or_error_and_stops_with_the_viewer(bus):
     stream = event_stream(bus, after=None, is_disconnected=never_gone(), mock=True, poll_seconds=0.01)
-    seen = []
+    seen: list[dict] = []
     while not {"run_finished", "error"} <= {e["type"] for e in seen}:
         seen.append(parse((await read(stream, 1))[0]))
     await stream.aclose()

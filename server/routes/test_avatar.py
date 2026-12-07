@@ -46,6 +46,6 @@ def test_the_mock_flag_comes_from_settings(client, seen, monkeypatch):
     class Settings:
         avatar_mock = True
 
-    monkeypatch.setattr(avatar_routes, "get_settings", lambda: Settings())
+    monkeypatch.setattr(avatar_routes, "get_settings", Settings)
     client.get("/api/v1/avatar/events")
     assert seen == [{"after": None, "mock": True}]

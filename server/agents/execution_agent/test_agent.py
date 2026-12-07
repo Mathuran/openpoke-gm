@@ -8,7 +8,7 @@ import pytest
 
 from server.agents.execution_agent import agent as agent_mod
 from server.agents.execution_agent.tools import history as history_tool
-from server.agents.execution_agent.tools.registry import get_tool_registry, get_tool_schemas
+from server.agents.execution_agent.tools.registry import build_tool_schemas, get_tool_registry
 from server.services.execution.directory import AgentDirectory
 from server.services.execution.log_store import ExecutionAgentLogStore
 
@@ -17,9 +17,9 @@ from server.services.execution.log_store import ExecutionAgentLogStore
 def stores(tmp_path, monkeypatch):
     logs = ExecutionAgentLogStore(tmp_path / "logs")
     d = AgentDirectory(tmp_path / "agents.db")
-    monkeypatch.setattr(agent_mod, "get_execution_agent_logs", lambda: logs)
+    monkeypatch.setattr(agent_mod, "get_execution_agent_log_store", lambda: logs)
     monkeypatch.setattr(agent_mod, "get_agent_directory", lambda: d)
-    monkeypatch.setattr(history_tool, "get_execution_agent_logs", lambda: logs)
+    monkeypatch.setattr(history_tool, "get_execution_agent_log_store", lambda: logs)
     return logs, d
 
 
@@ -87,6 +87,6 @@ def test_record_response_strips_aliases(stores):
 def test_history_tool_registered_and_searches(stores):
     logs, _ = stores
     _fill(logs, 100)
-    assert "search_agent_history" in [s["function"]["name"] for s in get_tool_schemas()]
+    assert "search_agent_history" in [s["function"]["name"] for s in build_tool_schemas()]
     out = get_tool_registry("Bob")["search_agent_history"](query="zebra7")
     assert out["total_entries"] == 100 and out["results"][0]["content"].endswith("zebra7")

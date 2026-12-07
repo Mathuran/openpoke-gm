@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import List, Optional, TYPE_CHECKING
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from ....config import get_settings
 from ....logging_config import logger
@@ -14,20 +14,20 @@ if TYPE_CHECKING:  # pragma: no cover - type checking only
     from ..log import ConversationLog
 
 
-def _resolve_conversation_log() -> "ConversationLog":
+def _resolve_conversation_log() -> ConversationLog:
     from ..log import get_conversation_log
 
     return get_conversation_log()
 
 
-def _collect_entries(log) -> List[LogEntry]:
-    entries: List[LogEntry] = []
+def _collect_entries(log) -> list[LogEntry]:
+    entries: list[LogEntry] = []
     for index, (tag, timestamp, payload) in enumerate(log.iter_entries()):
         entries.append(LogEntry(tag=tag, payload=payload, index=index, timestamp=timestamp or None))
     return entries
 
 
-async def _call_openrouter(prompt: SummaryPrompt, model: str, api_key: Optional[str]) -> str:
+async def _call_openrouter(prompt: SummaryPrompt, model: str, api_key: str | None) -> str:
     last_error: Exception | None = None
     for attempt in range(2):
         try:
@@ -116,7 +116,7 @@ async def summarize_conversation() -> bool:
     new_state = SummaryState(
         summary_text=summary_body,
         last_index=cutoff_index,
-        updated_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(UTC),
         unsummarized_entries=remaining_entries,
     )
 

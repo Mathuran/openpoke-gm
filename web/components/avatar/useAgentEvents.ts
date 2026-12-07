@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { IDLE_VIEW, nextWakeMs, onEvent, onTick } from '@/lib/avatar/reducer';
-import type { AvatarView } from '@/lib/avatar/reducer';
-import type { AgentEvent, AvatarState } from '@/lib/avatar/types';
+import { IDLE_VIEW, nextWakeMs, onEvent, onTick } from '../../lib/avatar/reducer';
+import type { AvatarView } from '../../lib/avatar/reducer';
+import type { AgentEvent, AvatarState } from '../../lib/avatar/types';
 
 // Follows the server's stream of background-work events (/api/avatar/events) and says which pose the
 // avatar should show and in what words. If the stream is not there (server down, old browser) it stays
@@ -36,7 +36,7 @@ export function useAgentEvents(): { state: AvatarState; caption: string; connect
       };
       source.onmessage = (message) => {
         try {
-          const event = JSON.parse(message.data) as AgentEvent;
+          const event = JSON.parse(String(message.data)) as AgentEvent;
           const id = Number(event.id);
           if (Number.isFinite(id)) {
             if (id <= lastId.current) return; // already shown

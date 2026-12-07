@@ -1,8 +1,6 @@
-"""Avatar stream: what the background helpers are doing, as server-sent events (see services/avatar.py)."""
+"""Avatar stream: what the execution agents are doing in the background, as server-sent events (see services/avatar.py)."""
 
 from __future__ import annotations
-
-from typing import Optional
 
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
@@ -16,8 +14,8 @@ router = APIRouter(prefix="/avatar", tags=["avatar"])
 @router.get("/events", summary="Server-sent events: the background work the avatar acts out")
 async def avatar_events(
     request: Request,
-    after: Optional[str] = Query(None, description="Resume after this event id (the browser sends Last-Event-ID itself)"),
-    last_event_id: Optional[str] = Header(None),
+    after: str | None = Query(None, description="Resume after this event id (the browser sends Last-Event-ID itself)"),
+    last_event_id: str | None = Header(None),
 ) -> StreamingResponse:
     stream = event_stream(
         get_avatar_bus(),

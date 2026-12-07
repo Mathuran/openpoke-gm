@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import threading
 from collections import deque
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Deque, Iterable, List, Optional, Set
 
 from ...logging_config import logger
 
@@ -18,17 +18,13 @@ class GmailSeenStore:
         self._path = path
         self._max_entries = max_entries
         self._lock = threading.Lock()
-        self._entries: Deque[str] = deque()
-        self._index: Set[str] = set()
+        self._entries: deque[str] = deque()
+        self._index: set[str] = set()
         self._load()
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
-    def has_entries(self) -> bool:
-        with self._lock:
-            return bool(self._entries)
-
     def is_seen(self, message_id: str) -> bool:
         normalized = self._normalize(message_id)
         if not normalized:
@@ -56,7 +52,7 @@ class GmailSeenStore:
             self._prune_locked()
             self._persist_locked()
 
-    def snapshot(self) -> List[str]:
+    def snapshot(self) -> list[str]:
         with self._lock:
             return list(self._entries)
 
@@ -69,7 +65,7 @@ class GmailSeenStore:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
-    def _normalize(self, message_id: Optional[str]) -> str:
+    def _normalize(self, message_id: str | None) -> str:
         if not message_id:
             return ""
         return str(message_id).strip()

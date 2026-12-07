@@ -6,7 +6,8 @@ const serverBase = (process.env.PY_SERVER_URL || 'http://localhost:8001').replac
 const ALLOWED = ['activity', 'mock-gmail', 'state'];
 
 async function forward(request: Request, path: string[]) {
-  if (!path.length || !ALLOWED.includes(path[0])) {
+  const first = path[0];
+  if (first === undefined || !ALLOWED.includes(first)) {
     return Response.json({ ok: false, error: 'not proxied' }, { status: 404 });
   }
   const search = new URL(request.url).search;
@@ -32,7 +33,9 @@ async function forward(request: Request, path: string[]) {
   }
 }
 
-type Ctx = { params: { path: string[] } };
+interface Ctx {
+  params: { path: string[] };
+}
 
 export async function GET(request: Request, { params }: Ctx) {
   return forward(request, params.path);

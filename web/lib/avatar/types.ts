@@ -1,17 +1,11 @@
-// Shared avatar types. server/models/avatar.py mirrors these unions;
-// server/models/test_avatar.py fails if the two drift apart.
+// Shared avatar types. server/schemas/avatar.py mirrors these unions;
+// server/schemas/test_avatar.py fails if the two drift apart.
 //
 // An AgentEvent is a signal for the UI only: it says what background work is going on, never what
-// is in the mail. The avatar shows the work of the background helpers, not replies to the user.
+// is in the mail. The avatar shows the work of the execution agents, not replies to the user.
 
 export type AgentEventType =
-  | 'run_started'
-  | 'thinking'
-  | 'tool_started'
-  | 'tool_finished'
-  | 'text_delta'
-  | 'run_finished'
-  | 'error';
+  'run_started' | 'thinking' | 'tool_started' | 'tool_finished' | 'text_delta' | 'run_finished' | 'error';
 
 export type AvatarState = 'idle' | 'thinking' | 'searching' | 'reading' | 'writing' | 'success' | 'error';
 
@@ -30,4 +24,4 @@ export interface AgentEvent {
 }
 
 // Words in a caption or aria-label that the rest of the app keeps out of anything the user sees.
-export const HIDDEN_WORDS = ['agent', 'sub-agent', 'tool', 'roster', 'calendar'] as const;
+export const HIDDEN_WORDS = ['agent', 'tool', 'calendar'] as const;

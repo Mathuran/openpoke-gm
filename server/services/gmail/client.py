@@ -3,39 +3,72 @@ from __future__ import annotations
 import json
 import os
 import threading
-from datetime import datetime
-from typing import Any, Dict, Optional
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 from fastapi import status
 from fastapi.responses import JSONResponse
 
-from ...config import Settings, get_settings
+from ...config import Settings, data_dir, get_settings
 from ...logging_config import logger
-from ...models import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
+from ...schemas import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
 from ...utils import error_response
 
-
 _CLIENT_LOCK = threading.Lock()
-_CLIENT: Optional[Any] = None
+_CLIENT: Any | None = None
 
-_PROFILE_CACHE: Dict[str, Dict[str, Any]] = {}
+_PROFILE_CACHE: dict[str, dict[str, Any]] = {}
 _PROFILE_CACHE_LOCK = threading.Lock()
 _ACTIVE_USER_ID_LOCK = threading.Lock()
 # One active Gmail user id per backend, so switching Mock -> Real -> Mock restores each side's connection.
-_ACTIVE_USER_IDS: Dict[str, str] = {}
+_ACTIVE_USER_IDS: dict[str, str] = {}
 
 
-def _normalized(value: Optional[str]) -> str:
+def _normalized(value: str | None) -> str:
     return (value or "").strip()
 
 
-def _current_backend(settings: Optional[Settings] = None) -> str:
+def _current_backend(settings: Settings | None = None) -> str:
     """The backend Gmail calls go to right now: "mock" or "composio"."""
 
     return "mock" if (settings or get_settings()).gmail_is_mock else "composio"
 
 
-def _set_active_gmail_user_id(user_id: Optional[str]) -> None:
+def _user_ids_path() -> Path:
+    # Resolved on each call so OPENPOKE_DATA_DIR changes (tests, benchmarks) are honoured.
+    return data_dir() / "gmail_user_ids.json"
+
+
+def _persist_user_ids() -> None:
+    """Write the active ids to disk so the watcher still has one after a restart. The caller holds the lock."""
+
+    path = _user_ids_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(path.name + ".tmp")
+        temp.write_text(json.dumps(_ACTIVE_USER_IDS, sort_keys=True), encoding="utf-8")
+        os.replace(temp, path)
+    except OSError as exc:
+        logger.warning("could not save the active Gmail user id", extra={"error": str(exc), "path": str(path)})
+
+
+def _restore_user_ids() -> None:
+    """Load the ids saved by an earlier run; an id set in this run is kept."""
+
+    try:
+        stored = json.loads(_user_ids_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(stored, dict):
+        return
+    with _ACTIVE_USER_ID_LOCK:
+        for backend, user_id in stored.items():
+            if backend in ("mock", "composio") and isinstance(user_id, str) and user_id.strip():
+                _ACTIVE_USER_IDS.setdefault(backend, user_id.strip())
+
+
+def _set_active_gmail_user_id(user_id: str | None) -> None:
     """Set the active user id for the current backend (None clears it)."""
 
     sanitized = _normalized(user_id)
@@ -45,9 +78,10 @@ def _set_active_gmail_user_id(user_id: Optional[str]) -> None:
             _ACTIVE_USER_IDS[backend] = sanitized
         else:
             _ACTIVE_USER_IDS.pop(backend, None)
+        _persist_user_ids()
 
 
-def get_active_gmail_user_id() -> Optional[str]:
+def get_active_gmail_user_id() -> str | None:
     """The active user id for the current backend, or None when it is not connected."""
 
     backend = _current_backend()
@@ -56,12 +90,13 @@ def get_active_gmail_user_id() -> Optional[str]:
 
 
 def _gmail_import_client():
-    from composio import Composio  # type: ignore
+    from composio import Composio
+
     return Composio
 
 
 # Get or create a singleton Composio client instance with thread-safe initialization
-def _get_composio_client(settings: Optional[Settings] = None):
+def _get_composio_client(settings: Settings | None = None):
     global _CLIENT
     if _CLIENT is not None:
         return _CLIENT
@@ -70,9 +105,9 @@ def _get_composio_client(settings: Optional[Settings] = None):
         if _CLIENT is None:
             resolved_settings = settings or get_settings()
             if resolved_settings.gmail_is_mock:
-                from ..mocked_gmail import FakeComposio, get_mock_gmail
+                from ..mock_gmail import MockComposio, get_mock_gmail
 
-                _CLIENT = FakeComposio(get_mock_gmail())
+                _CLIENT = MockComposio(get_mock_gmail())
                 return _CLIENT
             Composio = _gmail_import_client()
             api_key = resolved_settings.composio_api_key
@@ -90,12 +125,13 @@ def _get_composio_client(settings: Optional[Settings] = None):
 MOCK_DEFAULT_USER_ID = "mock-user"
 
 
-def prepare_gmail_backend(settings: Optional[Settings] = None) -> None:
+def prepare_gmail_backend(settings: Settings | None = None) -> None:
     """Startup hook (and run on switching to mock): with auto-connect, make mock Gmail usable without the Settings flow.
 
     Only fills in a missing id, so a connection the user already made on the mock side is kept."""
 
     resolved = settings or get_settings()
+    _restore_user_ids()  # both backends: the ids the user connected in an earlier run
     if not resolved.gmail_is_mock:
         return
     _get_composio_client(resolved)  # builds the mock (and seeds it) eagerly
@@ -103,7 +139,7 @@ def prepare_gmail_backend(settings: Optional[Settings] = None) -> None:
         _set_active_gmail_user_id(MOCK_DEFAULT_USER_ID)
 
 
-def _extract_email(obj: Any) -> Optional[str]:
+def _extract_email(obj: Any) -> str | None:
     if obj is None:
         return None
     direct_keys = (
@@ -157,18 +193,18 @@ def _extract_email(obj: Any) -> Optional[str]:
     return None
 
 
-def _cache_profile(user_id: str, profile: Dict[str, Any]) -> None:
+def _cache_profile(user_id: str, profile: dict[str, Any]) -> None:
     sanitized = _normalized(user_id)
     if not sanitized or not isinstance(profile, dict):
         return
     with _PROFILE_CACHE_LOCK:
         _PROFILE_CACHE[sanitized] = {
             "profile": profile,
-            "cached_at": datetime.utcnow().isoformat(),
+            "cached_at": datetime.now(UTC).isoformat(),
         }
 
 
-def _get_cached_profile(user_id: Optional[str]) -> Optional[Dict[str, Any]]:
+def _get_cached_profile(user_id: str | None) -> dict[str, Any] | None:
     sanitized = _normalized(user_id)
     if not sanitized:
         return None
@@ -179,7 +215,7 @@ def _get_cached_profile(user_id: Optional[str]) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _clear_cached_profile(user_id: Optional[str] = None) -> None:
+def _clear_cached_profile(user_id: str | None = None) -> None:
     with _PROFILE_CACHE_LOCK:
         if user_id:
             _PROFILE_CACHE.pop(_normalized(user_id), None)
@@ -187,7 +223,7 @@ def _clear_cached_profile(user_id: Optional[str] = None) -> None:
             _PROFILE_CACHE.clear()
 
 
-def _fetch_profile_from_composio(user_id: Optional[str]) -> Optional[Dict[str, Any]]:
+def _fetch_profile_from_composio(user_id: str | None) -> dict[str, Any] | None:
     sanitized = _normalized(user_id)
     if not sanitized:
         return None
@@ -196,11 +232,11 @@ def _fetch_profile_from_composio(user_id: Optional[str]) -> Optional[Dict[str, A
     except RuntimeError as exc:
         logger.warning("GMAIL_GET_PROFILE invocation failed: %s", exc)
         return None
-    except Exception as exc:  # pragma: no cover - defensive
+    except Exception:  # pragma: no cover - defensive
         logger.exception("Unexpected error fetching Gmail profile", extra={"user_id": sanitized})
         return None
 
-    profile: Optional[Dict[str, Any]] = None
+    profile: dict[str, Any] | None = None
     if isinstance(result, dict):
         if isinstance(result.get("data"), dict):
             profile = result["data"]
@@ -227,7 +263,7 @@ def _fetch_profile_from_composio(user_id: Optional[str]) -> Optional[Dict[str, A
                 if isinstance(profile, dict):
                     break
         elif result.get("successful") is True and isinstance(result.get("result"), dict):
-            profile = result.get("result")  # type: ignore[assignment]
+            profile = result.get("result")
         elif all(not isinstance(result.get(key), dict) for key in ("data", "profile", "result")):
             profile = result if result else None
 
@@ -308,9 +344,7 @@ def fetch_status(payload: GmailStatusPayload) -> JSONResponse:
                     account = None
         if account is None and user_id:
             try:
-                items = client.connected_accounts.list(
-                    user_ids=[user_id], toolkit_slugs=["GMAIL"], statuses=["ACTIVE"]
-                )
+                items = client.connected_accounts.list(user_ids=[user_id], toolkit_slugs=["GMAIL"], statuses=["ACTIVE"])
                 data = _list_items(items)
                 if data:
                     account = data[0]
@@ -319,12 +353,14 @@ def fetch_status(payload: GmailStatusPayload) -> JSONResponse:
         status_value = None
         email = None
         connected = False
-        profile: Optional[Dict[str, Any]] = None
+        profile: dict[str, Any] | None = None
         profile_source = "none"
 
         account_user_id = None
         if account is not None:
-            status_value = getattr(account, "status", None) or (account.get("status") if isinstance(account, dict) else None)
+            status_value = getattr(account, "status", None) or (
+                account.get("status") if isinstance(account, dict) else None
+            )
             normalized_status = (status_value or "").upper()
             connected = normalized_status in {"CONNECTED", "SUCCESS", "SUCCESSFUL", "ACTIVE", "COMPLETED"}
             email = _extract_email(account)
@@ -481,13 +517,13 @@ def disconnect_account(payload: GmailDisconnectPayload) -> JSONResponse:
     return JSONResponse(payload)
 
 
-def _normalize_tool_response(result: Any) -> Dict[str, Any]:
-    payload_dict: Optional[Dict[str, Any]] = None
+def _normalize_tool_response(result: Any) -> dict[str, Any]:
+    payload_dict: dict[str, Any] | None = None
     try:
         if hasattr(result, "model_dump"):
-            payload_dict = result.model_dump()  # type: ignore[assignment]
+            payload_dict = result.model_dump()
         elif hasattr(result, "dict"):
-            payload_dict = result.dict()  # type: ignore[assignment]
+            payload_dict = result.dict()
     except Exception:
         payload_dict = None
 
@@ -514,9 +550,9 @@ def execute_gmail_tool(
     tool_name: str,
     composio_user_id: str,
     *,
-    arguments: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
-    prepared_arguments: Dict[str, Any] = {}
+    arguments: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    prepared_arguments: dict[str, Any] = {}
     if isinstance(arguments, dict):
         for key, value in arguments.items():
             if value is not None:
@@ -545,7 +581,7 @@ def switch_gmail_backend(kind: str) -> str:
 
     Drops the cached client so the next call builds one for the new backend, keeps each backend's
     active user id (see ``_ACTIVE_USER_IDS``), prepares the mock when switching to it, and points the
-    importance watcher at that backend's seen-store. Returns the backend now in effect.
+    important email watcher at that backend's seen-store. Returns the backend now in effect.
     Raises ``ValueError`` for an unknown ``kind``.
     """
 
@@ -558,7 +594,7 @@ def switch_gmail_backend(kind: str) -> str:
     _clear_cached_profile()
     prepare_gmail_backend()  # no-op unless the mock is now selected
 
-    from .importance_watcher import get_important_email_watcher
+    from .important_email_watcher import get_important_email_watcher
 
     get_important_email_watcher().on_backend_changed()
     logger.info("Gmail backend switched", extra={"backend": backend})

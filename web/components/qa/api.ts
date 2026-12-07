@@ -1,16 +1,16 @@
 // Types and fetch helpers for the QA panel (activity feed, mock Gmail, state).
 
-export type Source = 'chat' | 'agent' | 'gmail' | 'llm' | 'trigger';
+export type Stream = 'chat' | 'agent' | 'gmail' | 'llm' | 'trigger';
 
 export interface ActivityRow {
   id: string;
   ts: string;
   turn: string | null;
-  source: Source;
+  stream: Stream;
   actor: string;
   verb: string;
   object: string;
-  status: 'ok' | 'error' | string;
+  status: string; // 'ok', 'error' or a source-specific status
   summary: string;
   background: boolean;
 }
@@ -20,7 +20,7 @@ export interface TurnRollup {
   started: string | null;
   ended: string | null;
   duration_s: number | null;
-  wake: string[];
+  kinds: string[];
   llm_calls: number;
   cost_usd: number;
   prompt_tokens: number;
@@ -54,7 +54,7 @@ export interface Mailbox {
   name: string;
   from: string;
   is_user: boolean;
-  inbox_unread: number;
+  inbox_unread: number; // vocab: allow V5 (unread INBOX label count)
 }
 
 export interface Folder {
@@ -120,7 +120,7 @@ export interface Trigger {
   id: number;
   agent_name: string;
   payload: string;
-  next_trigger: string | null;
+  next_fire_at: string | null;
   recurrence_rule: string | null;
   timezone: string | null;
   status: string;
@@ -134,7 +134,10 @@ export interface QaState {
 }
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -155,9 +158,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const getJson = <T,>(path: string) => call<T>(path);
+export const getJson = <T>(path: string) => call<T>(path);
 
-export const postJson = <T,>(path: string, payload: unknown) =>
+export const postJson = <T>(path: string, payload: unknown) =>
   call<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -193,4 +196,6 @@ export const shortDate = (iso: string | null | undefined) => {
 export const usd = (value: number | null | undefined) =>
   value ? (value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(3)}`) : '$0';
 
-export const personLabel = (p: Person | undefined) => (p ? p.name && p.name !== p.email ? p.name : p.email : '');
+export const personLabel = (p: Person | undefined) => (p ? (p.name && p.name !== p.email ? p.name : p.email) : '');
+
+export const byTime = (a: ActivityRow, b: ActivityRow) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id < b.id ? -1 : 1);

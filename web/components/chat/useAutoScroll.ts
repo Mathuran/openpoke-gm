@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 interface AutoScrollOptions {
-  items: ReadonlyArray<unknown>;
+  items: readonly unknown[];
   isWaiting: boolean;
 }
 
@@ -38,4 +38,3 @@ export const useAutoScroll = ({ items, isWaiting }: AutoScrollOptions) => {
     scrollToBottom,
   };
 };
-

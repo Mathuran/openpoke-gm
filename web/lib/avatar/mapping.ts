@@ -7,16 +7,15 @@ export type ToolCategory = 'search' | 'read' | 'write' | 'other';
 
 // Tool names are matched by their words, so a new Gmail tool lands in a sensible pose without an edit.
 // Order matters: drafting and sending win over lookup words ("reply_to_thread" mentions a thread).
-const WRITE = /(^|_)(create_draft|update_draft|execute_draft|reply|forward|send)(_|$)/i;
+const WRITE = /(^|_)(create_draft|update_draft|reply|forward|send)(_|$)/i;
 const SEARCH = /(^|_)(search|fetch|find|query)(_|$)/i;
 const READ = /(^|_)(get|read|list|lookup|history|contacts|people|threads?)(_|$)/i;
 
 export function toolCategory(tool?: string): ToolCategory {
   if (!tool) return 'other';
-  const name = tool.replace(/([a-z])([A-Z])/g, '$1_$2'); // listTriggers -> list_Triggers
-  if (WRITE.test(name)) return 'write';
-  if (SEARCH.test(name)) return 'search';
-  if (READ.test(name)) return 'read';
+  if (WRITE.test(tool)) return 'write';
+  if (SEARCH.test(tool)) return 'search';
+  if (READ.test(tool)) return 'read';
   return 'other';
 }
 

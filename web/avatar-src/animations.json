@@ -1,64 +1,209 @@
 [
-  {"state": "idle", "seconds": 3, "poster": 0.2, "keys": [
-    {"bodyY": 0, "headYaw": -5, "headRoll": -2, "lOut": 4, "rOut": 4, "eyes": "open", "brow": "neutral", "mouth": "smile", "t": 0},
-    {"bodyY": 0.06, "headYaw": 0, "headRoll": 0, "t": 0.25},
-    {"bodyY": 0.1, "headYaw": 5, "headRoll": 2, "lOut": 6, "rOut": 6, "t": 0.5},
-    {"blink": 0, "t": 0.58},
-    {"blink": 1, "t": 0.62},
-    {"blink": 0, "t": 0.68},
-    {"bodyY": 0.05, "headYaw": 2, "t": 0.75},
-    {"bodyY": 0, "headYaw": -5, "headRoll": -2, "lOut": 4, "rOut": 4, "t": 1}
-  ]},
-  {"state": "thinking", "seconds": 2.4, "poster": 0.12, "keys": [
-    {"eyes": "open", "brow": "up", "mouth": "flat", "eyeX": 0.5, "eyeY": 0.8, "headRoll": -7, "headYaw": 4, "bodyYaw": -5, "bodyY": 0, "lLeg": 30, "rLeg": -30, "lFwd": -14, "rFwd": 24, "lOut": 6, "rOut": 10, "t": 0},
-    {"bodyY": 0.09, "lLeg": 0, "rLeg": 0, "lFwd": 5, "rFwd": 5, "eyeX": 0.7, "eyeY": 0.7, "bodyYaw": 0, "t": 0.25},
-    {"bodyY": 0, "lLeg": -30, "rLeg": 30, "lFwd": 24, "rFwd": -14, "eyeX": 0.85, "eyeY": 0.55, "headRoll": -10, "headYaw": 9, "bodyYaw": 5, "t": 0.5},
-    {"bodyY": 0.09, "lLeg": 0, "rLeg": 0, "lFwd": 5, "rFwd": 5, "eyeX": 0.7, "eyeY": 0.7, "bodyYaw": 0, "t": 0.75},
-    {"eyeX": 0.5, "eyeY": 0.8, "headRoll": -7, "headYaw": 4, "bodyYaw": -5, "bodyY": 0, "lLeg": 30, "rLeg": -30, "lFwd": -14, "rFwd": 24, "lOut": 6, "rOut": 10, "t": 1}
-  ]},
-  {"state": "searching", "seconds": 2.2, "poster": 0.25, "keys": [
-    {"eyes": "open", "brow": "neutral", "mouth": "o", "lFwd": 132, "rFwd": 132, "lOut": -26, "rOut": -26, "eyeX": -0.8, "eyeY": 0.1, "bodyYaw": -14, "t": 0},
-    {"eyeX": 0.8, "bodyYaw": 14, "t": 0.5},
-    {"eyeX": -0.8, "bodyYaw": -14, "t": 1}
-  ]},
-  {"state": "reading", "seconds": 2.6, "poster": 0.1, "keys": [
-    {"eyes": "open", "brow": "neutral", "mouth": "smile", "lFwd": 62, "lOut": -16, "rFwd": 62, "rOut": -16, "headNod": 8, "eyeX": -0.8, "eyeY": -0.7, "t": 0},
-    {"eyeX": 0.8, "t": 0.2},
-    {"eyeX": -0.8, "eyeY": -0.9, "t": 0.26},
-    {"eyeX": 0.8, "t": 0.46},
-    {"eyeX": -0.8, "eyeY": -0.6, "t": 0.52},
-    {"eyeX": 0.8, "headNod": 10, "t": 0.72},
-    {"eyeX": -0.8, "headNod": 8, "t": 0.78},
-    {"eyeX": -0.8, "eyeY": -0.7, "t": 1}
-  ]},
-  {"state": "writing", "seconds": 1.6, "poster": 0.1, "keys": [
-    {"eyes": "open", "brow": "focus", "mouth": "write", "lFwd": 64, "lOut": -10, "rFwd": 50, "rOut": -10, "headNod": 11, "eyeY": -0.6, "t": 0},
-    {"lFwd": 50, "rFwd": 64, "t": 0.125},
-    {"lFwd": 64, "rFwd": 50, "t": 0.25},
-    {"lFwd": 50, "rFwd": 64, "t": 0.375},
-    {"lFwd": 64, "rFwd": 50, "eyeY": 0.1, "t": 0.5},
-    {"lFwd": 50, "rFwd": 64, "eyeY": -0.6, "t": 0.625},
-    {"lFwd": 64, "rFwd": 50, "t": 0.75},
-    {"lFwd": 50, "rFwd": 64, "t": 0.875},
-    {"lFwd": 64, "rFwd": 50, "t": 1}
-  ]},
-  {"state": "success", "seconds": 1.4, "poster": 0.4, "keys": [
-    {"eyes": "happy", "brow": "up", "mouth": "grin", "bodyY": 0, "squash": 1, "lOut": 120, "rOut": 120, "lFwd": 5, "rFwd": 5, "bodyYaw": -6, "headRoll": -4, "t": 0},
-    {"squash": 0.9, "lOut": 100, "rOut": 100, "t": 0.12},
-    {"bodyY": 0.5, "squash": 1.07, "lOut": 160, "rOut": 160, "bodyYaw": 6, "headRoll": 5, "t": 0.4},
-    {"bodyY": 0.2, "squash": 1, "lOut": 140, "rOut": 140, "t": 0.7},
-    {"bodyY": 0, "squash": 0.93, "lOut": 125, "rOut": 125, "t": 0.85},
-    {"bodyY": 0, "squash": 1, "lOut": 120, "rOut": 120, "bodyYaw": -6, "headRoll": -4, "t": 1}
-  ]},
-  {"state": "error", "seconds": 1.2, "poster": 0.1, "keys": [
-    {"eyes": "confused", "brow": "conf", "mouth": "wavy", "headRoll": 8, "lOut": 26, "rOut": 26, "bodyX": 0, "t": 0},
-    {"bodyX": 0.22, "t": 0.1},
-    {"bodyX": -0.22, "t": 0.2},
-    {"bodyX": 0.18, "t": 0.3},
-    {"bodyX": -0.18, "t": 0.4},
-    {"bodyX": 0.1, "t": 0.5},
-    {"bodyX": -0.08, "t": 0.6},
-    {"bodyX": 0, "t": 0.7},
-    {"bodyX": 0, "t": 1}
-  ]}
+  {
+    "state": "idle",
+    "seconds": 3,
+    "poster": 0.2,
+    "keys": [
+      {
+        "bodyY": 0,
+        "headYaw": -5,
+        "headRoll": -2,
+        "lOut": 4,
+        "rOut": 4,
+        "eyes": "open",
+        "brow": "neutral",
+        "mouth": "smile",
+        "t": 0
+      },
+      { "bodyY": 0.06, "headYaw": 0, "headRoll": 0, "t": 0.25 },
+      { "bodyY": 0.1, "headYaw": 5, "headRoll": 2, "lOut": 6, "rOut": 6, "t": 0.5 },
+      { "blink": 0, "t": 0.58 },
+      { "blink": 1, "t": 0.62 },
+      { "blink": 0, "t": 0.68 },
+      { "bodyY": 0.05, "headYaw": 2, "t": 0.75 },
+      { "bodyY": 0, "headYaw": -5, "headRoll": -2, "lOut": 4, "rOut": 4, "t": 1 }
+    ]
+  },
+  {
+    "state": "thinking",
+    "seconds": 2.4,
+    "poster": 0.12,
+    "keys": [
+      {
+        "eyes": "open",
+        "brow": "up",
+        "mouth": "flat",
+        "eyeX": 0.5,
+        "eyeY": 0.8,
+        "headRoll": -7,
+        "headYaw": 4,
+        "bodyYaw": -5,
+        "bodyY": 0,
+        "lLeg": 30,
+        "rLeg": -30,
+        "lFwd": -14,
+        "rFwd": 24,
+        "lOut": 6,
+        "rOut": 10,
+        "t": 0
+      },
+      { "bodyY": 0.09, "lLeg": 0, "rLeg": 0, "lFwd": 5, "rFwd": 5, "eyeX": 0.7, "eyeY": 0.7, "bodyYaw": 0, "t": 0.25 },
+      {
+        "bodyY": 0,
+        "lLeg": -30,
+        "rLeg": 30,
+        "lFwd": 24,
+        "rFwd": -14,
+        "eyeX": 0.85,
+        "eyeY": 0.55,
+        "headRoll": -10,
+        "headYaw": 9,
+        "bodyYaw": 5,
+        "t": 0.5
+      },
+      { "bodyY": 0.09, "lLeg": 0, "rLeg": 0, "lFwd": 5, "rFwd": 5, "eyeX": 0.7, "eyeY": 0.7, "bodyYaw": 0, "t": 0.75 },
+      {
+        "eyeX": 0.5,
+        "eyeY": 0.8,
+        "headRoll": -7,
+        "headYaw": 4,
+        "bodyYaw": -5,
+        "bodyY": 0,
+        "lLeg": 30,
+        "rLeg": -30,
+        "lFwd": -14,
+        "rFwd": 24,
+        "lOut": 6,
+        "rOut": 10,
+        "t": 1
+      }
+    ]
+  },
+  {
+    "state": "searching",
+    "seconds": 2.2,
+    "poster": 0.25,
+    "keys": [
+      {
+        "eyes": "open",
+        "brow": "neutral",
+        "mouth": "o",
+        "lFwd": 132,
+        "rFwd": 132,
+        "lOut": -26,
+        "rOut": -26,
+        "eyeX": -0.8,
+        "eyeY": 0.1,
+        "bodyYaw": -14,
+        "t": 0
+      },
+      { "eyeX": 0.8, "bodyYaw": 14, "t": 0.5 },
+      { "eyeX": -0.8, "bodyYaw": -14, "t": 1 }
+    ]
+  },
+  {
+    "state": "reading",
+    "seconds": 2.6,
+    "poster": 0.1,
+    "keys": [
+      {
+        "eyes": "open",
+        "brow": "neutral",
+        "mouth": "smile",
+        "lFwd": 62,
+        "lOut": -16,
+        "rFwd": 62,
+        "rOut": -16,
+        "headNod": 8,
+        "eyeX": -0.8,
+        "eyeY": -0.7,
+        "t": 0
+      },
+      { "eyeX": 0.8, "t": 0.2 },
+      { "eyeX": -0.8, "eyeY": -0.9, "t": 0.26 },
+      { "eyeX": 0.8, "t": 0.46 },
+      { "eyeX": -0.8, "eyeY": -0.6, "t": 0.52 },
+      { "eyeX": 0.8, "headNod": 10, "t": 0.72 },
+      { "eyeX": -0.8, "headNod": 8, "t": 0.78 },
+      { "eyeX": -0.8, "eyeY": -0.7, "t": 1 }
+    ]
+  },
+  {
+    "state": "writing",
+    "seconds": 1.6,
+    "poster": 0.1,
+    "keys": [
+      {
+        "eyes": "open",
+        "brow": "focus",
+        "mouth": "write",
+        "lFwd": 64,
+        "lOut": -10,
+        "rFwd": 50,
+        "rOut": -10,
+        "headNod": 11,
+        "eyeY": -0.6,
+        "t": 0
+      },
+      { "lFwd": 50, "rFwd": 64, "t": 0.125 },
+      { "lFwd": 64, "rFwd": 50, "t": 0.25 },
+      { "lFwd": 50, "rFwd": 64, "t": 0.375 },
+      { "lFwd": 64, "rFwd": 50, "eyeY": 0.1, "t": 0.5 },
+      { "lFwd": 50, "rFwd": 64, "eyeY": -0.6, "t": 0.625 },
+      { "lFwd": 64, "rFwd": 50, "t": 0.75 },
+      { "lFwd": 50, "rFwd": 64, "t": 0.875 },
+      { "lFwd": 64, "rFwd": 50, "t": 1 }
+    ]
+  },
+  {
+    "state": "success",
+    "seconds": 1.4,
+    "poster": 0.4,
+    "keys": [
+      {
+        "eyes": "happy",
+        "brow": "up",
+        "mouth": "grin",
+        "bodyY": 0,
+        "squash": 1,
+        "lOut": 120,
+        "rOut": 120,
+        "lFwd": 5,
+        "rFwd": 5,
+        "bodyYaw": -6,
+        "headRoll": -4,
+        "t": 0
+      },
+      { "squash": 0.9, "lOut": 100, "rOut": 100, "t": 0.12 },
+      { "bodyY": 0.5, "squash": 1.07, "lOut": 160, "rOut": 160, "bodyYaw": 6, "headRoll": 5, "t": 0.4 },
+      { "bodyY": 0.2, "squash": 1, "lOut": 140, "rOut": 140, "t": 0.7 },
+      { "bodyY": 0, "squash": 0.93, "lOut": 125, "rOut": 125, "t": 0.85 },
+      { "bodyY": 0, "squash": 1, "lOut": 120, "rOut": 120, "bodyYaw": -6, "headRoll": -4, "t": 1 }
+    ]
+  },
+  {
+    "state": "error",
+    "seconds": 1.2,
+    "poster": 0.1,
+    "keys": [
+      {
+        "eyes": "confused",
+        "brow": "conf",
+        "mouth": "wavy",
+        "headRoll": 8,
+        "lOut": 26,
+        "rOut": 26,
+        "bodyX": 0,
+        "t": 0
+      },
+      { "bodyX": 0.22, "t": 0.1 },
+      { "bodyX": -0.22, "t": 0.2 },
+      { "bodyX": 0.18, "t": 0.3 },
+      { "bodyX": -0.18, "t": 0.4 },
+      { "bodyX": 0.1, "t": 0.5 },
+      { "bodyX": -0.08, "t": 0.6 },
+      { "bodyX": 0, "t": 0.7 },
+      { "bodyX": 0, "t": 1 }
+    ]
+  }
 ]

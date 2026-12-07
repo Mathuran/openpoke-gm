@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional
-
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..logging_config import logger
 from ..services.timezone_store import get_timezone_store
-
-UTC = timezone.utc
 
 
 def get_user_timezone_name(default: str = "UTC") -> str:
@@ -41,7 +37,7 @@ def resolve_user_timezone(default: str = "UTC") -> ZoneInfo:
     return ZoneInfo(default)
 
 
-def now_in_user_timezone(fmt: Optional[str] = None, *, default: str = "UTC") -> datetime | str:
+def now_in_user_timezone(fmt: str | None = None, *, default: str = "UTC") -> datetime | str:
     """Return the current time in the user's timezone.
 
     When *fmt* is provided, the result is formatted using ``datetime.strftime``;

@@ -1,11 +1,11 @@
 """Avatar events: what the background work looks like to the UI.
 
-The avatar acts out what the execution agents (the background helpers) are doing, so it needs a feed
-of small events. Replying to the user is not animated: the talker emits nothing, and a turn that
-dispatches no helper leaves the avatar idle.
+The avatar acts out what the execution agents are doing in the background, so it needs a feed of
+small events. Replying to the user is not animated: the interaction agent emits nothing, and a turn
+that starts no execution agent leaves the avatar idle.
 
-A stretch of background work runs from the first execution starting to the last one ending. Helpers
-outlive the talker turn that started them and often overlap, so a counter (``executions_running``)
+A stretch of background work runs from the first execution starting to the last one ending. Execution agents
+outlive the turn that started them and often overlap, so a counter (``executions_running``)
 decides the edges: ``run_started`` goes out on 0 -> 1, and ``run_finished`` on 1 -> 0, or ``error``
 instead when any execution in the stretch failed. (Elsewhere "run" means one agent's current request;
 here it means the whole stretch, because that is what the avatar shows.)
@@ -15,7 +15,7 @@ new one out to the live streams. A stream that reconnects with ``Last-Event-ID``
 missed; a first connection is sent only the current stretch, if one is going on.
 
 Events carry a plain-words ``label`` and the internal ``tool`` name for picking a pose. Labels never
-use the words the user does not see ("agent", "tool", "roster") and never mention the calendar:
+use the words the user does not see ("agent", "tool") and never mention the calendar:
 OpenPoke reads email only. Nothing from an email or a tool's arguments goes into an event.
 
 Mock mode (``OPENPOKE_AVATAR_MOCK=1``): while at least one stream is open, a scripted demo of
@@ -28,12 +28,13 @@ import asyncio
 import itertools
 import json
 from collections import deque
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
-from typing import AsyncIterator, Awaitable, Callable, Deque, Dict, Iterator, List, Optional
+from datetime import UTC, datetime
 
+from .. import wire
 from ..logging_config import logger
-from ..models.avatar import AgentEvent, AgentEventType
+from ..schemas.avatar import AgentEvent, AgentEventType
 
 HISTORY = 200  # events kept for replay
 SUBSCRIBER_QUEUE = 100  # a stream that cannot keep up loses its oldest events
@@ -41,8 +42,8 @@ PING_SECONDS = 15.0  # idle streams send a comment this often, so proxies keep t
 POLL_SECONDS = 1.0  # how often an idle stream checks that the browser is still there
 
 # Plain words for the caption, by tool. A tool missing here still gets DEFAULT_TOOL_LABEL.
-TOOL_LABELS: Dict[str, str] = {
-    "task_email_search": "Searching your inbox…",
+TOOL_LABELS: dict[str, str] = {
+    wire.SEARCH_EMAIL: "Searching your inbox…",
     "gmail_fetch_emails": "Searching your inbox…",
     "gmail_search_people": "Looking up contacts…",
     "gmail_get_contacts": "Looking up contacts…",
@@ -51,16 +52,16 @@ TOOL_LABELS: Dict[str, str] = {
     "gmail_create_draft": "Drafting an email…",
     "gmail_update_draft": "Editing a draft…",
     "gmail_delete_draft": "Removing a draft…",
-    "gmail_execute_draft": "Sending an email…",
+    wire.GMAIL_SEND_DRAFT: "Sending an email…",
     "gmail_reply_to_thread": "Replying to an email…",
     "gmail_forward_email": "Forwarding an email…",
-    "createTrigger": "Setting a reminder…",
-    "updateTrigger": "Updating a reminder…",
-    "listTriggers": "Checking your reminders…",
+    wire.CREATE_TRIGGER: "Setting a reminder…",
+    wire.UPDATE_TRIGGER: "Updating a reminder…",
+    wire.LIST_TRIGGERS: "Checking your reminders…",
     "search_agent_history": "Checking earlier work…",
 }
 DEFAULT_TOOL_LABEL = "Working on it…"
-EVENT_LABELS: Dict[str, str] = {
+EVENT_LABELS: dict[str, str] = {
     "run_started": "Getting started…",
     "thinking": "Thinking it over…",
     "run_finished": "All done",
@@ -68,14 +69,14 @@ EVENT_LABELS: Dict[str, str] = {
 }
 
 
-def label_for(tool: Optional[str]) -> str:
+def label_for(tool: str | None) -> str:
     """The caption for a tool call; never the raw tool name."""
 
     return TOOL_LABELS.get(tool or "", DEFAULT_TOOL_LABEL)
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 class WorkScope:
@@ -92,35 +93,37 @@ class AvatarBus:
     """Ring buffer of recent events plus the live streams."""
 
     def __init__(self, history: int = HISTORY, mock_step_seconds: float = 1.6) -> None:
-        self._events: Deque[AgentEvent] = deque(maxlen=history)
+        self._events: deque[AgentEvent] = deque(maxlen=history)
         self._ids = itertools.count(1)
-        self._subscribers: List[asyncio.Queue] = []
+        self._subscribers: list[asyncio.Queue] = []
         self.executions_running = 0
         self._failed = False  # an execution in the current stretch failed
         self.mock_step_seconds = mock_step_seconds
         self._mock_viewers = 0
-        self._mock_task: Optional[asyncio.Task] = None
+        self._mock_task: asyncio.Task | None = None
 
     # -- emitting ----------------------------------------------------------------------------
     def emit(
         self,
-        type: AgentEventType,
-        tool: Optional[str] = None,
-        label: Optional[str] = None,
-        text: Optional[str] = None,
-    ) -> Optional[AgentEvent]:
+        event_type: AgentEventType,
+        tool: str | None = None,
+        label: str | None = None,
+        text: str | None = None,
+    ) -> AgentEvent | None:
         """Add an event and send it to every stream. Never raises: the avatar must not break a turn."""
 
         try:
             if label is None:
-                label = label_for(tool) if type in ("tool_started", "tool_finished") else EVENT_LABELS.get(type)
-            event = AgentEvent(id=str(next(self._ids)), ts=_now(), type=type, tool=tool, label=label, text=text)
+                label = (
+                    label_for(tool) if event_type in ("tool_started", "tool_finished") else EVENT_LABELS.get(event_type)
+                )
+            event = AgentEvent(id=str(next(self._ids)), ts=_now(), type=event_type, tool=tool, label=label, text=text)
             self._events.append(event)
             for queue in list(self._subscribers):
                 self._deliver(queue, event)
             return event
         except Exception:  # pragma: no cover - defensive
-            logger.exception("avatar event failed", extra={"type": type})
+            logger.exception("avatar event failed", extra={"event_type": event_type})
             return None
 
     @staticmethod
@@ -170,7 +173,7 @@ class AvatarBus:
             self.work_finished(failed=scope.failed)
 
     # -- reading -----------------------------------------------------------------------------
-    def events_after(self, last_id: Optional[int]) -> List[AgentEvent]:
+    def events_after(self, last_id: int | None) -> list[AgentEvent]:
         """What a stream sends first. After a reconnect: everything newer than ``last_id``. On a first
         connection: the current stretch of work (from its ``run_started``), or nothing when idle."""
 
@@ -221,52 +224,49 @@ class AvatarBus:
         """Endless scripted demo: look up mail and contacts, draft, finish; every third time one fails."""
 
         n = 0
-        try:
-            while True:
-                n += 1
-                with self.work_scope() as work:
-                    await self._beat()
+        while True:
+            n += 1
+            with self.work_scope() as work:
+                await self._beat()
+                self.emit("thinking")
+                await self._beat()
+                for tool in (wire.SEARCH_EMAIL, "gmail_get_contacts"):
+                    self.emit("tool_started", tool=tool)
+                    await self._beat(1.5)
+                    self.emit("tool_finished", tool=tool)
+                if n % 3 == 0:
+                    work.fail()
+                else:
                     self.emit("thinking")
                     await self._beat()
-                    for tool in ("task_email_search", "gmail_get_contacts"):
-                        self.emit("tool_started", tool=tool)
-                        await self._beat(1.5)
-                        self.emit("tool_finished", tool=tool)
-                    if n % 3 == 0:
-                        work.fail()
-                    else:
-                        self.emit("thinking")
-                        await self._beat()
-                        self.emit("tool_started", tool="gmail_create_draft")
-                        await self._beat(1.5)
-                        self.emit("tool_finished", tool="gmail_create_draft")
-                await self._beat(3)
-        except asyncio.CancelledError:
-            raise  # work_scope has already closed any stretch the demo had open
+                    self.emit("tool_started", tool="gmail_create_draft")
+                    await self._beat(1.5)
+                    self.emit("tool_finished", tool="gmail_create_draft")
+            await self._beat(3)
 
 
-_bus: Optional[AvatarBus] = None
+_avatar_bus: AvatarBus | None = None
 
 
 def get_avatar_bus() -> AvatarBus:
-    global _bus
-    if _bus is None:
-        _bus = AvatarBus()
-    return _bus
+    global _avatar_bus
+    if _avatar_bus is None:
+        _avatar_bus = AvatarBus()
+    return _avatar_bus
 
 
-def set_avatar_bus(bus: Optional[AvatarBus]) -> None:
+def set_avatar_bus(bus: AvatarBus | None) -> None:
     """Replace the module bus (tests)."""
 
-    global _bus
-    _bus = bus
+    global _avatar_bus
+    _avatar_bus = bus
 
 
 def sse_frame(event: AgentEvent) -> str:
     return f"id: {event.id}\ndata: {json.dumps(event.model_dump(exclude_none=True), separators=(',', ':'))}\n\n"
 
 
-def _parse_id(value: Optional[str]) -> Optional[int]:
+def _parse_id(value: str | None) -> int | None:
     try:
         return int(value) if value is not None and value.strip() else None
     except ValueError:
@@ -275,12 +275,12 @@ def _parse_id(value: Optional[str]) -> Optional[int]:
 
 async def event_stream(
     bus: AvatarBus,
-    after: Optional[str],
+    after: str | None,
     is_disconnected: Callable[[], Awaitable[bool]],
     mock: bool = False,
     ping_seconds: float = PING_SECONDS,
     poll_seconds: float = POLL_SECONDS,
-) -> AsyncIterator[str]:
+) -> AsyncGenerator[str, None]:
     """Server-sent events for one browser. Ends when the browser goes away; always unsubscribes."""
 
     if mock:
@@ -295,7 +295,7 @@ async def event_stream(
             while True:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=poll_seconds)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     if await is_disconnected():
                         return
                     idle += poll_seconds
@@ -320,10 +320,10 @@ async def event_stream(
 
 
 __all__ = [
-    "AvatarBus",
     "DEFAULT_TOOL_LABEL",
     "EVENT_LABELS",
     "TOOL_LABELS",
+    "AvatarBus",
     "WorkScope",
     "event_stream",
     "get_avatar_bus",

@@ -5,7 +5,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const serverBase = (process.env.PY_SERVER_URL || 'http://localhost:8001').replace(/\/$/, '');
+  let serverBase = 'http://localhost:8001';
+  if (process.env.PY_SERVER_URL) serverBase = process.env.PY_SERVER_URL; // an empty value means "not set", as in the chat route
+  serverBase = serverBase.replace(/\/$/, '');
   const after = new URL(req.url).searchParams.get('after');
   const lastEventId = req.headers.get('last-event-id');
   const url = `${serverBase}/api/v1/avatar/events${after ? `?after=${encodeURIComponent(after)}` : ''}`;
@@ -26,8 +28,9 @@ export async function GET(req: Request) {
         'X-Accel-Buffering': 'no',
       },
     });
-  } catch (error: any) {
-    if (error?.name !== 'AbortError') console.error('[avatar-proxy] failed to reach the server', error);
+  } catch (error) {
+    if (!(error instanceof Error && error.name === 'AbortError'))
+      console.error('[avatar-proxy] failed to reach the server', error);
     return new Response('Avatar stream unavailable', { status: 502 });
   }
 }

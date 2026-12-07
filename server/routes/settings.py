@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Literal, Optional
+from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
@@ -22,10 +22,8 @@ class RuntimeSettingsUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    gmail_backend: Optional[Literal["composio", "mock"]] = None
-    watcher_poll_seconds: Optional[float] = Field(
-        default=None, ge=MIN_WATCHER_POLL_SECONDS, le=MAX_WATCHER_POLL_SECONDS
-    )
+    gmail_backend: Literal["composio", "mock"] | None = None
+    watcher_poll_seconds: float | None = Field(default=None, ge=MIN_WATCHER_POLL_SECONDS, le=MAX_WATCHER_POLL_SECONDS)
 
 
 class RuntimeSettingsResponse(BaseModel):
@@ -33,7 +31,7 @@ class RuntimeSettingsResponse(BaseModel):
     gmail_backend: Literal["composio", "mock"]
     watcher_poll_seconds: float
     # Limits the UI needs to validate its input against.
-    gmail_backends: List[str]
+    gmail_backends: list[str]
     min_watcher_poll_seconds: float
     max_watcher_poll_seconds: float
 
@@ -41,7 +39,7 @@ class RuntimeSettingsResponse(BaseModel):
 def _current() -> RuntimeSettingsResponse:
     current = get_runtime_settings()
     return RuntimeSettingsResponse(
-        gmail_backend=current.gmail_backend,  # type: ignore[arg-type]
+        gmail_backend=current.gmail_backend,
         watcher_poll_seconds=current.watcher_poll_seconds,
         gmail_backends=list(GMAIL_BACKENDS),
         min_watcher_poll_seconds=MIN_WATCHER_POLL_SECONDS,

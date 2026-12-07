@@ -3,8 +3,8 @@
 import clsx from 'clsx';
 import { useEffect } from 'react';
 import type { CSSProperties } from 'react';
-import { AVATAR_SHEETS, AVATAR_STATES, sheetUrl } from '@/lib/avatar/manifest';
-import type { AvatarState } from '@/lib/avatar/types';
+import { AVATAR_SHEETS, AVATAR_STATES, sheetUrl } from '../../lib/avatar/manifest';
+import type { AvatarState } from '../../lib/avatar/types';
 
 // The assistant's avatar: a pre-rendered 3D clip per state, played with plain CSS (see globals.css,
 // .avatar-sprite). A pure function of its props; useAgentEvents decides the state and the words.
@@ -50,7 +50,9 @@ export function Avatar({ state, caption = '', variant = 'inline', className }: A
           it is for screen readers only (inline variant), so a header stays short on a phone. */}
       <span
         aria-live="polite"
-        className={clsx(banner ? 'text-base font-medium text-gray-900' : 'sr-only text-sm text-gray-500 sm:not-sr-only')}
+        className={clsx(
+          banner ? 'text-base font-medium text-gray-900' : 'sr-only text-sm text-gray-500 sm:not-sr-only',
+        )}
       >
         <span key={caption} className="avatar-caption">
           {caption}

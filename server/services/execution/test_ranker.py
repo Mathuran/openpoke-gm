@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from server.services.execution import ranker
 from server.services.execution.directory import AgentRecord
 
-NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 3, tzinfo=UTC)
 
 
 def rec(name, desc="", aliases=(), days=1):
@@ -93,7 +93,7 @@ async def test_guard_jev_confirms(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "probs, likely, new",
+    ("probs", "likely", "new"),
     [
         ({"A": 0.85, "B": 0.05, "NEW": 0.1}, ["A"], False),  # clear leader (old p>=0.8 case)
         ({"A": 0.45, "B": 0.28, "NEW": 0.1}, ["A"], False),  # leads by >= margin
@@ -137,7 +137,7 @@ def counting_jev(monkeypatch):
         return {"Email Alice": 0.5, "Alice lunch": 0.4, "NEW": 0.1}
 
     monkeypatch.setattr(ranker.jev, "choose", choose)
-    monkeypatch.setattr(ranker, "stats", {k: 0 for k in ranker.stats})
+    monkeypatch.setattr(ranker, "stats", dict.fromkeys(ranker.stats, 0))
     return calls
 
 

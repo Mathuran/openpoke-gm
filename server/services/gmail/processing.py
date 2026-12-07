@@ -5,17 +5,24 @@ from __future__ import annotations
 import base64
 import html
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from datetime import UTC, datetime
+from typing import Any
 
 from bs4 import BeautifulSoup
 
 from ...logging_config import logger
 from ...utils.timezones import convert_to_user_timezone
 
+# The cleaner is plain synchronous Python: its regexes are quadratic in the length of one line, and rewriting links in
+# the HTML tree is quadratic in the number of links. A hostile or merely huge mail (Gmail allows 25 MB) would hold the
+# interpreter for minutes, so a body is cut to this many characters before it is cleaned.
+MAX_BODY_CHARS = 100_000
+_SPAN = r".{0,1000}?"  # a bounded "anything": the noise phrases are short, so a longer gap is not the same phrase
 
-def find_part_text(part: Any, mime_type: str) -> Optional[str]:
+
+def find_part_text(part: Any, mime_type: str) -> str | None:
     """Depth-first search of a Gmail payload tree for the first inline part of `mime_type`.
 
     Handles single-part messages (body on the root), multipart/alternative, and
@@ -37,7 +44,11 @@ def find_part_text(part: Any, mime_type: str) -> Optional[str]:
     return None
 
 
-def _decode_base64url(data: str) -> Optional[str]:
+def _cut(body: str | None) -> str | None:
+    return body[:MAX_BODY_CHARS] if body and len(body) > MAX_BODY_CHARS else body
+
+
+def _decode_base64url(data: str) -> str | None:
     try:
         padded = data + "=" * (-len(data) % 4)
         return base64.urlsafe_b64decode(padded).decode("utf-8", errors="replace")
@@ -68,23 +79,23 @@ class EmailTextCleaner:
             "header",
             ".footer",
             ".header",
-            "[class*=\"footer\"]",
-            "[class*=\"header\"]",
-            "[class*=\"tracking\"]",
-            "[class*=\"pixel\"]",
-            "[style*=\"display:none\"]",
-            "[style*=\"display: none\"]",
+            '[class*="footer"]',
+            '[class*="header"]',
+            '[class*="tracking"]',
+            '[class*="pixel"]',
+            '[style*="display:none"]',
+            '[style*="display: none"]',
         ]
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
     # Extract and clean email content from Gmail API message payload
-    def clean_email_content(self, message: Dict[str, Any]) -> str:
+    def clean_email_content(self, message: dict[str, Any]) -> str:
         """Return cleaned plain-text representation of a Gmail message."""
 
-        html_content = self._extract_html_body(message)
-        text_content = self._extract_plain_body(message)
+        html_content = _cut(self._extract_html_body(message))
+        text_content = _cut(self._extract_plain_body(message))
 
         if html_content:
             return self.clean_html_email(html_content)
@@ -160,11 +171,7 @@ class EmailTextCleaner:
             }
 
             query_params = parse_qs(parsed.query, keep_blank_values=False)
-            cleaned_params = {
-                key: value
-                for key, value in query_params.items()
-                if key.lower() not in tracking_params
-            }
+            cleaned_params = {key: value for key, value in query_params.items() if key.lower() not in tracking_params}
 
             new_query = urlencode(cleaned_params, doseq=True)
             new_parsed = parsed._replace(query=new_query)
@@ -192,45 +199,44 @@ class EmailTextCleaner:
         text = re.sub(r"\n ", "\n", text)
 
         noise_patterns = [
-            r"View this email in your browser.*?\n",
-            r"If you can't see this email.*?\n",
-            r"This is a system-generated email.*?\n",
-            r"Please do not reply to this email.*?\n",
-            r"Unsubscribe.*?preferences.*?\n",
-            r"© \d{4}.*?All rights reserved.*?\n",
-            r"\[Image:.*?\]",
+            rf"View this email in your browser{_SPAN}\n",
+            rf"If you can't see this email{_SPAN}\n",
+            rf"This is a system-generated email{_SPAN}\n",
+            rf"Please do not reply to this email{_SPAN}\n",
+            rf"Unsubscribe{_SPAN}preferences{_SPAN}\n",
+            rf"© \d{{4}}{_SPAN}All rights reserved{_SPAN}\n",
+            rf"\[Image:{_SPAN}\]",
             r"\[Image\]",
-            r"<image>.*?</image>",
+            rf"<image>{_SPAN}</image>",
             r"\(image\)",
             r"\(Image\)",
-            r"Image: .*?\n",
-            r"Alt text: .*?\n",
+            rf"Image: {_SPAN}\n",
+            rf"Alt text: {_SPAN}\n",
         ]
 
         for pattern in noise_patterns:
             text = re.sub(pattern, "", text, flags=re.IGNORECASE)
 
         text = re.sub(r"\n{3,}", "\n\n", text)
-        text = text.strip()
-        return text
+        return text.strip()
 
     def fallback_text_extraction(self, html_content: str) -> str:
         stripped = re.sub(r"<[^>]+>", " ", html_content)
         stripped = re.sub(r"\s+", " ", stripped)
         return self.post_process_text(stripped)
 
-    def _extract_html_body(self, message: Dict[str, Any]) -> Optional[str]:
+    def _extract_html_body(self, message: dict[str, Any]) -> str | None:
         return find_part_text(message.get("payload"), "text/html") or message.get("htmlBody")
 
-    def _extract_plain_body(self, message: Dict[str, Any]) -> Optional[str]:
+    def _extract_plain_body(self, message: dict[str, Any]) -> str | None:
         return (
             find_part_text(message.get("payload"), "text/plain")
             or message.get("textBody")
             or message.get("messageText")
         )
 
-    def extract_attachment_info(self, attachments: Iterable[Any]) -> Tuple[bool, int, List[str]]:
-        filenames: List[str] = []
+    def extract_attachment_info(self, attachments: Iterable[Any]) -> tuple[bool, int, list[str]]:
+        filenames: list[str] = []
         count = 0
         for item in attachments or []:
             if isinstance(item, dict):
@@ -246,25 +252,26 @@ class ProcessedEmail:
     """Normalized Gmail message representation."""
 
     id: str
-    thread_id: Optional[str]
+    thread_id: str | None
     query: str
     subject: str
     sender: str
     recipient: str
     timestamp: datetime
-    label_ids: List[str]
+    label_ids: list[str]
     clean_text: str
     has_attachments: bool
     attachment_count: int
-    attachment_filenames: List[str]
+    attachment_filenames: list[str]
 
 
 # ----------------------------------------------------------------------
 # Helpers shared across modules
 # ----------------------------------------------------------------------
 
+
 # Parse Gmail timestamp string into timezone-aware datetime object
-def parse_gmail_timestamp(raw: Optional[str]) -> Optional[datetime]:
+def parse_gmail_timestamp(raw: str | None) -> datetime | None:
     if not raw:
         return None
 
@@ -278,11 +285,11 @@ def parse_gmail_timestamp(raw: Optional[str]) -> Optional[datetime]:
 
 # Convert raw Gmail API message into a clean ProcessedEmail object
 def build_processed_email(
-    message: Dict[str, Any],
+    message: dict[str, Any],
     *,
     query: str,
-    cleaner: Optional[EmailTextCleaner] = None,
-) -> Optional[ProcessedEmail]:
+    cleaner: EmailTextCleaner | None = None,
+) -> ProcessedEmail | None:
     message_id = (message.get("messageId") or message.get("id") or "").strip()
     if not message_id:
         logger.warning("Skipping email with missing message ID")
@@ -293,7 +300,7 @@ def build_processed_email(
     timestamp = parse_gmail_timestamp(message.get("messageTimestamp"))
     if not timestamp:
         logger.warning("Email missing timestamp; using current time", extra={"message_id": message_id})
-        timestamp = convert_to_user_timezone(datetime.now(timezone.utc))
+        timestamp = convert_to_user_timezone(datetime.now(UTC))
 
     try:
         clean_text = cleaner.clean_email_content(message)
@@ -331,12 +338,12 @@ def build_processed_email(
 
 # Convert multiple raw Gmail messages into ProcessedEmail objects
 def build_processed_emails(
-    messages: Sequence[Dict[str, Any]],
+    messages: Sequence[dict[str, Any]],
     *,
     query: str,
-    cleaner: Optional[EmailTextCleaner] = None,
-) -> List[ProcessedEmail]:
-    processed: List[ProcessedEmail] = []
+    cleaner: EmailTextCleaner | None = None,
+) -> list[ProcessedEmail]:
+    processed: list[ProcessedEmail] = []
     for message in messages:
         if not isinstance(message, dict):
             continue
@@ -351,22 +358,20 @@ def parse_gmail_fetch_response(
     raw_result: Any,
     *,
     query: str,
-    cleaner: Optional[EmailTextCleaner] = None,
-) -> Tuple[List[ProcessedEmail], Optional[str]]:
+    cleaner: EmailTextCleaner | None = None,
+) -> tuple[list[ProcessedEmail], str | None]:
     """Convert Composio Gmail fetch payload into processed email models."""
 
-    emails: List[ProcessedEmail] = []
-    next_page: Optional[str] = None
+    emails: list[ProcessedEmail] = []
+    next_page: str | None = None
 
-    containers = [raw_result] if isinstance(raw_result, dict) else (
-        raw_result if isinstance(raw_result, list) else []
-    )
+    containers = [raw_result] if isinstance(raw_result, dict) else (raw_result if isinstance(raw_result, list) else [])
 
     for container in containers:
         if not isinstance(container, dict):
             continue
 
-        messages_block: Optional[Sequence[Any]] = None
+        messages_block: Sequence[Any] | None = None
 
         data_section = container.get("data")
         if isinstance(data_section, dict):
@@ -401,6 +406,6 @@ __all__ = [
     "build_processed_email",
     "build_processed_emails",
     "convert_to_user_timezone",
-    "parse_gmail_timestamp",
     "parse_gmail_fetch_response",
+    "parse_gmail_timestamp",
 ]

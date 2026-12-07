@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from typing import cast
 
 import pytest
 
+from server import wire
 from server.agents.execution_agent import batch_manager as bm
+from server.agents.execution_agent.agent import ExecutionAgent
 from server.agents.execution_agent.batch_manager import ExecutionBatchManager
 from server.agents.execution_agent.runtime import ExecutionAgentRuntime, ExecutionResult
 from server.services import avatar
@@ -28,17 +31,20 @@ def types(bus):
 def manager_with(monkeypatch, outcomes):
     """A manager whose agents finish when their gate opens, with the success/failure in ``outcomes``."""
 
-    gates = {}
+    gates: dict[str, asyncio.Event] = {}
 
     class FakeRuntime:
         def __init__(self, agent_name):
             self.agent_name = agent_name
             self.changes = []
+            self.in_flight = None
 
         async def execute(self, instructions):
             await gates.setdefault(instructions, asyncio.Event()).wait()
             ok = outcomes.get(instructions, True)
-            return ExecutionResult(agent_name=self.agent_name, success=ok, response="done" if ok else "no", error=None if ok else "x")
+            return ExecutionResult(
+                agent_name=self.agent_name, success=ok, response="done" if ok else "no", error=None if ok else "x"
+            )
 
     async def dispatch(manager, payload, agents=()):
         pass
@@ -125,7 +131,7 @@ class FakeAgent:
 
 def runtime_that(monkeypatch, replies):
     runtime = object.__new__(ExecutionAgentRuntime)
-    runtime.agent, runtime.changes, runtime.tool_schemas = FakeAgent(), [], []
+    runtime.agent, runtime.changes, runtime.tool_schemas = cast(ExecutionAgent, FakeAgent()), [], []
     queue = list(replies)
 
     async def llm(system, messages, with_tools):
@@ -146,11 +152,11 @@ def call(name):
 async def test_each_llm_call_and_tool_call_is_an_event_without_arguments_or_mail(bus, monkeypatch):
     runtime = runtime_that(
         monkeypatch,
-        [{"content": "", "tool_calls": [call("task_email_search")]}, {"content": "Found it."}],
+        [{"content": "", "tool_calls": [call(wire.SEARCH_EMAIL)]}, {"content": "Found it."}],
     )
     result = await runtime.execute("find the invoice")
     assert result.success
     assert types(bus) == ["thinking", "tool_started", "tool_finished", "thinking"]
     started = bus.events_after(0)[1]
-    assert started.tool == "task_email_search" and started.label == "Searching your inbox…"
+    assert started.tool == wire.SEARCH_EMAIL and started.label == "Searching your inbox…"
     assert all(e.text is None for e in bus.events_after(0))  # nothing from the mail or the reply

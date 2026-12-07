@@ -1,0 +1,42 @@
+# Free checks only: lint, types, tests and the stub benchmark. No secrets, no API key, no paid benchmark profile.
+# Paid runs happen only when a person asks for them in a conversation (see CLAUDE.md, "Benchmarks: spend money last").
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # scripts/check.sh runs scripts/lint.sh (ruff, mypy, eslint, tsc, prettier), then pytest, which includes
+      # an end-to-end stub benchmark. It installs the dev environment through scripts/setup.sh when needed.
+      - run: ./scripts/check.sh
+
+  # Informational: known advisories do not fail the build (next 14 and eslint 8 are tracked in docs/review).
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uvx pip-audit -r server/requirements.txt
+      - run: npm audit --prefix web --omit=dev

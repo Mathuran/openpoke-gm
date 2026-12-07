@@ -2,15 +2,15 @@
 
 from pathlib import Path
 
-from server.agents.execution_agent.tools.registry import get_tool_schemas
+from server.agents.execution_agent.tools.registry import build_tool_schemas
 
 PROMPT = (Path(__file__).parent / "system_prompt.md").read_text(encoding="utf-8")
-SENDING = ("gmail_reply_to_thread", "gmail_forward_email", "gmail_execute_draft")
+SENDING = ("gmail_reply_to_thread", "gmail_forward_email", "gmail_send_draft")
 SAVING = ("gmail_create_draft", "gmail_update_draft")
 
 
 def descriptions():
-    return {s["function"]["name"]: s["function"]["description"] for s in get_tool_schemas()}
+    return {s["function"]["name"]: s["function"]["description"] for s in build_tool_schemas()}
 
 
 def test_every_tool_that_sends_says_so_and_the_draft_tools_do_not():

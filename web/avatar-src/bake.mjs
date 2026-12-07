@@ -70,7 +70,13 @@ try {
         reader.onload = () => resolve(String(reader.result).split(',')[1]);
         reader.readAsDataURL(blob);
       });
-      states[state] = { frames, seconds: S.seconds, poster: Math.round(S.poster * frames) % frames, type: blob.type, data };
+      states[state] = {
+        frames,
+        seconds: S.seconds,
+        poster: Math.round(S.poster * frames) % frames,
+        type: blob.type,
+        data,
+      };
     }
     renderer.dispose();
     try {

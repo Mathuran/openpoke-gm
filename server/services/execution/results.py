@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..conversation import get_conversation_log
-from . import get_agent_directory, get_execution_agent_logs
+from . import get_agent_directory, get_execution_agent_log_store
 
 _GROUNDING_USER_MESSAGES = 200
 
@@ -20,7 +20,7 @@ def alias_grounding(agent_name: str, instructions: str) -> list[str]:
     agent plus recent user messages. Never tool output or email bodies."""
     texts = [instructions]
     try:
-        texts += [p for tag, _, p in get_execution_agent_logs().iter_entries(agent_name) if tag == "agent_request"]
+        texts += [p for tag, _, p in get_execution_agent_log_store().iter_entries(agent_name) if tag == "agent_request"]
     except Exception:
         pass
     try:

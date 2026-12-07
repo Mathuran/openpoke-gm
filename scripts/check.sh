@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # The offline gate. Costs $0, needs no API key or network.
 #
-#   ./scripts/check.sh          server + benchmark tests, in parallel (~1 min), then the web unit tests. Includes an
-#                               end-to-end stub benchmark run, so the harness is exercised too.
+#   ./scripts/check.sh          scripts/lint.sh (ruff, mypy, eslint, tsc, prettier; ~40 s), then the server and
+#                               benchmark tests in parallel (~2.5 min), then the web unit tests. Includes an end-to-end stub
+#                               benchmark run, so the harness is exercised too.
 #   ./scripts/check.sh --full   the same, then the default-size stub profile (~2.5 min more).
 #                               Run this once before a paid benchmark; not after every edit.
+#   CHECK_SKIP_LINT=1 ./scripts/check.sh   tests only
 #
 # Extra arguments go to pytest:  ./scripts/check.sh -k ranker
 set -euo pipefail
@@ -20,6 +22,8 @@ if [ ! -x "$PY" ] || ! "$PY" -c "import fastapi, pytest, xdist, jsonschema" 2>/d
   echo "==> dev environment missing or incomplete; running scripts/setup.sh" >&2
   ./scripts/setup.sh >&2
 fi
+
+if [ -z "${CHECK_SKIP_LINT:-}" ]; then ./scripts/lint.sh; fi
 
 "$PY" -m pytest -q -n "${PYTEST_WORKERS:-4}" "$@"
 

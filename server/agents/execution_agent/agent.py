@@ -1,13 +1,11 @@
 """Execution Agent implementation."""
 
 import os
+from collections.abc import Sequence
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from ...services.execution import get_agent_directory, get_execution_agent_logs, split_aliases
-from ...logging_config import logger
-
+from ...services.execution import get_agent_directory, get_execution_agent_log_store, split_aliases
 
 # Load system prompt template from file
 _prompt_path = Path(__file__).parent / "system_prompt.md"
@@ -51,7 +49,7 @@ TOOL_OUTPUT_CHARS = 1200  # ~300 tokens: enough for ids/addresses at either end 
 TOOL_HEAD_CHARS = 800
 TOOL_LOG_CHARS = 4000  # what the log keeps per tool result (was a hard cut at 500)
 
-Entry = Tuple[str, str, str]
+Entry = tuple[str, str, str]
 
 
 def estimate_tokens(text: str) -> int:
@@ -64,7 +62,7 @@ def truncate_middle(text: str, limit: int = TOOL_OUTPUT_CHARS, head: int = TOOL_
         return text
     tail = max(0, limit - head)
     omitted = len(text) - head - tail
-    return f"{text[:head]}[… {omitted} chars omitted …]{text[len(text) - tail:] if tail else ''}"
+    return f"{text[:head]}[… {omitted} chars omitted …]{text[len(text) - tail :] if tail else ''}"
 
 
 def _render_entry(tag: str, ts: str, payload: str) -> str:
@@ -93,7 +91,7 @@ def _latest_exchange_start(entries: Sequence[Entry]) -> int:
     return requests[-1] if requests else len(entries) - 1
 
 
-def select_history(entries: Sequence[Entry], budget_tokens: int) -> Tuple[List[str], int]:
+def select_history(entries: Sequence[Entry], budget_tokens: int) -> tuple[list[str], int]:
     """(rendered lines, hidden count): newest entries within ``budget_tokens``.
 
     Everything from the latest exchange on is kept even over budget; older
@@ -123,8 +121,8 @@ class ExecutionAgent:
     def __init__(
         self,
         name: str,
-        conversation_limit: Optional[int] = None,
-        history_tokens: Optional[int] = None,
+        conversation_limit: int | None = None,
+        history_tokens: int | None = None,
     ):
         """
         Initialize an execution agent.
@@ -137,17 +135,14 @@ class ExecutionAgent:
         self.name = name
         self.conversation_limit = conversation_limit
         self.history_tokens = HISTORY_TOKEN_BUDGET if history_tokens is None else history_tokens
-        self._log_store = get_execution_agent_logs()
+        self._log_store = get_execution_agent_log_store()
 
     # Generate system prompt template with agent name and purpose derived from name
     def build_system_prompt(self) -> str:
         """Build the system prompt for this agent."""
         agent_purpose = f"Handle tasks related to: {self.name}"
 
-        return SYSTEM_PROMPT_TEMPLATE.format(
-            agent_name=self.name,
-            agent_purpose=agent_purpose
-        ) + ALIASES_INSTRUCTION
+        return SYSTEM_PROMPT_TEMPLATE.format(agent_name=self.name, agent_purpose=agent_purpose) + ALIASES_INSTRUCTION
 
     # Combine base prompt with the agent's card and a window of recent log entries
     def build_system_prompt_with_history(self) -> str:
@@ -159,7 +154,7 @@ class ExecutionAgent:
             # Legacy: keep entries from the Nth-last request onward.
             starts = [i for i, (tag, _, _) in enumerate(entries) if tag == "agent_request"]
             if len(starts) > self.conversation_limit:
-                entries = entries[starts[-self.conversation_limit]:]
+                entries = entries[starts[-self.conversation_limit] :]
 
         shown, hidden = select_history(entries, self.history_tokens)
 
@@ -170,9 +165,7 @@ class ExecutionAgent:
         if shown:
             lines = []
             if hidden:
-                lines.append(
-                    f"({hidden} earlier entries not shown; use search_agent_history to look them up.)"
-                )
+                lines.append(f"({hidden} earlier entries not shown; use search_agent_history to look them up.)")
             lines.extend(shown)
             sections.append("# Execution History\n\n" + "\n".join(lines))
         return "\n\n".join(sections)
@@ -198,7 +191,7 @@ class ExecutionAgent:
         return "\n".join(parts)
 
     # Format current instruction as user message for LLM consumption
-    def build_messages_for_llm(self, current_instruction: str) -> List[Dict[str, str]]:
+    def build_messages_for_llm(self, current_instruction: str) -> list[dict[str, str]]:
         """
         Build message array for LLM call.
 
@@ -208,9 +201,7 @@ class ExecutionAgent:
         Returns:
             List of messages in OpenRouter format
         """
-        return [
-            {"role": "user", "content": current_instruction}
-        ]
+        return [{"role": "user", "content": current_instruction}]
 
     # Log the agent's final response to the execution log store
     def record_response(self, response: str) -> None:
@@ -225,4 +216,6 @@ class ExecutionAgent:
         # Record the tool response
         # Stored generously so search_agent_history can find details; the prompt
         # shows only head + tail of it (TOOL_OUTPUT_CHARS).
-        self._log_store.record_tool_response(self.name, tool_name, truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000))
+        self._log_store.record_tool_response(
+            self.name, tool_name, truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000)
+        )

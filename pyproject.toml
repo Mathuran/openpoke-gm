@@ -1,0 +1,211 @@
+# Tool configuration only (the project is not packaged; dependencies live in server/requirements*.txt,
+# pytest settings stay in pytest.ini).
+#
+# Why this shape (see docs/review/ for the evidence): code here is written mostly by AI agents, so the
+# rules favour "fail loud" checks that catch the usual agent mistakes (unused imports, swallowed errors,
+# dangling tasks, naive datetimes, late-bound closures, un-awaited coroutines) and keep style uniform
+# across sessions. Rule families are listed explicitly, never "ALL", so a ruff upgrade cannot silently
+# enable new rules. ruff and mypy are pinned in server/requirements-dev.txt for the same reason.
+
+[tool.ruff]
+target-version = "py312"  # benchmarks/report_html.py uses PEP 701 f-strings, so 3.12 is the real floor
+line-length = 120         # fits ~98% of existing lines; the formatter cannot wrap long strings/comments
+# Markdown is excluded: ruff 0.16 would otherwise reformat Python code blocks inside docs and frozen plans.
+extend-exclude = ["web", "benchmarks/reports", "*.md"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",     # pycodestyle
+    "F",          # pyflakes: unused imports/variables, undefined names
+    "I",          # import sorting
+    "N",          # pep8-naming
+    "A",          # shadowing builtins
+    "INP",        # implicit namespace packages (missing __init__.py)
+    "B",          # bugbear: late-bound closures, mutable defaults, raise-without-from
+    "UP",         # pyupgrade: modern typing syntax
+    "C4",         # comprehensions
+    "SIM",        # simplifications
+    "PIE",
+    "RET",
+    "PERF",
+    "ASYNC",      # blocking calls in async code, un-awaited coroutines
+    "RUF",        # includes RUF006: dangling asyncio tasks that can be garbage collected mid-run
+    "DTZ",        # timezone-naive datetimes
+    "LOG", "G",   # logging misuse
+    "T20",        # print()
+    "S",          # bandit security checks
+    "BLE",        # blind `except Exception`
+    "TRY",        # exception-handling style
+    "PT",         # pytest style
+    "ARG",        # unused arguments
+    "C901",       # complexity
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / args / statements
+    "PLW",
+]
+ignore = [
+    "E501",     # the formatter owns line length; it cannot wrap long strings and comments
+    "TRY003",   # long messages in exception constructors: too noisy
+    "TRY300", "TRY301", "TRY400",
+    "S311",     # random for non-crypto use (mock data, jitter)
+    "S603", "S607",  # subprocess with a fixed argument list
+    "S104",     # binding 0.0.0.0 is a deliberate default (see docs/review: unauthenticated API)
+    "S608",     # f-string SQL: 2 hits in trigger/store.py; the column names are checked against WRITABLE_COLUMNS
+    "PLW0603",  # `global` for module singletons is the project's pattern
+    "PT011", "PT018",
+    "RUF001", "RUF002", "RUF003",  # non-ASCII characters in prompts and comments are intentional
+    "RUF012",   # mutable class attributes
+    # Ratchet: real findings that are baselined on day one and removed as they are fixed (counts at adoption).
+    "BLE001",   # 115 blind excepts; fix with real handling, not by narrowing the except (see review)
+    "S110",     # 17 try/except/pass
+    "E741",     # 21 ambiguous names (l, O, I)
+    "SIM105",   # 15 contextlib.suppress suggestions
+    "B905",     # 15 zip() without strict=
+    "RUF059",   # 13 unused unpacked variables
+    "N812",     # 8 lowercase module aliases (fixed with the naming pass)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/test_*.py" = ["S101", "S105", "S106", "ARG", "PLR2004", "PLR0913", "PLR0915", "C901", "BLE001", "T201", "DTZ", "SIM117", "PLW1510"]
+"**/conftest.py" = ["S101", "ARG", "PLR0913"]
+"benchmarks/**" = ["T201", "S101", "S603", "S310", "PLW1510", "ARG", "C901", "PLR0912", "PLR0913", "PLR0915", "BLE001"]
+"scripts/**" = ["T201", "S101", "S603", "PLW1510", "INP001"]
+
+# Ratchet baseline: 68 findings in 29 files at adoption (counts by rule: PLR0912 9, C901 8, S101 8, PERF401 7, DTZ005 6, PLR0913 5, PLW2901 5, ASYNC109 3, PLR0911 3, SIM115 2, TRY004 2, A004 2, ARG005 2, ASYNC110 1, A001 1, N806 1, PERF403 1, ARG002 1, ARG001 1).
+# These are real findings, not accepted style: fix the code, then delete the entry. Never add entries for new code.
+"benchmarks/burst_driver.py" = ["ASYNC110"]
+"benchmarks/harness.py" = ["ASYNC109"]
+"benchmarks/judge.py" = ["PERF401"]
+"benchmarks/ranker_bench.py" = ["PERF401"]
+"benchmarks/run.py" = ["DTZ005", "SIM115"]
+"server/agents/execution_agent/batch_manager.py" = ["DTZ005"]
+"server/agents/execution_agent/tasks/search_email/system_prompt.py" = ["DTZ005"]
+"server/agents/execution_agent/tools/gmail.py" = ["PLR0913"]
+"server/agents/interaction_agent/runtime.py" = ["PLR0912", "TRY004"]
+"server/agents/interaction_agent/tools.py" = ["PLR0911"]
+"server/openrouter_client/metering.py" = ["PLW2901"]
+"server/services/activity.py" = ["C901", "PLR0912"]
+"server/services/conversation/event_queue.py" = ["ASYNC109"]
+"server/services/conversation/summarization/working_memory_log.py" = ["PERF401"]
+"server/services/execution/directory.py" = ["PERF401", "PLW2901"]
+"server/services/execution/ranker.py" = ["PLW2901"]
+"server/services/gmail/client.py" = ["C901", "N806", "PERF403", "PLR0912"]
+"server/services/gmail/test_important_email_watcher.py" = ["ASYNC109"]
+"server/services/mock_gmail/compose.py" = ["PLR0913"]
+"server/services/mock_gmail/mailbox.py" = ["PERF401"]
+"server/services/mock_gmail/query.py" = ["ARG002", "C901", "PLR0911", "PLR0912"]
+"server/services/mock_gmail/routes.py" = ["ARG005", "S101"]
+"server/services/mock_gmail/service.py" = ["PERF401", "PLR0913", "PLW2901", "S101"]
+"server/services/mock_gmail/store.py" = ["S101"]
+"server/services/mock_gmail/tools.py" = ["ARG001", "PLW2901", "S101"]
+"server/services/models/jev.py" = ["TRY004"]
+"server/services/trigger/service.py" = ["C901", "PLR0912", "PLR0913"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15  # default 10 flags 26 functions; ratchet down as the long ones are split
+
+[tool.ruff.lint.pylint]
+max-args = 8
+max-branches = 15
+max-returns = 8
+max-statements = 75
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.Header"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["server", "benchmarks"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+files = ["server", "benchmarks", "scripts"]
+explicit_package_bases = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+strict_equality = true
+extra_checks = true
+no_implicit_optional = true
+disallow_incomplete_defs = true
+enable_error_code = ["ignore-without-code", "possibly-undefined", "redundant-expr", "truthy-bool", "unused-awaitable"]
+# Ratchet: modules that still fail are listed in the overrides below with ignore_errors = true.
+# Remove an entry as soon as its module is clean; never add new ones.
+
+# Ratchet baseline, production code: 38 modules, 117 errors at adoption. Fix a module, then delete its line; never add one.
+[[tool.mypy.overrides]]
+module = [
+    "benchmarks.attacks",
+    "benchmarks.burst_bench",
+    "benchmarks.burst_driver",
+    "benchmarks.harness",
+    "benchmarks.human",
+    "benchmarks.judge",
+    "benchmarks.make_blind_paraphrases",
+    "benchmarks.make_history_set",
+    "benchmarks.ranker_bench",
+    "benchmarks.report",
+    "benchmarks.report_html",
+    "benchmarks.routing_compare",
+    "benchmarks.run",
+    "benchmarks.scenarios",
+    "benchmarks.stub_llm",
+    "benchmarks.suites",
+    "server.agents.execution_agent.batch_manager",
+    "server.agents.execution_agent.runtime",
+    "server.agents.execution_agent.tasks.search_email.tool",
+    "server.agents.interaction_agent.runtime",
+    "server.agents.interaction_agent.tools",
+    "server.app",
+    "server.routes.chat",
+    "server.services.activity",
+    "server.services.conversation.core_memory",
+    "server.services.conversation.log",
+    "server.services.conversation.summarization.summarizer",
+    "server.services.conversation.summarization.working_memory_log",
+    "server.services.execution.directory",
+    "server.services.gmail.client",
+    "server.services.gmail.processing",
+    "server.services.mock_gmail.mime",
+    "server.services.mock_gmail.routes",
+    "server.services.mock_gmail.service",
+    "server.services.mock_gmail.tools",
+    "server.services.trigger.utils",
+]
+ignore_errors = true
+
+# Ratchet baseline, tests: 28 modules, 103 errors at adoption (mostly untyped test helpers).
+[[tool.mypy.overrides]]
+module = [
+    "benchmarks.test_make_blind_paraphrases",
+    "benchmarks.test_ranker_bench",
+    "benchmarks.test_sycophancy_bench",
+    "server.agents.execution_agent.test_agent",
+    "server.agents.execution_agent.test_batch_manager",
+    "server.agents.interaction_agent.test_runtime",
+    "server.agents.interaction_agent.test_tools",
+    "server.openrouter_client.test_client",
+    "server.openrouter_client.test_metering",
+    "server.routes.test_settings",
+    "server.services.conversation.test_core_memory",
+    "server.services.conversation.test_log",
+    "server.services.execution.test_directory",
+    "server.services.execution.test_ranker",
+    "server.services.gmail.test_client",
+    "server.services.gmail.test_importance_classifier",
+    "server.services.gmail.test_important_email_watcher",
+    "server.services.mock_gmail.conftest",
+    "server.services.mock_gmail.test_connections",
+    "server.services.mock_gmail.test_contract",
+    "server.services.mock_gmail.test_gmail_integration",
+    "server.services.mock_gmail.test_query",
+    "server.services.mock_gmail.test_routes",
+    "server.services.mock_gmail.test_tools",
+    "server.services.test_activity",
+    "server.services.test_runtime_settings",
+    "server.services.trigger.test_scheduler",
+]
+ignore_errors = true

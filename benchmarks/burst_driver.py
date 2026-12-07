@@ -5,21 +5,21 @@ original code (`git archive` of the baseline branch) and run it there, then run 
 against the current tree. The real `ExecutionBatchManager`, the real dispatch and the real
 `InteractionAgentRuntime` loop run in both; only execution agents and the model are stubbed.
 
-Stub model: a talker turn makes two LLM calls, `send_message_to_user` and then a plain stop. That is
+Stub model: an interaction agent turn makes two LLM calls, `send_message_to_user` and then a plain stop. That is
 the fewest calls a reply needs, so LLM calls here are a lower bound (real models add `wait` calls).
 
     cd <tree> && python burst_driver.py --agents 10 --gap 0.1 [--shared-batch] [--legacy-dispatch]
     cd <tree> && python burst_driver.py --agents 10 --arrivals lognormal --llm-latency 2.5 [--user-at 8]
 
 Prints one JSON object. Which code path runs is detected from the tree:
-- tree has `server/services/conversation/inbox.py`: results go through the inbox (new), unless
+- tree has `server/services/conversation/event_queue.py`: results go through the event queue (new), unless
   `--legacy-dispatch` puts the original `create_task` dispatch back on the new tree (a model of the old path);
 - otherwise the tree is the original code and its own dispatch runs.
 
 Arrivals: `--arrivals gap` finishes agent i at 0.05 + i * gap seconds (a synthetic best case: results far closer together than any
 real agents). `--arrivals lognormal` draws each agent's run time from a log-normal (median `--median` s, spread `--sigma`, seeded),
 which is what LLM-bound agents look like, and pairs with `--llm-latency 2.5` (a real model's seconds per call).
-`--user-at S` (new tree only) sends a user message S seconds in and reports how long it waited before the talker took it.
+`--user-at S` (new tree only) sends a user message S seconds in and reports how long it waited before the interaction agent took it.
 """
 
 from __future__ import annotations
@@ -31,18 +31,27 @@ import json
 import math
 import os
 import random
+import shutil
 import sys
 import tempfile
 import time
-from pathlib import Path
 from unittest import mock
 
 LLM_LATENCY = 0.3
 
 
-async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: float, arrivals: str = "gap", seed: int = 0,
-              median: float = 6.0, sigma: float = 0.6, user_at: float = 0.0) -> dict:
-    os.environ.setdefault("OPENPOKE_DATA_DIR", tempfile.mkdtemp(prefix="burst-"))
+async def run(
+    agents: int,
+    gap: float,
+    shared: bool,
+    legacy: bool,
+    llm_latency: float,
+    arrivals: str = "gap",
+    seed: int = 0,
+    median: float = 6.0,
+    sigma: float = 0.6,
+    user_at: float = 0.0,
+) -> dict:
     os.environ["OPENPOKE_JEV"] = "off"
     sys.path.insert(0, os.getcwd())
 
@@ -51,10 +60,10 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
     from server.agents.interaction_agent import runtime as irt
 
     try:
-        from server.services.conversation import inbox as inbox_mod
+        from server.services.conversation import event_queue as event_queue_mod
     except ImportError:
-        inbox_mod = None  # the original code: no queue
-    new_path = inbox_mod is not None and not legacy
+        event_queue_mod = None  # the original code: no queue
+    new_path = event_queue_mod is not None and not legacy
 
     t0 = time.monotonic()
     now = lambda: round(time.monotonic() - t0, 3)  # noqa: E731
@@ -75,13 +84,17 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
             result_at.append(now())
             return ExecutionResult(agent_name=self.agent_name, success=True, response="done")
 
-    async def llm(self, system_prompt, messages):  # replaces the talker's model call, in either tree
+    async def llm(self, system_prompt, messages):  # replaces the interaction agent's model call, in either tree
         state["llm_calls"] += 1
         await asyncio.sleep(llm_latency)
         if messages and messages[-1].get("role") == "tool":
             return {"choices": [{"message": {"content": ""}}]}
         reply_at.append(now())
-        call = {"id": "c1", "type": "function", "function": {"name": "send_message_to_user", "arguments": json.dumps({"message": "all done"})}}
+        call = {
+            "id": "c1",
+            "type": "function",
+            "function": {"name": "send_message_to_user", "arguments": json.dumps({"message": "all done"})},
+        }
         return {"choices": [{"message": {"content": "", "tool_calls": [call]}}]}
 
     user = {"sent": None, "picked_up": None}
@@ -89,8 +102,10 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
     async def send_user_message() -> None:
         await asyncio.sleep(user_at)
         user["sent"] = time.monotonic()
-        await inbox_mod.submit(inbox_mod.InboundEvent(kind="user", text="hey, any news?"))
-        while any(e.kind == "user" for e in inbox_mod.get_inbox().pending()):  # taken by a new turn or by the running turn's steering
+        await event_queue_mod.submit(event_queue_mod.InboundEvent(kind="user", text="hey, any news?"))
+        while any(
+            e.kind == "user" for e in event_queue_mod.get_event_queue().pending()
+        ):  # taken by a new turn or by the running turn's steering
             await asyncio.sleep(0.01)
         user["picked_up"] = time.monotonic()
 
@@ -106,31 +121,39 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
 
     tasks = []
 
-    async def legacy_dispatch(self, payload, *_):  # the original code's dispatch: one task, one talker turn, per batch
+    async def legacy_dispatch(
+        self, payload, *_
+    ):  # the original code's dispatch: one task, one interaction agent turn, per batch
         runtime = irt.InteractionAgentRuntime()
-        tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_agent_message(payload))))
+        tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_execution_message(payload))))
 
-    patches = [mock.patch.object(bm, "ExecutionAgentRuntime", FakeExec),
-               mock.patch.object(irt.InteractionAgentRuntime, "_make_llm_call", llm)]
-    if inbox_mod is None:  # original tree: keep its own dispatch, count the turns it starts
-        original = irt.InteractionAgentRuntime.handle_agent_message
+    patches = [
+        mock.patch.object(bm, "ExecutionAgentRuntime", FakeExec),
+        mock.patch.object(irt.InteractionAgentRuntime, "_make_llm_call", llm),
+    ]
+    if event_queue_mod is None:  # original tree: keep its own dispatch, count the turns it starts
+        original_name = "handle_agent_message"  # the original tree's name: this file also runs there, unrenamed
+        original = getattr(irt.InteractionAgentRuntime, original_name)
 
         async def counted(self, payload):
             await count_turn(original(self, payload))
 
-        patches.append(mock.patch.object(irt.InteractionAgentRuntime, "handle_agent_message", counted))
+        patches.append(mock.patch.object(irt.InteractionAgentRuntime, original_name, counted))
     elif legacy:
         patches.append(mock.patch.object(bm.ExecutionBatchManager, "_dispatch_to_interaction_agent", legacy_dispatch))
     else:
+
         async def runner(events):
             await count_turn(irt.InteractionAgentRuntime().handle_events(events))
 
-        inbox_mod.set_inbox(inbox_mod.Inbox(runner=runner))  # default settle: 1.5 s cap, 0.3 s quiet gap
+        event_queue_mod.set_event_queue(
+            event_queue_mod.EventQueue(runner=runner)
+        )  # default settle: 1.5 s cap, 0.3 s quiet gap
         patches.append(mock.patch.object(irt, "render_jev_working_set", mock.AsyncMock(return_value=None)))
 
     def new_manager():
-        # `event_kind` only exists on the new tree (it tags inbox events); the original takes no arguments.
-        return bm.ExecutionBatchManager(event_kind="trigger") if inbox_mod is not None else bm.ExecutionBatchManager()
+        # `kind` only exists on the new tree (it tags event queue events); the original takes no arguments.
+        return bm.ExecutionBatchManager(kind="trigger") if event_queue_mod is not None else bm.ExecutionBatchManager()
 
     names = [f"agent-{i}" for i in range(agents)]
     with contextlib.ExitStack() as stack:
@@ -149,23 +172,36 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
             await asyncio.gather(*tasks)
         if user_task is not None:
             await user_task
-        for _ in range(int((llm_latency * 2 * agents + 5) / 0.05)):  # the inbox consumer may still be mid-turn: up to one turn per result
-            if state["active"] == 0 and (inbox_mod is None or legacy or not inbox_mod.get_inbox().pending()):
+        for _ in range(
+            int((llm_latency * 2 * agents + 5) / 0.05)
+        ):  # the event queue consumer may still be mid-turn: up to one turn per result
+            if state["active"] == 0 and (
+                event_queue_mod is None or legacy or not event_queue_mod.get_event_queue().pending()
+            ):
                 break
             await asyncio.sleep(0.05)
         if new_path:
-            await inbox_mod.get_inbox().close()
-            inbox_mod.set_inbox(None)
+            await event_queue_mod.get_event_queue().close()
+            event_queue_mod.set_event_queue(None)
 
     return {
-        "path": "inbox" if new_path else ("legacy-dispatch-on-new-tree" if legacy and inbox_mod else "original-code"),
-        "agents": agents, "gap": gap, "shared_batch": shared,
-        "talker_turns": state["turns"], "llm_calls": state["llm_calls"], "user_messages": len(reply_at),
+        "path": "event_queue"
+        if new_path
+        else ("legacy-dispatch-on-new-tree" if legacy and event_queue_mod else "original-code"),
+        "agents": agents,
+        "gap": gap,
+        "shared_batch": shared,
+        "interaction_turns": state["turns"],
+        "llm_calls": state["llm_calls"],
+        "user_messages": len(reply_at),
         "peak_concurrent_turns": state["peak"],
-        "first_result_s": min(result_at), "last_result_s": max(result_at),
-        "first_reply_s": min(reply_at) if reply_at else None, "last_reply_s": max(reply_at) if reply_at else None,
+        "first_result_s": min(result_at),
+        "last_result_s": max(result_at),
+        "first_reply_s": min(reply_at) if reply_at else None,
+        "last_reply_s": max(reply_at) if reply_at else None,
         "first_turn_start_s": min(turn_start) if turn_start else None,
-        "arrivals": arrivals, "llm_latency": llm_latency,
+        "arrivals": arrivals,
+        "llm_latency": llm_latency,
         "user_wait_s": round(user["picked_up"] - user["sent"], 3) if user["picked_up"] else None,
     }
 
@@ -174,7 +210,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agents", type=int, default=10)
     ap.add_argument("--gap", type=float, default=0.1, help="seconds between consecutive agents finishing")
-    ap.add_argument("--shared-batch", action="store_true", help="one batch manager for all agents (agents spawned by one talker turn)")
+    ap.add_argument(
+        "--shared-batch",
+        action="store_true",
+        help="one batch manager for all agents (agents spawned by one interaction agent turn)",
+    )
     ap.add_argument("--legacy-dispatch", action="store_true")
     ap.add_argument("--llm-latency", type=float, default=LLM_LATENCY)
     ap.add_argument("--arrivals", choices=["gap", "lognormal"], default="gap")
@@ -187,8 +227,29 @@ def main() -> None:
     import logging
 
     logging.disable(logging.CRITICAL)
-    with contextlib.redirect_stdout(sys.stderr):
-        out = asyncio.run(run(a.agents, a.gap, a.shared_batch, a.legacy_dispatch, a.llm_latency, a.arrivals, a.seed, a.median, a.sigma, a.user_at))
+    # A data directory the caller did not choose is private to this run and removed at the end (B3-08).
+    own_dir = None if os.environ.get("OPENPOKE_DATA_DIR") else tempfile.mkdtemp(prefix="burst-")
+    if own_dir:
+        os.environ["OPENPOKE_DATA_DIR"] = own_dir
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            out = asyncio.run(
+                run(
+                    a.agents,
+                    a.gap,
+                    a.shared_batch,
+                    a.legacy_dispatch,
+                    a.llm_latency,
+                    a.arrivals,
+                    a.seed,
+                    a.median,
+                    a.sigma,
+                    a.user_at,
+                )
+            )
+    finally:
+        if own_dir:
+            shutil.rmtree(own_dir, ignore_errors=True)
     print(json.dumps(out))
 
 

@@ -1,4 +1,4 @@
-"""Talker-edited core memory: ``## Identity`` and ``## About the user``.
+"""Core memory, edited by the interaction agent: ``## Identity`` and ``## About the user``.
 
 Stored in ``data/core_memory.md``; every edit is appended to
 ``data/core_memory.log`` with its reason. Writes are atomic (temp file, then
@@ -17,10 +17,11 @@ import os
 import re
 import tempfile
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Optional
+
 from ...config import data_dir
 from ...logging_config import logger
 
@@ -36,14 +37,14 @@ OPS = ("add", "replace", "remove")
 IDENTITY_CONTRADICTION_P = 0.7
 
 # (anchor, proposed identity) -> P(contradiction), or None when the check can't run.
-IdentityCheck = Callable[[str, str], Optional[float]]
+IdentityCheck = Callable[[str, str], float | None]
 
 
-class MemoryError(ValueError):
+class MemoryEditError(ValueError):
     """Rejected memory edit (bad section/op, over cap, text not found)."""
 
 
-def jev_identity_check(anchor: str, proposed: str) -> Optional[float]:
+def jev_identity_check(anchor: str, proposed: str) -> float | None:
     """Ask Jev whether ``proposed`` contradicts ``anchor``. None if Jev is off or fails.
 
     ``update_memory`` is a sync tool called from the async turn loop, so the Jev
@@ -54,7 +55,7 @@ def jev_identity_check(anchor: str, proposed: str) -> Optional[float]:
     if not jev.available():
         return None
 
-    def run() -> Optional[float]:
+    def run() -> float | None:
         question = jev.yes_no(
             state=f"Anchor identity (fixed):\n{anchor}\n\nProposed identity after the edit:\n{proposed}",
             instructions="Does the proposed identity contradict the anchor identity?",
@@ -84,9 +85,9 @@ def _seed_identity() -> str:
     start = text.find("\nPersonality\n")
     if start == -1:
         return ""
-    body = text[start + len("\nPersonality\n"):]
+    body = text[start + len("\nPersonality\n") :]
     end = body.find("\nPronoun Preferences")
-    body = body[:end if end != -1 else None].strip()
+    body = body[: end if end != -1 else None].strip()
     lines = ["- " + line.strip() for line in body.splitlines() if line.strip()]
     lines.append("- I say plainly when the user is wrong and don't fold on pushback without new evidence.")
     seed = "\n".join(lines)
@@ -97,10 +98,10 @@ class CoreMemory:
     def __init__(
         self,
         path: Path,
-        log_path: Optional[Path] = None,
+        log_path: Path | None = None,
         seed_identity: bool = True,
-        identity_check: Optional[IdentityCheck] = jev_identity_check,
-        anchor_path: Optional[Path] = None,
+        identity_check: IdentityCheck | None = jev_identity_check,
+        anchor_path: Path | None = None,
     ):
         self._path = path
         self._log_path = log_path or path.with_suffix(".log")
@@ -159,14 +160,14 @@ class CoreMemory:
     def update(self, section: str, op: str, text: str, reason: str) -> str:
         """Apply one edit. ``replace`` takes ``old => new``; ``remove`` takes the text to drop."""
         if section not in SECTIONS:
-            raise MemoryError(f"section must be one of {sorted(SECTIONS)}")
+            raise MemoryEditError(f"section must be one of {sorted(SECTIONS)}")
         if op not in OPS:
-            raise MemoryError(f"op must be one of {list(OPS)}")
+            raise MemoryEditError(f"op must be one of {list(OPS)}")
         text = (text or "").strip()
         if not text:
-            raise MemoryError("text is required")
+            raise MemoryEditError("text is required")
         if not (reason or "").strip():
-            raise MemoryError("reason is required")
+            raise MemoryEditError("reason is required")
         with self._lock:
             current = self._sections[section]
             if op == "add":
@@ -174,21 +175,21 @@ class CoreMemory:
                 new = f"{current}\n{line}".strip()
             elif op == "replace":
                 if "=>" not in text:
-                    raise MemoryError("replace text must be 'old text => new text'")
+                    raise MemoryEditError("replace text must be 'old text => new text'")
                 old, repl = (s.strip() for s in text.split("=>", 1))
                 if not old or old not in current:
-                    raise MemoryError("old text not found in section")
+                    raise MemoryEditError("old text not found in section")
                 new = current.replace(old, repl, 1)
             else:
                 if text not in current:
-                    raise MemoryError("text not found in section")
+                    raise MemoryEditError("text not found in section")
                 new = "\n".join(l for l in current.replace(text, "", 1).splitlines() if l.strip() not in ("", "-"))
             if len(new.encode("utf-8")) > CAPS[section]:
-                raise MemoryError(
+                raise MemoryEditError(
                     f"{SECTIONS[section]} would exceed {CAPS[section]} bytes; remove or replace something first"
                 )
             entry = {
-                "at": datetime.now(timezone.utc).isoformat(),
+                "at": datetime.now(UTC).isoformat(),
                 "section": section,
                 "op": op,
                 "text": text,
@@ -200,7 +201,7 @@ class CoreMemory:
                 if p is not None and p >= IDENTITY_CONTRADICTION_P:
                     entry["outcome"] = "rolled_back"
                     self._log(entry)
-                    raise MemoryError(
+                    raise MemoryEditError(
                         "identity edit rolled back: it contradicts your anchor identity "
                         f"(P={p:.2f}). You can refine how you express your identity, not reverse it."
                     )
@@ -211,7 +212,7 @@ class CoreMemory:
             self._log(entry)
             return self._sections[section]
 
-    def _check_identity(self, proposed: str) -> Optional[float]:
+    def _check_identity(self, proposed: str) -> float | None:
         if self._identity_check is None or not self.anchor:
             return None
         try:
@@ -226,7 +227,7 @@ class CoreMemory:
 
 
 _DATA_DIR = data_dir()
-_core_memory: Optional[CoreMemory] = None
+_core_memory: CoreMemory | None = None
 
 
 def get_core_memory() -> CoreMemory:

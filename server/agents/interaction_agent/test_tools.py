@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC
+
 import pytest
 
 from server.agents.interaction_agent import tools
-from server.services.models import jev as _jev
 from server.services.execution.directory import AgentDirectory
+from server.services.models import jev as _jev
 
 
 @pytest.fixture
@@ -32,9 +34,9 @@ def directory(tmp_path, monkeypatch):
     from server.services.execution import results
 
     monkeypatch.setattr(results, "get_agent_directory", lambda: d)
-    monkeypatch.setattr(tools, "get_execution_agent_logs", lambda: Logs())
-    monkeypatch.setattr(results, "get_execution_agent_logs", lambda: Logs())
-    monkeypatch.setattr(results, "get_conversation_log", lambda: Convo())
+    monkeypatch.setattr(tools, "get_execution_agent_log_store", Logs)
+    monkeypatch.setattr(results, "get_execution_agent_log_store", Logs)
+    monkeypatch.setattr(results, "get_conversation_log", Convo)
     monkeypatch.setattr(_jev, "available", lambda: False)
     d.fake_logs, d.fake_convo = Logs, Convo
 
@@ -70,9 +72,9 @@ async def test_creates_then_guards_then_forces(directory):
 
 
 async def test_find_agents_includes_archived(directory):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     directory.touch_request("Dentist booking", "book a cleaning with dr park", now=now - timedelta(days=30))
     directory.touch_request("Gym", "plan workouts")
     directory.archive_idle(now, 14)
@@ -87,11 +89,15 @@ async def test_update_memory_tool(monkeypatch, tmp_path):
 
     mem = core_memory.CoreMemory(tmp_path / "m.md")
     monkeypatch.setattr(core_memory, "get_core_memory", lambda: mem)
-    r = await tools.handle_tool_call("update_memory", {"section": "user", "op": "add", "text": "Vegetarian", "reason": "said so"})
+    r = await tools.handle_tool_call(
+        "update_memory", {"section": "user", "op": "add", "text": "Vegetarian", "reason": "said so"}
+    )
     assert r.success and "Vegetarian" in r.payload["content"]
-    r = await tools.handle_tool_call("update_memory", {"section": "user", "op": "remove", "text": "nope", "reason": "x"})
+    r = await tools.handle_tool_call(
+        "update_memory", {"section": "user", "op": "remove", "text": "nope", "reason": "x"}
+    )
     assert not r.success and "not found" in r.payload["error"]
-    names = [s["function"]["name"] for s in tools.get_tool_schemas()]
+    names = [s["function"]["name"] for s in tools.build_tool_schemas()]
     assert "find_agents" in names and "update_memory" in names
 
 
@@ -213,9 +219,9 @@ def _many(directory, n=60):
 
 
 async def test_find_agents_asks_jev_over_archived_too_and_returns_top5(directory, jev_on):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     directory.touch_request("Dentist booking", "book a cleaning with dr park", now=now - timedelta(days=30))
     _many(directory)
     directory.archive_idle(now, 14)
@@ -287,7 +293,7 @@ def test_record_execution_result_ignores_failures(directory):
 
 
 @pytest.mark.parametrize(
-    "sent, shown",
+    ("sent", "shown"),
     [
         ("**tuesday (dec 8)**\n- 12pm: chat", "tuesday (dec 8)\n- 12pm: chat"),
         ("## wednesday\nfree", "wednesday\nfree"),
@@ -325,4 +331,4 @@ async def test_correction_flags_reach_the_batch_manager(directory, monkeypatch):
 
     stopped = await tools.handle_tool_call("stop_agent_work", {"agent_name": "Draft Sam"})
     assert stopped.payload["stopped"] is False  # nothing is running
-    assert "stop_agent_work" in [s["function"]["name"] for s in tools.get_tool_schemas()]
+    assert "stop_agent_work" in [s["function"]["name"] for s in tools.build_tool_schemas()]

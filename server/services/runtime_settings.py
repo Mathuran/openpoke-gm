@@ -15,9 +15,10 @@ import json
 import os
 import tempfile
 import threading
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any
 
 from ..config import data_dir
 
@@ -37,16 +38,13 @@ class RuntimeSettings:
     gmail_backend: str
     watcher_poll_seconds: float
 
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
 
 def settings_path() -> Path:
     # Resolved on each call so OPENPOKE_DATA_DIR changes (tests, benchmarks) are honoured.
     return data_dir() / "settings.json"
 
 
-def _read_stored() -> Dict[str, Any]:
+def _read_stored() -> dict[str, Any]:
     try:
         raw = json.loads(settings_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -54,7 +52,7 @@ def _read_stored() -> Dict[str, Any]:
     return raw if isinstance(raw, dict) else {}
 
 
-def normalize_gmail_backend(value: Any) -> Optional[str]:
+def normalize_gmail_backend(value: Any) -> str | None:
     """``"composio"`` / ``"mock"`` (case and whitespace insensitive), or None when not valid."""
 
     if not isinstance(value, str):
@@ -63,7 +61,7 @@ def normalize_gmail_backend(value: Any) -> Optional[str]:
     return candidate if candidate in GMAIL_BACKENDS else None
 
 
-def normalize_poll_seconds(value: Any) -> Optional[float]:
+def normalize_poll_seconds(value: Any) -> float | None:
     """A finite number of seconds at or above the minimum, or None when not valid."""
 
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -102,7 +100,7 @@ def update_runtime_settings(changes: Mapping[str, Any]) -> RuntimeSettings:
     Raises ``ValueError`` naming the offending key, before anything is written.
     """
 
-    clean: Dict[str, Any] = {}
+    clean: dict[str, Any] = {}
     for key, value in changes.items():
         if key == "gmail_backend":
             backend = normalize_gmail_backend(value)
@@ -125,7 +123,7 @@ def update_runtime_settings(changes: Mapping[str, Any]) -> RuntimeSettings:
         return get_runtime_settings()
 
 
-def _write(payload: Dict[str, Any]) -> None:
+def _write(payload: dict[str, Any]) -> None:
     path = settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=path.parent)

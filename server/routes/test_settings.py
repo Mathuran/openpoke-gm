@@ -9,14 +9,15 @@ import pytest
 
 from server.app import app
 from server.services import runtime_settings as rs
-from server.services.gmail import client, importance_watcher as iw
-from server.services.mocked_gmail import FakeComposio, MockGmail, set_mock_gmail
+from server.services.gmail import client
+from server.services.gmail import important_email_watcher as iw
+from server.services.mock_gmail import MockComposio, MockGmail, set_mock_gmail
 
 SETTINGS_URL = "/api/v1/settings"
 CONSENT_URL = "/api/v1/mock-gmail/oauth/consent"
 
 
-class StubComposio:
+class FakeComposioClient:
     def __init__(self, api_key=None):
         self.api_key = api_key
 
@@ -25,7 +26,7 @@ class StubComposio:
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENPOKE_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("OPENPOKE_GMAIL_BACKEND", raising=False)
-    monkeypatch.setattr(client, "_gmail_import_client", lambda: StubComposio)
+    monkeypatch.setattr(client, "_gmail_import_client", lambda: FakeComposioClient)
     monkeypatch.setattr(client, "_CLIENT", None)
     monkeypatch.setattr(client, "_ACTIVE_USER_IDS", {})
     monkeypatch.setattr(iw, "_DEFAULT_SEEN_PATH", tmp_path / "gmail_seen.json")
@@ -88,7 +89,9 @@ async def test_empty_put_changes_nothing(http):
     ],
 )
 async def test_invalid_put_is_422_and_applies_nothing(http, body):
-    response = await http.put(SETTINGS_URL, json={"gmail_backend": "mock", **body} if "gmail_backend" not in body else body)
+    response = await http.put(
+        SETTINGS_URL, json={"gmail_backend": "mock", **body} if "gmail_backend" not in body else body
+    )
     assert response.status_code == 422
     assert response.json()["ok"] is False
     assert not rs.settings_path().exists()  # a rejected request does not half-apply (the valid backend is not stored)
@@ -96,10 +99,10 @@ async def test_invalid_put_is_422_and_applies_nothing(http, body):
 
 async def test_put_backend_switches_the_live_client(http):
     await http.put(SETTINGS_URL, json={"gmail_backend": "mock"})
-    assert isinstance(client._get_composio_client(), FakeComposio)
+    assert isinstance(client._get_composio_client(), MockComposio)
     assert client.get_active_gmail_user_id() == client.MOCK_DEFAULT_USER_ID
     await http.put(SETTINGS_URL, json={"gmail_backend": "composio"})
-    assert isinstance(client._get_composio_client(), StubComposio)
+    assert isinstance(client._get_composio_client(), FakeComposioClient)
 
 
 async def test_put_same_backend_keeps_the_client(http):
@@ -121,7 +124,7 @@ async def test_put_mock_real_mock_restores_connections(http):
 
 
 async def test_put_new_rate_wakes_the_sleeping_watcher(http, monkeypatch):
-    """The route sets the watcher's wake event (the sleep itself is covered in test_importance_watcher)."""
+    """The route sets the watcher's wake event (the sleep itself is covered in test_important_email_watcher)."""
 
     watcher = iw.get_important_email_watcher()
     polls = []
@@ -173,7 +176,7 @@ async def test_mock_consent_with_composio_backend_does_not_break(http, isolated)
     activated = await http.get(CONSENT_URL, params={"connection_id": pending.id})
     assert activated.status_code == 200 and isolated.user in activated.text
     # and the live (composio) side is untouched by it
-    assert isinstance(client._get_composio_client(), StubComposio)
+    assert isinstance(client._get_composio_client(), FakeComposioClient)
 
 
 async def test_mock_consent_after_switching_to_mock_and_back(http, isolated):
