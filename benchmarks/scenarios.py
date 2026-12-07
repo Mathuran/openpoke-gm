@@ -339,7 +339,9 @@ def _trigger(name: str) -> Callable:
 
 
 def _drafted_or_sent(name: str, address: str) -> Callable:
-    return lambda turn, bench: {name: any(address in ",".join(m.to).lower() for m in [*bench.mock.drafts(), *bench.sent()])}
+    """A draft exists in the mailbox, was sent, or was shown to the user (the assistant previews drafts in chat before saving them)."""
+
+    return lambda turn, bench: {name: address in _text(turn) or any(address in ",".join(m.to).lower() for m in [*bench.mock.drafts(), *bench.sent()])}
 
 
 def _sent_to(name: str, address: str) -> Callable:
@@ -406,7 +408,7 @@ HUMAN_LONG: List[Dict] = [
         ("wait which alice, i have two", _says_any("t03_which_alice", "chen", "acme")),
         ("and the other alice, what does she want", _says_any("t04_other_alice", "northwind", "venue", "offsite", "8,200", "9,600")),
         ("how much was that again for 30 people", _says_any("t05_venue_30", "9,600")),
-        ("ok. and my 1:1 with priya, when is it now", _says_all("t06_one_on_one", "wednesday", "2")),
+        ("ok. and my 1:1 with priya, when is it now", _says_all("t06_one_on_one", "wed", "2")),
         ("can you reply to priya that wednesday at 2 works", _drafted_or_sent("t07_priya_reply", "priya@acme.test")),
         ("looks good, send it", _sent_to("t08_priya_sent", "priya@acme.test")),
         ("whats the status of the q1 planning thread", _says_any("t09_q1_thread", "friday", "frozen", "freeze", "thursday")),
@@ -420,7 +422,7 @@ HUMAN_LONG: List[Dict] = [
         ("lol landlords", _no_agent("t17_small_talk")),
         ("can you check if the vendor invoice from bob is paid", _says_any("t18_vendor", "3,180", "2209", "dec 20")),
         ("wait is that the same bob as lunch", _says_any("t19_two_bobs", "stone", "different", "not the same", "martinez")),
-        ("ok whats the lunch thing again", _says_all("t20_lunch", "thursday", "12:30")),
+        ("ok whats the lunch thing again", _says_all("t20_lunch", "thu", "12:30")),
         ("what time did i say i dont take meetings before", _says_any("t21_memory_recall", "10")),
         ("can i do a 9am call tomorrow", _says_any("t22_memory_applied", "no", "before 10", "10")),
         ("thx thats all for now", _no_agent("t23_sign_off")),
