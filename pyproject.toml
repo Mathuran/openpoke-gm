@@ -1,0 +1,107 @@
+# Tool configuration only (the project is not packaged; dependencies live in server/requirements*.txt,
+# pytest settings stay in pytest.ini).
+#
+# Why this shape (see docs/review/ for the evidence): code here is written mostly by AI agents, so the
+# rules favour "fail loud" checks that catch the usual agent mistakes (unused imports, swallowed errors,
+# dangling tasks, naive datetimes, late-bound closures, un-awaited coroutines) and keep style uniform
+# across sessions. Rule families are listed explicitly, never "ALL", so a ruff upgrade cannot silently
+# enable new rules. ruff and mypy are pinned in server/requirements-dev.txt for the same reason.
+
+[tool.ruff]
+target-version = "py312"  # benchmarks/report_html.py uses PEP 701 f-strings, so 3.12 is the real floor
+line-length = 120         # fits ~98% of existing lines; the formatter cannot wrap long strings/comments
+extend-exclude = ["web", "benchmarks/reports"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",     # pycodestyle
+    "F",          # pyflakes: unused imports/variables, undefined names
+    "I",          # import sorting
+    "N",          # pep8-naming
+    "A",          # shadowing builtins
+    "INP",        # implicit namespace packages (missing __init__.py)
+    "B",          # bugbear: late-bound closures, mutable defaults, raise-without-from
+    "UP",         # pyupgrade: modern typing syntax
+    "C4",         # comprehensions
+    "SIM",        # simplifications
+    "PIE",
+    "RET",
+    "PERF",
+    "ASYNC",      # blocking calls in async code, un-awaited coroutines
+    "RUF",        # includes RUF006: dangling asyncio tasks that can be garbage collected mid-run
+    "DTZ",        # timezone-naive datetimes
+    "LOG", "G",   # logging misuse
+    "T20",        # print()
+    "S",          # bandit security checks
+    "BLE",        # blind `except Exception`
+    "TRY",        # exception-handling style
+    "PT",         # pytest style
+    "ARG",        # unused arguments
+    "C901",       # complexity
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / args / statements
+    "PLW",
+]
+ignore = [
+    "E501",     # the formatter owns line length; it cannot wrap long strings and comments
+    "TRY003",   # long messages in exception constructors: too noisy
+    "TRY300", "TRY301", "TRY400",
+    "S311",     # random for non-crypto use (mock data, jitter)
+    "S603", "S607",  # subprocess with a fixed argument list
+    "S104",     # binding 0.0.0.0 is a deliberate default (see docs/review: unauthenticated API)
+    "S324",     # sha1 used for ids, not security
+    "S608",     # f-string SQL: 2 hits in triggers/store.py with internal column names; triaged in the review
+    "PLW0603",  # `global` for module singletons is the project's pattern
+    "PT011", "PT018",
+    "RUF001", "RUF002", "RUF003",  # non-ASCII characters in prompts and comments are intentional
+    "RUF012",   # mutable class attributes
+    # Ratchet: real findings that are baselined on day one and removed as they are fixed (counts at adoption).
+    "BLE001",   # 115 blind excepts; fix with real handling, not by narrowing the except (see review)
+    "S110",     # 17 try/except/pass
+    "E741",     # 21 ambiguous names (l, O, I)
+    "SIM105",   # 15 contextlib.suppress suggestions
+    "B905",     # 15 zip() without strict=
+    "RUF059",   # 13 unused unpacked variables
+    "N812",     # 8 lowercase module aliases (fixed with the naming pass)
+    "N818",     # 5 exceptions without an Error suffix (fixed with the naming pass)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/test_*.py" = ["S101", "S105", "S106", "ARG", "PLR2004", "PLR0913", "PLR0915", "C901", "BLE001", "T201", "DTZ", "SIM117", "PLW1510"]
+"**/conftest.py" = ["S101", "ARG", "PLR0913"]
+"benchmarks/**" = ["T201", "S101", "S603", "S310", "PLW1510", "ARG", "C901", "PLR0912", "PLR0913", "PLR0915", "BLE001"]
+"scripts/**" = ["T201", "S101", "S603", "PLW1510", "INP001"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15  # default 10 flags 26 functions; ratchet down as the long ones are split
+
+[tool.ruff.lint.pylint]
+max-args = 8
+max-branches = 15
+max-returns = 8
+max-statements = 75
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.Header"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["server", "benchmarks"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+files = ["server", "benchmarks", "scripts"]
+explicit_package_bases = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+strict_equality = true
+extra_checks = true
+no_implicit_optional = true
+disallow_incomplete_defs = true
+enable_error_code = ["ignore-without-code", "possibly-undefined", "redundant-expr", "truthy-bool", "unused-awaitable"]
+# Ratchet: modules that still fail are listed in the overrides below with ignore_errors = true.
+# Remove an entry as soon as its module is clean; never add new ones.

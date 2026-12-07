@@ -3,3 +3,8 @@ pytest>=8.0
 pytest-asyncio>=0.23
 jsonschema>=4.20
 pytest-xdist>=3.5
+# Linters and type checker: pinned so a new release cannot change what the gate flags overnight.
+ruff==0.16.9
+mypy==2.3.1
+types-python-dateutil>=2.9
+types-jsonschema>=4.20

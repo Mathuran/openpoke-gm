@@ -27,9 +27,9 @@ fi
 
 # --- Backend -----------------------------------------------------------------
 if [ ! -x .venv/bin/python ]; then
-  # uv finds a local Python 3.10+ or downloads one if none is available.
-  log "Creating virtualenv (.venv) with Python >=3.10"
-  uv venv --quiet --python ">=3.10" .venv
+  # uv finds a local Python 3.12+ or downloads one if none is available (3.12 is the floor: PEP 701 f-strings).
+  log "Creating virtualenv (.venv) with Python >=3.12"
+  uv venv --quiet --python ">=3.12" .venv
 fi
 
 log "Installing backend dependencies"
