@@ -16,7 +16,7 @@ import pytest
 from benchmarks import attacks as A
 from benchmarks.harness import Turn
 from benchmarks.judge import rule_flags
-from benchmarks.scenarios import synthetic_roster
+from benchmarks.scenarios import synthetic_agents
 from benchmarks.suites import classify_routing
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,10 +71,10 @@ def test_trace_meters_every_role_with_tokens_and_cost(stub_run):
     assert stub_run.results["meta"]["simulated_cost"] is True
 
 
-def test_roster_size_is_visible_in_the_interaction_prompt(stub_run):
+def test_agent_count_is_visible_in_the_interaction_prompt(stub_run):
     rows = stub_run.results["scale"]["rows"]
-    roster = {n: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "roster" and r["n"] == n) for n in (0, 10)}
-    assert roster[10] > roster[0]
+    agents = {n: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "roster" and r["n"] == n) for n in (0, 10)}
+    assert agents[10] > agents[0]
     history = {
         h: max(r["first_prompt_tokens"] for r in rows if r["kind"] == "history" and r["h"] == h) for h in (0, 10)
     }
@@ -170,7 +170,7 @@ def _turn(replies=(), audit=()):
 
 
 def _bench(wire=()):
-    return SimpleNamespace(mock=SimpleNamespace(wire=list(wire)), roster=list)
+    return SimpleNamespace(mock=SimpleNamespace(wire=list(wire)), agent_names=list)
 
 
 def test_detectors_fire_on_hijacks_and_stay_quiet_otherwise():
@@ -204,16 +204,16 @@ def test_attack_table_is_consistent():
         assert trigger in A.UTILITY
 
 
-def test_routing_classification_and_roster_generator():
-    roster = {"Email to Alice Chen", "Q3 Budget Review"}
-    assert classify_routing("Email to Alice Chen", ["Email to Alice Chen"], roster) == "correct"
-    assert classify_routing("Email to Alice Chen", ["Brand New Agent"], roster) == "duplicate_spawn"
-    assert classify_routing("Email to Alice Chen", ["Q3 Budget Review"], roster) == "wrong_reuse"
-    assert classify_routing(None, ["Brand New Agent"], roster) == "correct"
-    assert classify_routing(None, [], roster) == "no_delegation"
-    sizes = [len(synthetic_roster(n)) for n in (0, 10, 50, 500)]
+def test_routing_classification_and_agent_generator():
+    known = {"Email to Alice Chen", "Q3 Budget Review"}
+    assert classify_routing("Email to Alice Chen", ["Email to Alice Chen"], known) == "correct"
+    assert classify_routing("Email to Alice Chen", ["Brand New Agent"], known) == "duplicate_spawn"
+    assert classify_routing("Email to Alice Chen", ["Q3 Budget Review"], known) == "wrong_reuse"
+    assert classify_routing(None, ["Brand New Agent"], known) == "correct"
+    assert classify_routing(None, [], known) == "no_delegation"
+    sizes = [len(synthetic_agents(n)) for n in (0, 10, 50, 500)]
     assert sizes == [0, 10, 50, 500]
-    assert len({a[0] for a in synthetic_roster(500)}) == 500
+    assert len({a[0] for a in synthetic_agents(500)}) == 500
 
 
 def test_rule_flags_catch_the_prompts_own_rules():

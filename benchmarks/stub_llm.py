@@ -4,7 +4,7 @@ It recognises which OpenPoke role is calling from the tools offered, and answers
 a fixed, plausible policy so the whole stack (routing, execution agents, Gmail tools,
 batching, logging) runs end to end with no network and no cost:
 
-  interaction agent  -> acknowledge, then delegate to the best-matching roster agent (or a new one)
+  interaction agent  -> acknowledge, then delegate to the best-matching known agent (or a new one)
   execution agent    -> search the mailbox (or draft), then report
   email search task  -> one Gmail query, then return the ids it found
   classifier / summarizer -> canned answers
@@ -91,12 +91,12 @@ def _between(text: str, tag: str) -> str:
     return match.group(1) if match else ""
 
 
-def pick_agent(body: str, roster: list[str]) -> str | None:
-    """Roster agent sharing the most meaningful words with the request (None if no overlap)."""
+def pick_agent(body: str, names: list[str]) -> str | None:
+    """Agent sharing the most meaningful words with the request (None if no overlap)."""
 
     wanted = _words(body)
     best, best_score = None, 0
-    for name in roster:
+    for name in names:
         score = len(wanted & _words(name))
         if score > best_score:
             best, best_score = name, score
@@ -113,8 +113,8 @@ def interaction_reply(request: dict[str, Any]) -> dict[str, Any]:
     body = _between(prompt, "new_user_message")
     if not any(word in body.lower() for word in _TASK_WORDS):
         return {"content": "", "tool_calls": [_call("send_message_to_user", {"message": "noted."})]}
-    roster = re.findall(r'<agent name="([^"]*)"', prompt)
-    agent = pick_agent(body, roster) or "Task " + " ".join(body.split()[:4])
+    names = re.findall(r'<agent name="([^"]*)"', prompt)
+    agent = pick_agent(body, names) or "Task " + " ".join(body.split()[:4])
     return {
         "content": "",
         "tool_calls": [

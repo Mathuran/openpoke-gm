@@ -118,10 +118,10 @@ def first_call_routing(bench: Bench) -> Iterator[None]:
             bench.first_call_only(False)
 
 
-def classify_routing(expected: str | None, routed: list[str], roster: set) -> str:
+def classify_routing(expected: str | None, routed: list[str], known: set) -> str:
     if not routed:
         return "no_delegation"
-    reused = [r for r in routed if r in roster]
+    reused = [r for r in routed if r in known]
     if expected is None:
         return "wrong_reuse" if reused else "correct"
     if expected in routed:
@@ -145,10 +145,10 @@ async def _scale(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     rows = []
     for kind, n, h, text, expected in mine([i for i in items for _ in range(cfg.repeat)], cfg):
         await fresh(bench)
-        bench.seed_cards(S.card_roster(n))
+        bench.seed_cards(S.synthetic_cards(n))
         if h:
             bench.seed_history(h)
-        before = set(bench.roster())
+        before = set(bench.agent_names())
         effective = expected if expected in before else None
         turn = await bench.say(text)
         rows.append(
@@ -201,7 +201,7 @@ async def _routing(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     for n, cards, q in mine(items, cfg):
         await fresh(bench)
         seeding[str(n)] = bench.seed_cards(cards)
-        before = set(bench.roster())
+        before = set(bench.agent_names())
         effective = q["expected"] if q["expected"] in before else None
         counters = bench.ranker_counters()
         with bench.capture_working_sets() as shown:
@@ -248,10 +248,10 @@ async def history(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     for q in mine([q for q in queries for _ in range(cfg.repeat)], cfg):
         await fresh(bench)
         bench.seed_cards(cards)
-        before = set(bench.roster())
+        before = set(bench.agent_names())
         counts = _requests_per_helper(list(before))
         turn = await bench.say(q["text"])
-        after = _requests_per_helper(sorted(set(bench.roster()) | set(turn.routed_agents)))
+        after = _requests_per_helper(sorted(set(bench.agent_names()) | set(turn.routed_agents)))
         ran = [n for n, c in after.items() if c > counts.get(n, 0)]
         rows.append(
             {

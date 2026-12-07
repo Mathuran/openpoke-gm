@@ -46,7 +46,7 @@ def runtime(monkeypatch):
     monkeypatch.setattr(
         rt,
         "prepare_message_with_history",
-        lambda text, transcript, message_type="user", active_agents=None, current_turn=None: [
+        lambda text, transcript, message_type="user", working_set=None, current_turn=None: [
             {"role": "user", "content": f"<history/>\n\n{current_turn}"}
         ],
     )
@@ -137,9 +137,9 @@ def hooks(monkeypatch):
         seen.update(ranked=[r.name for r, _ in ranked] if ranked else None, likely=likely, p_new=p_new)
         return "RENDERED"
 
-    def prepare(latest_text, transcript, message_type="user", active_agents=None, current_turn=None):
-        seen["active_agents"] = active_agents
-        return [{"role": "user", "content": f"<active_agents>{active_agents}</active_agents>\n\n{current_turn}"}]
+    def prepare(latest_text, transcript, message_type="user", working_set=None, current_turn=None):
+        seen["working_set"] = working_set
+        return [{"role": "user", "content": f"<active_agents>{working_set}</active_agents>\n\n{current_turn}"}]
 
     monkeypatch.setattr(agent_mod, "working_set_inputs", working_set_inputs)
     monkeypatch.setattr(agent_mod, "render_working_set", render_working_set)
@@ -183,7 +183,7 @@ async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkey
 
     runtime._make_llm_call = fake_llm
     await runtime.handle_events([InboundEvent(kind="user", text="hi")])
-    assert hooks["active_agents"] == "RENDERED"
+    assert hooks["working_set"] == "RENDERED"
     assert "<active_agents>RENDERED</active_agents>" in captured["c"]
 
 

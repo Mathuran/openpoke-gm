@@ -139,7 +139,7 @@ class InteractionAgentRuntime:
                 working_set = None
             # working_set None: agent.py ranks without Jev.
             messages = prepare_message_with_history(
-                "", transcript_before, active_agents=working_set, current_turn=grouped
+                "", transcript_before, working_set=working_set, current_turn=grouped
             )
 
             from ...services.conversation.event_queue import drain_user_events

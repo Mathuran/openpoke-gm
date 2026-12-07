@@ -48,12 +48,12 @@ def prepare_message_with_history(
     latest_text: str,
     transcript: str,
     message_type: str = "user",
-    active_agents: str | None = None,
+    working_set: str | None = None,
     current_turn: str | None = None,
 ) -> list[dict[str, str]]:
-    """Compose a message that bundles history, roster, and the latest turn.
+    """Compose a message that bundles history, the working set, and the latest turn.
 
-    ``active_agents``, when given, is used verbatim inside ``<active_agents>``
+    ``working_set``, when given, is used verbatim inside ``<active_agents>``
     (the async Jev path renders it itself). ``current_turn``, when given, is the
     already-tagged blocks of a grouped turn and replaces the single tag built from
     ``latest_text`` and ``message_type``.
@@ -61,8 +61,8 @@ def prepare_message_with_history(
     sections: list[str] = []
 
     sections.append(_render_conversation_history(transcript))
-    roster = active_agents if active_agents is not None else _render_active_agents(latest_text)
-    sections.append(f"<active_agents>\n{roster}\n</active_agents>")
+    block = working_set if working_set is not None else _current_working_set(latest_text)
+    sections.append(f"<active_agents>\n{block}\n</active_agents>")
     sections.append(current_turn if current_turn is not None else _render_current_turn(latest_text, message_type))
 
     content = "\n\n".join(sections)
@@ -78,7 +78,7 @@ def _render_conversation_history(transcript: str) -> str:
 
 
 # Render the per-turn working set: pinned agents plus the top-ranked ones
-def _render_active_agents(latest_text: str = "") -> str:
+def _current_working_set(latest_text: str = "") -> str:
     active, query, now, pinned = working_set_inputs(latest_text)
     if not active:
         return "None"

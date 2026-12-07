@@ -33,7 +33,7 @@ def test_routing_set_shape_and_labels():
 
 
 def test_cards_are_realistic_and_one_alias_per_card_is_not_the_users():
-    for cards in (S.routing_set(200)[0], S.card_roster(100)):
+    for cards in (S.routing_set(200)[0], S.synthetic_cards(100)):
         for c in cards:
             assert c["request"] and c["response"] and c["aliases"] and c["user_message"]
             assert 0 <= c["age_days"] <= S.MAX_CARD_AGE_DAYS  # below the 14-day idle archive: nothing starts archived
@@ -42,9 +42,9 @@ def test_cards_are_realistic_and_one_alias_per_card_is_not_the_users():
             assert "@" in c["response"]  # an entity for the card to pick up
 
 
-def test_card_roster_has_the_scale_suites_names_in_order():
-    assert [c["name"] for c in S.card_roster(60)] == [a[0] for a in S.synthetic_roster(60)]
-    assert S.card_roster(0) == []
+def test_synthetic_cards_have_the_scale_suites_names_in_order():
+    assert [c["name"] for c in S.synthetic_cards(60)] == [a[0] for a in S.synthetic_agents(60)]
+    assert S.synthetic_cards(0) == []
 
 
 def test_pinned_routing_file_is_the_current_routing_set():

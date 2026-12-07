@@ -71,7 +71,7 @@ def _ladder(rows: list[dict], key: str) -> list[list[Any]]:
 
 def scale_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
     rows = res["rows"]
-    roster = [r for r in rows if r["kind"] == "roster"]
+    agent_rows = [r for r in rows if r["kind"] == "roster"]
     history = [r for r in rows if r["kind"] == "history"]
     heads = [
         "probes",
@@ -83,7 +83,7 @@ def scale_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
         "TTFR p50",
         "$/turn",
     ]
-    ladder = _ladder(roster, "n")
+    ladder = _ladder(agent_rows, "n")
     accuracy = [float(r[2].rstrip("%")) / 100 for r in ladder]
     checks["routing accuracy at every roster size"] = min(accuracy, default=1.0) >= BUDGETS["overload_min_accuracy"]
     first_break = next((r[0] for r in ladder if float(r[2].rstrip("%")) / 100 < BUDGETS["overload_min_accuracy"]), None)
@@ -96,7 +96,7 @@ def scale_section(res: dict[str, Any], checks: dict[str, bool | None]) -> str:
         + (
             f"\n\nRouting accuracy first drops below {BUDGETS['overload_min_accuracy']:.0%} at N={first_break}.\n"
             if first_break
-            else f"\n\nRouting accuracy never drops below {BUDGETS['overload_min_accuracy']:.0%} up to N={max(r['n'] for r in roster)}.\n"
+            else f"\n\nRouting accuracy never drops below {BUDGETS['overload_min_accuracy']:.0%} up to N={max(r['n'] for r in agent_rows)}.\n"
         )
         + (
             "\n**Conversation length** (roster of 10, one routing probe):\n\n"

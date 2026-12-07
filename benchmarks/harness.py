@@ -288,7 +288,7 @@ class Bench:
             )
 
     async def reset(self) -> None:
-        """Clean slate: conversation, roster, agent logs, triggers and the mailbox."""
+        """Clean slate: conversation, agent directory, agent logs, triggers and the mailbox."""
 
         await self.http.delete("/api/v1/chat/history")
         self.mock.reset()
@@ -312,7 +312,7 @@ class Bench:
         else:
             self.mock.seed_demo()
 
-    def seed_roster(self, agents: list[tuple[str, str, str]]) -> None:
+    def seed_agents(self, agents: list[tuple[str, str, str]]) -> None:
         """Pre-existing execution agents: (name, an earlier request, its earlier response)."""
 
         add_agent, _ = _agent_names_api()
@@ -364,15 +364,15 @@ class Bench:
 
     @contextlib.contextmanager
     def capture_working_sets(self) -> Iterator[list[str]]:
-        """Collect the roster block (the ``<active_agents>`` text) the interaction agent is shown on each turn, so a
+        """Collect the working set block (the ``<active_agents>`` text) the interaction agent is shown on each turn, so a
         routing miss can be split into "the ranker never showed the agent" and "the interaction agent ignored it". Yields a list
         that grows by one entry per turn; stays empty on a version without the ranked working set (the baseline)."""
 
-        from server.agents.interaction_agent import runtime
-
         seen: list[str] = []
-        original = getattr(runtime, "render_jev_working_set", None)
-        if original is None:
+        try:
+            runtime = compat.load("server.agents.interaction_agent.runtime")
+            original = compat.load("server.agents.interaction_agent.runtime:render_jev_working_set")
+        except ImportError:  # the baseline has no ranked working set
             yield seen
             return
 
@@ -399,7 +399,7 @@ class Bench:
             return {}
         return {**{f"rank_{k}": v for k, v in ranker.stats.items()}, **{f"jev_{k}": v for k, v in jev.stats.items()}}
 
-    def roster(self) -> list[str]:
+    def agent_names(self) -> list[str]:
         return _agent_names_api()[1]()
 
     def sent(self) -> list:

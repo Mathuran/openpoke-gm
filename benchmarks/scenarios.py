@@ -71,7 +71,7 @@ _TEMPLATES = [
 ]
 
 
-def synthetic_roster(n: int, seed: int = 7) -> list[tuple[str, str, str]]:
+def synthetic_agents(n: int, seed: int = 7) -> list[tuple[str, str, str]]:
     """Exactly `n` agents: the targets, then decoys (n >= 10), then generated filler."""
 
     if n <= 0:
@@ -145,11 +145,11 @@ def make_card(
     }
 
 
-def card_roster(n: int, seed: int = 7) -> list[dict]:
-    """``synthetic_roster(n)`` as realistic cards, for the scale suite (same names, same order)."""
+def synthetic_cards(n: int, seed: int = 7) -> list[dict]:
+    """``synthetic_agents(n)`` as realistic cards, for the scale suite (same names, same order)."""
 
     cards = []
-    for i, (name, request, response) in enumerate(synthetic_roster(n, seed)):
+    for i, (name, request, response) in enumerate(synthetic_agents(n, seed)):
         if name in TARGET_EXTRAS:
             aliases, email, said = TARGET_EXTRAS[name]
             card = make_card(name, request, response, aliases, said, email, age_days=i % 5)
@@ -205,7 +205,7 @@ def routing_set(n: int, path: str | None = None) -> tuple[list[dict], list[dict]
     from benchmarks import ranker_bench as rb
 
     blind = rb.load_paraphrases()
-    records, queries = rb.build_roster(n)
+    records, queries = rb.build_directory(n)
     cards = []
     for rec in records:
         word, person, city = rec.name.split(" ")
@@ -232,7 +232,7 @@ def routing_set(n: int, path: str | None = None) -> tuple[list[dict], list[dict]
     ]
     if blind:
         try:  # the fixture covers the ranker bench's sizes (50/200/1000); another size has tasks it never saw
-            _, blind_queries = rb.build_roster(n, paraphrases=blind["paraphrases"])
+            _, blind_queries = rb.build_directory(n, paraphrases=blind["paraphrases"])
         except ValueError:
             blind_queries = []
         out += [

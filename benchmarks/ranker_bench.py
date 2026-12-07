@@ -115,7 +115,7 @@ def task_key(t: int, p: int, c: int) -> str:
     return f"{TOPICS[t][0]}|{PEOPLE[p]}|{CITIES[c]}"
 
 
-def build_roster(
+def build_directory(
     n: int, seed: int = 11, paraphrases: dict[str, str] | None = None
 ) -> tuple[list[AgentRecord], list[dict]]:
     """n cards plus 80 labelled queries: 30 exact, 30 paraphrase, 20 NEW (10 unrelated, 10 near-miss).
@@ -202,7 +202,7 @@ def paraphrase_targets(sizes=SIZES) -> list[dict[str, str]]:
     """
     keys = set()
     for n in sizes:
-        keys.update(q["key"] for q in build_roster(n)[1] if q["kind"] == "paraphrase")
+        keys.update(q["key"] for q in build_directory(n)[1] if q["kind"] == "paraphrase")
     out = []
     for key in sorted(keys):
         topic, person, city = key.split("|")
@@ -296,7 +296,7 @@ def run(blind: dict | None = None) -> dict[int, dict]:
     the blind texts, and the same-author results on the same tasks are kept for a paired comparison."""
     out: dict[int, dict] = {}
     for n in SIZES:
-        records, queries = build_roster(n, paraphrases=blind["paraphrases"] if blind else None)
+        records, queries = build_directory(n, paraphrases=blind["paraphrases"] if blind else None)
         old, new = prompt_tokens(records)
         plain = strip_aliases(records)
         out[n] = {
@@ -307,7 +307,7 @@ def run(blind: dict | None = None) -> dict[int, dict]:
             "blind_texts": blind["paraphrases"] if blind else None,
         }
         if blind:
-            _, same = build_roster(n)
+            _, same = build_directory(n)
             out[n]["same_author"] = {
                 "bm25": evaluate(plain, same)["hits"],
                 "bm25+aliases": evaluate(records, same)["hits"],
@@ -636,8 +636,8 @@ def run_jev(blind: dict | None, max_usd: float) -> dict:
     original_min = ranker.JEV_SKIP_MIN_SCORE
     with meter.attach():
         for n in SIZES:
-            records, queries = build_roster(n, paraphrases=blind["paraphrases"] if blind else None)
-            same_para = [q for q in build_roster(n)[1] if q["kind"] == "paraphrase"] if blind else []
+            records, queries = build_directory(n, paraphrases=blind["paraphrases"] if blind else None)
+            same_para = [q for q in build_directory(n)[1] if q["kind"] == "paraphrase"] if blind else []
             entry: dict = {}
             for name, min_score in (("jev", original_min), ("jev_no_skip", float("inf"))):
                 ranker.JEV_SKIP_MIN_SCORE = min_score  # inf: bm25_decisive is never true, so Jev answers every query
@@ -696,11 +696,11 @@ def jev_markdown(results: dict[int, dict], data: dict) -> str:
     amb = []
     for n_key in data["sizes"]:
         n = int(n_key)
-        records, queries = build_roster(n, paraphrases=_blind_texts(results, n))
+        records, queries = build_directory(n, paraphrases=_blind_texts(results, n))
         amb.append(
             f"N={n}: {ambiguous_count(records, queries)} of 60"
             + (
-                f" ({ambiguous_count(records, build_roster(n)[1])} with the same-author paraphrases)"
+                f" ({ambiguous_count(records, build_directory(n)[1])} with the same-author paraphrases)"
                 if _blind_texts(results, n)
                 else ""
             )
@@ -719,7 +719,7 @@ def jev_markdown(results: dict[int, dict], data: dict) -> str:
     paired, reliab, hints = [], [], []
     for n_key, entry in data["sizes"].items():
         n = int(n_key)
-        records, queries = build_roster(n, paraphrases=_blind_texts(results, n))
+        records, queries = build_directory(n, paraphrases=_blind_texts(results, n))
         base = stage1_hits(records, queries)
         rows = [("bm25+aliases", base, None)] + [
             (label, jev_hits(entry[key]), entry[key])
@@ -840,7 +840,7 @@ def check_jev_matches(results: dict[int, dict], data: dict) -> None:
     """Saved Jev results must be for the query set that is being rendered, or the pairing is meaningless."""
     for n_key, entry in data["sizes"].items():
         n = int(n_key)
-        _, queries = build_roster(n, paraphrases=_blind_texts(results, n))
+        _, queries = build_directory(n, paraphrases=_blind_texts(results, n))
         saved = [q["text"] for q in entry["jev"]["queries"]]
         if saved != [q["text"] for q in queries]:
             raise SystemExit(

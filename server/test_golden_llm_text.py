@@ -190,13 +190,13 @@ async def collect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         "interaction.event_blocks": interaction_runtime.render_event_blocks(events),
         "interaction.working_set": working_set,
         "interaction.message_user_turn": interaction_agent.prepare_message_with_history(
-            "email Sam", transcript, "user", active_agents=working_set
+            "email Sam", transcript, "user", working_set=working_set
         ),
         "interaction.message_agent_turn": interaction_agent.prepare_message_with_history(
-            "[SUCCESS] Email Sam: sent", transcript, "agent", active_agents="None"
+            "[SUCCESS] Email Sam: sent", transcript, "agent", working_set="None"
         ),
         "interaction.message_grouped_turn": interaction_agent.prepare_message_with_history(
-            "", transcript, active_agents="None", current_turn=interaction_runtime.render_event_blocks(events)
+            "", transcript, working_set="None", current_turn=interaction_runtime.render_event_blocks(events)
         ),
         "interaction.core_memory": memory.render(),
         "conversation_log.transcript": transcript,

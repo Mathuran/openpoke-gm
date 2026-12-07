@@ -55,10 +55,18 @@ class Rule:
     canonical: str
     exts: frozenset[str] | None = None  # None = every text file
     paths: tuple[str, ...] = ()  # only files under these prefixes (empty = everywhere)
+    skip: tuple[str, ...] = ()  # files under these prefixes are exempt from this rule (legacy migration code)
 
 
-def rule(rule_id: str, pattern: str, canonical: str, exts: set[str] | None = None, paths: tuple[str, ...] = ()) -> Rule:
-    return Rule(rule_id, re.compile(pattern), canonical, frozenset(exts) if exts else None, paths)
+def rule(
+    rule_id: str,
+    pattern: str,
+    canonical: str,
+    exts: set[str] | None = None,
+    paths: tuple[str, ...] = (),
+    skip: tuple[str, ...] = (),
+) -> Rule:
+    return Rule(rule_id, re.compile(pattern), canonical, frozenset(exts) if exts else None, paths, skip)
 
 
 RULES = [
@@ -79,6 +87,7 @@ RULES = [
         "V6",
         r"\b[Rr]oster\b|\bAgentRoster\b|\bget_agent_roster\b|\bactive_agents\b|\bseed_roster\b",
         "agent directory / working set",
+        skip=("server/services/execution/directory.py", "server/services/execution/test_directory.py"),  # roster.json
     ),
     rule("V8", r"\bjournal\b", "conversation log / working memory"),
     rule("V9", r"\bnext_trigger\b", "next_fire_at"),
@@ -136,7 +145,11 @@ def scan() -> tuple[Counter[tuple[str, str]], list[tuple[str, str, str]]]:
             allowed = ALLOW.search(line)
             allowed_ids = set(re.findall(r"V\d+", allowed.group(1))) if allowed else set()
             for r in RULES:
-                if (r.exts and path.suffix not in r.exts) or (r.paths and not name.startswith(r.paths)):
+                if (
+                    (r.exts and path.suffix not in r.exts)
+                    or (r.paths and not name.startswith(r.paths))
+                    or name.startswith(r.skip)
+                ):
                     continue
                 if r.id not in allowed_ids and r.pattern.search(line):
                     counts[(r.id, name)] += 1
