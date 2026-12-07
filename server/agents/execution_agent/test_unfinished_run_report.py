@@ -61,7 +61,9 @@ class Env:
                 raise step
             return step
 
-        def fake_composio(tool_name: str, user_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        def record_composio_call(
+            tool_name: str, user_id: str, arguments: dict[str, Any] | None = None
+        ) -> dict[str, Any]:
             if env.send_delay_s:
                 time.sleep(env.send_delay_s)  # runs in a worker thread, which a timeout cannot stop
             env.sent.append(tool_name)
@@ -76,7 +78,7 @@ class Env:
             env.queued.append(event.text)
 
         monkeypatch.setattr(rt, "request_chat_completion", fake_llm)
-        monkeypatch.setattr(gmail_tools, "execute_gmail_tool", fake_composio)
+        monkeypatch.setattr(gmail_tools, "execute_gmail_tool", record_composio_call)
         monkeypatch.setattr(gmail_tools, "get_active_gmail_user_id", lambda: "user")
         monkeypatch.setattr(bm, "ExecutionAgentRuntime", SpyRuntime)
         monkeypatch.setattr(event_queue, "submit", submit)
