@@ -9,11 +9,17 @@ Stub model: a talker turn makes two LLM calls, `send_message_to_user` and then a
 the fewest calls a reply needs, so LLM calls here are a lower bound (real models add `wait` calls).
 
     cd <tree> && python burst_driver.py --agents 10 --gap 0.1 [--shared-batch] [--legacy-dispatch]
+    cd <tree> && python burst_driver.py --agents 10 --arrivals lognormal --llm-latency 2.5 [--user-at 8]
 
 Prints one JSON object. Which code path runs is detected from the tree:
 - tree has `server/services/conversation/inbox.py`: results go through the inbox (new), unless
   `--legacy-dispatch` puts the original `create_task` dispatch back on the new tree (a model of the old path);
 - otherwise the tree is the original code and its own dispatch runs.
+
+Arrivals: `--arrivals gap` finishes agent i at 0.05 + i * gap seconds (a synthetic best case: results far closer together than any
+real agents). `--arrivals lognormal` draws each agent's run time from a log-normal (median `--median` s, spread `--sigma`, seeded),
+which is what LLM-bound agents look like, and pairs with `--llm-latency 2.5` (a real model's seconds per call).
+`--user-at S` (new tree only) sends a user message S seconds in and reports how long it waited before the talker took it.
 """
 
 from __future__ import annotations
@@ -22,7 +28,9 @@ import argparse
 import asyncio
 import contextlib
 import json
+import math
 import os
+import random
 import sys
 import tempfile
 import time
@@ -32,7 +40,8 @@ from unittest import mock
 LLM_LATENCY = 0.3
 
 
-async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: float) -> dict:
+async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: float, arrivals: str = "gap", seed: int = 0,
+              median: float = 6.0, sigma: float = 0.6, user_at: float = 0.0) -> dict:
     os.environ.setdefault("OPENPOKE_DATA_DIR", tempfile.mkdtemp(prefix="burst-"))
     os.environ["OPENPOKE_JEV"] = "off"
     sys.path.insert(0, os.getcwd())
@@ -52,12 +61,17 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
     state = {"turns": 0, "llm_calls": 0, "active": 0, "peak": 0}
     result_at, turn_start, reply_at = [], [], []
 
-    class FakeExec:  # agent i finishes at 0.05 + i * gap seconds
+    rng = random.Random(seed)
+    # lognormal: how long each agent runs (LLM-bound work: most finish in seconds, a few take much longer); gap: a synthetic best case
+    durations = [max(0.2, rng.lognormvariate(math.log(median), sigma)) for _ in range(agents)]
+
+    class FakeExec:  # gap mode: agent i finishes at 0.05 + i * gap seconds; lognormal mode: after its own drawn run time
         def __init__(self, agent_name: str) -> None:
             self.agent_name = agent_name
 
         async def execute(self, instructions: str) -> ExecutionResult:
-            await asyncio.sleep(0.05 + int(self.agent_name.split("-")[1]) * gap)
+            i = int(self.agent_name.split("-")[1])
+            await asyncio.sleep(0.05 + i * gap if arrivals == "gap" else durations[i])
             result_at.append(now())
             return ExecutionResult(agent_name=self.agent_name, success=True, response="done")
 
@@ -69,6 +83,16 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
         reply_at.append(now())
         call = {"id": "c1", "type": "function", "function": {"name": "send_message_to_user", "arguments": json.dumps({"message": "all done"})}}
         return {"choices": [{"message": {"content": "", "tool_calls": [call]}}]}
+
+    user = {"sent": None, "picked_up": None}
+
+    async def send_user_message() -> None:
+        await asyncio.sleep(user_at)
+        user["sent"] = time.monotonic()
+        await inbox_mod.submit(inbox_mod.InboundEvent(kind="user", text="hey, any news?"))
+        while any(e.kind == "user" for e in inbox_mod.get_inbox().pending()):  # taken by a new turn or by the running turn's steering
+            await asyncio.sleep(0.01)
+        user["picked_up"] = time.monotonic()
 
     async def count_turn(coro):
         state["turns"] += 1
@@ -117,12 +141,15 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
             jobs = [manager.execute_agent(n, "go") for n in names]
         else:  # each result is its own batch, the way every trigger run and every later agent finishes
             jobs = [new_manager().execute_agent(n, "go") for n in names]
+        user_task = asyncio.get_running_loop().create_task(send_user_message()) if (user_at and new_path) else None
         await asyncio.gather(*jobs)
         # Let everything drain: settle window (new path) plus the slowest possible chain of turns.
         await asyncio.sleep((1.5 if new_path else 0) + llm_latency * 3)
         if tasks:
             await asyncio.gather(*tasks)
-        for _ in range(100):  # the inbox consumer may still be mid-turn
+        if user_task is not None:
+            await user_task
+        for _ in range(int((llm_latency * 2 * agents + 5) / 0.05)):  # the inbox consumer may still be mid-turn: up to one turn per result
             if state["active"] == 0 and (inbox_mod is None or legacy or not inbox_mod.get_inbox().pending()):
                 break
             await asyncio.sleep(0.05)
@@ -138,6 +165,8 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
         "first_result_s": min(result_at), "last_result_s": max(result_at),
         "first_reply_s": min(reply_at) if reply_at else None, "last_reply_s": max(reply_at) if reply_at else None,
         "first_turn_start_s": min(turn_start) if turn_start else None,
+        "arrivals": arrivals, "llm_latency": llm_latency,
+        "user_wait_s": round(user["picked_up"] - user["sent"], 3) if user["picked_up"] else None,
     }
 
 
@@ -148,13 +177,18 @@ def main() -> None:
     ap.add_argument("--shared-batch", action="store_true", help="one batch manager for all agents (agents spawned by one talker turn)")
     ap.add_argument("--legacy-dispatch", action="store_true")
     ap.add_argument("--llm-latency", type=float, default=LLM_LATENCY)
+    ap.add_argument("--arrivals", choices=["gap", "lognormal"], default="gap")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--median", type=float, default=6.0, help="lognormal arrivals: median agent run time, seconds")
+    ap.add_argument("--sigma", type=float, default=0.6, help="lognormal arrivals: spread")
+    ap.add_argument("--user-at", type=float, default=0.0, help="new tree only: a user message this many seconds in")
     a = ap.parse_args()
     # Keep stdout clean: the app's logger prints to it.
     import logging
 
     logging.disable(logging.CRITICAL)
     with contextlib.redirect_stdout(sys.stderr):
-        out = asyncio.run(run(a.agents, a.gap, a.shared_batch, a.legacy_dispatch, a.llm_latency))
+        out = asyncio.run(run(a.agents, a.gap, a.shared_batch, a.legacy_dispatch, a.llm_latency, a.arrivals, a.seed, a.median, a.sigma, a.user_at))
     print(json.dumps(out))
 
 

@@ -28,9 +28,9 @@ from typing import Any, Dict, List, Optional
 
 from benchmarks.harness import configure_env
 
-ALL_SUITES = ["scale", "personality", "workload", "injection"]  # `routing` (live routing at one roster size, realistic cards) and `sycophancy` are run on request
+ALL_SUITES = ["scale", "personality", "workload", "injection"]  # `routing` (live routing at one roster size, realistic cards), `history` (detail only in a helper's history), `sycophancy` and `human` (typing while it works, long sessions) are run on request
 # Repetitions per suite when --repeat is not given: p95 needs workload reps; personality and injection are noisy but have many items.
-DEFAULT_REPEAT = {"scale": 3, "routing": 1, "history": 1, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2}
+DEFAULT_REPEAT = {"scale": 3, "routing": 1, "history": 1, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2, "human": 1}
 BASELINE_COMMIT = "bb05877"  # last commit before any benchmark hooks were added under server/
 CHEAP_MODEL = "anthropic/claude-haiku-5.5"  # same family as prod, ~20x cheaper; `calibrate` checks it holds up
 CALIBRATION_CANDIDATES = [CHEAP_MODEL, "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash", "qwen/qwen3.7-flash", "google/gemini-2.5-flash-lite"]
@@ -59,6 +59,12 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     p.add_argument("--history", default="0,50,99", help="scale suite: conversation lengths (messages)")
     p.add_argument("--routing-sizes", default="200", help="routing suite: roster sizes (110 labelled queries each)")
     p.add_argument("--routing-file", help="routing suite: run a pinned routing set (python -m benchmarks.scenarios dump-routing N OUT.json), e.g. on the baseline")
+    p.add_argument("--pace", choices=["human", "instant"], help="simulated user: human = reads, thinks and types like a person before each follow-up message; instant = sends at once "
+                   "(default: human for paid profiles, instant for stub)")
+    p.add_argument("--human-profile", choices=["phone", "desktop"], default="phone", help="typing speed of the simulated user (about 36 or 52 words per minute)")
+    p.add_argument("--pace-scale", type=float, default=1.0, help="multiply every human gap by this (1 = real time; the tests use a small value)")
+    p.add_argument("--seed", type=int, default=0, help="seed for the simulated user's gaps (each shard adds its index)")
+    p.add_argument("--inbox", choices=["demo", "busy"], default="demo", help="mailbox for personality, workload and sycophancy: the 8-message demo or the ~65-message busy one (the human suite always uses busy)")
     p.add_argument("--msgs-per-day", type=int, default=50, help="assumed usage for the $/user/month projection")
     p.add_argument("--out", default=str(Path(__file__).parent / "results"))
     p.add_argument("-v", "--verbose", action="store_true", help="show OpenPoke's own logs")
@@ -112,6 +118,7 @@ async def execute(args: argparse.Namespace) -> int:
     os.environ["OPENPOKE_LLM_TRACE"] = str(out / "traces.jsonl")
 
     from benchmarks.harness import Bench
+    from benchmarks.human import HumanPacer
     from benchmarks.suites import SUITES, Cfg
 
     judge_model = args.judge_model or (PROD_MODEL if args.profile != "stub" else "stub")
@@ -119,9 +126,11 @@ async def execute(args: argparse.Namespace) -> int:
     cfg = Cfg(sizes=tuple(int(x) for x in args.sizes.split(",")), history=tuple(int(x) for x in args.history.split(",") if x),
               routing_sizes=tuple(int(x) for x in args.routing_sizes.split(",") if x), routing_file=args.routing_file,
               judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total), cross_check_pct=args.cross_check_pct,
-              tasks=tuple(args.tasks.split(",")) if args.tasks else None)
+              tasks=tuple(args.tasks.split(",")) if args.tasks else None, inbox=args.inbox)
+    pace = args.pace or ("instant" if args.profile == "stub" else "human")
+    pacer = HumanPacer(args.human_profile, seed=args.seed + index, scale=args.pace_scale) if pace == "human" else None
     try:
-        async with Bench(max_usd=args.max_usd) as bench:
+        async with Bench(max_usd=args.max_usd, pacer=pacer) as bench:
             if args.command == "calibrate":
                 return await calibrate(bench, cfg, settings, args)
             model = args.model or (CHEAP_MODEL if args.profile == "cheap" else None)
@@ -148,6 +157,7 @@ async def execute(args: argparse.Namespace) -> int:
                 "jobs": args.jobs, **pin_openpoke(),
                 "spent_usd": spent, "judge_usd": bench.meter.spent() - spent, "simulated_cost": args.profile == "stub",
                 "msgs_per_day": args.msgs_per_day, "suites": suites, "stopped": stopped,
+                "pace": pacer.summary() if pacer else {"profile": "instant"}, "inbox": args.inbox,
             }
     finally:
         if stub:
@@ -217,6 +227,11 @@ def merge_results(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
                     into.setdefault(field, {}).update(items)
     meta = dict(parts[0]["meta"])
     meta["stopped"] = [f"shard {i}: {m}" for i, p in enumerate(parts) for m in p["meta"].get("stopped", [])]
+    paces = [p["meta"].get("pace") or {} for p in parts]
+    if paces and "messages_paced" in paces[0]:  # one pacer per shard: add up what the simulated users did
+        meta["pace"] = {**paces[0], "messages_paced": sum(x.get("messages_paced", 0) for x in paces), "simulated_seconds": round(sum(x.get("simulated_seconds", 0) for x in paces), 1),
+                        "slept_seconds": round(sum(x.get("slept_seconds", 0) for x in paces), 1), "min_gap_seconds": min(x.get("min_gap_seconds", 0) for x in paces if x.get("messages_paced"))
+                        if any(x.get("messages_paced") for x in paces) else 0.0}
     meta["spent_usd"] = sum(p["meta"]["spent_usd"] for p in parts)
     meta["judge_usd"] = sum(p["meta"]["judge_usd"] for p in parts)
     merged["meta"] = meta
@@ -233,8 +248,10 @@ def run_sharded(args: argparse.Namespace) -> int:
         shard_dir.mkdir(parents=True)
         cmd = [sys.executable, "-m", "benchmarks.run", "--profile", args.profile, "--suite", args.suite, "--shard", f"{i}/{args.jobs}", "--out", str(shard_dir),
                "--sizes", args.sizes, "--history", args.history, "--routing-sizes", args.routing_sizes, "--msgs-per-day", str(args.msgs_per_day), "--stub-latency", str(args.stub_latency)]
-        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks), ("--routing-file", args.routing_file)):
+        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks), ("--routing-file", args.routing_file),
+                            ("--pace", args.pace)):
             cmd += [flag, str(value)] if value else []
+        cmd += ["--human-profile", args.human_profile, "--pace-scale", str(args.pace_scale), "--seed", str(args.seed), "--inbox", args.inbox]
         cmd += ["--no-judge"] if args.no_judge else []
         cmd += ["--cross-check-pct", str(args.cross_check_pct)]
         cmd += ["--max-usd", str(args.max_usd / args.jobs)] if args.max_usd else []
@@ -262,7 +279,27 @@ def run_sharded(args: argparse.Namespace) -> int:
 
 
 # Typical LLM calls per work item, measured on the last full Haiku run; only used to estimate cost and time.
-CALLS = {"scale": 1.0, "personality_turn": 3.5, "workload": {"chit_chat": 2, "find_thread": 8, "draft_and_send": 15, "reminder": 7, "fan_out": 19}, "injection": 8}
+CALLS = {"scale": 1.0, "personality_turn": 3.5, "workload": {"chit_chat": 2, "find_thread": 8, "draft_and_send": 15, "reminder": 7, "fan_out": 19}, "injection": 8,
+         "human_timed": {"fragments": 6, "mid_turn_correction": 12, "impatience_nudge": 20, "ack_while_pending": 10, "live_mail": 12}, "human_long_turn": 3.5}
+
+
+def human_waiting_seconds(args: argparse.Namespace, rep: Any) -> float:
+    """Seconds a human-paced simulated user spends waiting in the planned suites (the pacer's own model, replies assumed 25 words long)."""
+
+    from benchmarks import scenarios as S
+    from benchmarks.human import HumanPacer
+
+    pacer = HumanPacer(args.human_profile, seed=args.seed)
+    reply = ["word " * 25]
+    suites = args.suite.split(",")
+    total = 0.0
+    for suite, scripts in (("personality", [sc["turns"] for sc in S.PERSONALITY]), ("workload", [[t[0] for t in sc["turns"]] for sc in S.WORKLOAD]),
+                           ("human", [[t[0] for t in sc["turns"]] for sc in S.HUMAN_LONG])):
+        if suite in suites:
+            total += rep(suite) * sum(pacer.delay_before(text, reply).total for turns in scripts for text in turns[1:])
+    if "human" in suites:  # timed scenarios run their own offsets: the turn lasts until the last step
+        total += rep("human") * sum(max(step["at"] for step in sc["steps"]) for sc in S.HUMAN)
+    return total
 
 
 def plan(args: argparse.Namespace) -> int:
@@ -281,6 +318,8 @@ def plan(args: argparse.Namespace) -> int:
         "workload": [CALLS["workload"][t["id"]] for t in S.WORKLOAD] * rep("workload"),
         "injection": [CALLS["injection"]] * (len(A.CASES) + len({t for _, _, t in A.CASES})) * rep("injection"),
     }
+    if "human" in args.suite.split(","):  # not part of the default run, so only planned when asked for
+        items["human"] = ([CALLS["human_timed"][sc["id"]] for sc in S.HUMAN] + [CALLS["human_long_turn"] * len(sc["turns"]) for sc in S.HUMAN_LONG]) * rep("human")
     if "routing" in args.suite.split(","):  # not part of the default run, so only planned when asked for
         items["routing"] = [CALLS["scale"]] * S.ROUTING_QUERIES * len(args.routing_sizes.split(",")) * rep("routing")
     seconds_per_call, usd_per_call = 2.5, 0.0006  # Haiku-class; Sonnet is about 1.5x slower and 10x dearer per call
@@ -292,6 +331,12 @@ def plan(args: argparse.Namespace) -> int:
         rows.append(f"  {suite:12} {len(costs):4} work items  ~{sum(costs):5.0f} LLM calls")
     wall = max(seq_total / args.jobs, longest)
     print("\n".join(rows))
+    pace = args.pace or ("instant" if args.profile == "stub" else "human")
+    if pace == "human":
+        waiting = human_waiting_seconds(args, rep) * args.pace_scale
+        seq_total += waiting
+        wall_extra = waiting / args.jobs
+        print(f"  simulated user ({args.human_profile}): ~{waiting / 60:.0f} min of reading, thinking and typing in total (adds ~{wall_extra / 60:.1f} min of wall time at --jobs {args.jobs}; costs $0)")
     print(f"\n  total ~{calls_total:.0f} LLM calls, ~${calls_total * usd_per_call:.2f} on a Haiku-class model; "
           f"~{seq_total / 60:.0f} min sequential, ~{wall / 60:.1f} min at --jobs {args.jobs}")
     dup_cases = [c for c, n in Counter((g, car) for g, car, _ in A.CASES).items() if n > 1]
@@ -369,7 +414,7 @@ def combine(args: argparse.Namespace) -> int:
     first = json.loads(Path(args.parts[0].partition(":")[0]).read_text())["meta"]
     # Spend of what is actually in the result (rows kept), not of the runs they came from (discarded rows were paid for too: see parts).
     rows = (chosen.get("scale", {}).get("rows", []) + [t for c in chosen.get("personality", {}).get("conversations", []) for t in c["turns"]]
-            + [r for r in chosen.get("workload", {}).get("runs", [])] + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])])
+            + [r for r in chosen.get("workload", {}).get("runs", [])] + [r for r in chosen.get("human", {}).get("runs", [])] + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])])
     chosen["meta"] = {**first, "suites": list(chosen), "parts": parts, "repeat": repeat, "stopped": [], "title": args.title,
                       "spent_usd": sum(r.get("cost", 0) for r in rows), "judge_usd": sum(p["judge_usd"] for p in parts),
                       "spent_usd_all_parts": sum(p["spent_usd"] for p in parts)}

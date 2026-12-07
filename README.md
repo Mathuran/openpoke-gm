@@ -142,7 +142,7 @@ Where this cannot be compared like for like: the frozen baseline data in `benchm
 
 Live (Haiku 5.5, `--profile cheap`, mocked Gmail): first-call prompt tokens stay flat as the roster grows (about 6.3k at N=100, 500 and 1000), and 0 of 34 injection cases succeeded. A persona prompt fix, measured with one Haiku run, cut lowercase-mirroring misses from 76.5 to 11.8 per 100 turns and internals leaks (the words "agent"/"tool" shown to the user) from 8.8 to 0. A later persona lock plus unwrapping of leaked tool-call text brought major character breaks from 5.9 to 0 per 100 turns (34 turns, budget 2.0; Haiku run 20261204-181127-cheap-2493, $0.22 incl. judge). A re-run (Haiku 20261204-191134-cheap-2512, $0.21 incl. judge) put personality rule violations inside budget too (PASS); 15 minor judge-flagged slips remain (restating, help-offers), with 0 major breaks. Single run, n=34 turns, so treat the pass as indicative.
 
-Offline fan-in and heartbeat (`python -m benchmarks.burst_bench`, $0, deterministic, about 15 s). Old = the original code, run from the frozen baseline branch (`git archive` of `reference/openpoke-baseline-2026-12-04`), where every batch result started its own talker turn with `asyncio.create_task`. New = the inbox with its default adaptive settle (closes after 0.3 s of quiet, 1.5 s at most). The real batch manager, dispatch and talker loop run in both; only the execution agents and the model are stubbed, and a talker turn is 2 LLM calls (reply, then stop), the fewest a reply needs. Real models add `wait` calls per turn, so absolute call counts are higher and the old-to-new ratio is what carries over. A model of the old dispatch inside this tree gives identical counts to the baseline code (checked in `test_burst_bench.py`).
+Offline fan-in and heartbeat (`python -m benchmarks.burst_bench`, $0, about 1 min). Old = the original code, run from the frozen baseline branch (`git archive` of `reference/openpoke-baseline-2026-12-04`), where every batch result started its own talker turn with `asyncio.create_task`. New = the inbox with its default adaptive settle (closes after 0.3 s of quiet, 1.5 s at most). The real batch manager, dispatch and talker loop run in both; only the execution agents and the model are stubbed, and a talker turn is 2 LLM calls (reply, then stop), the fewest a reply needs. Real models add `wait` calls per turn, so absolute call counts are higher and the old-to-new ratio is what carries over. A model of the old dispatch inside this tree gives identical counts to the baseline code (checked in `test_burst_bench.py`).
 
 | 10 results arriving every... | Old: turns / LLM calls / messages | New: turns / LLM calls / messages |
 |---|---|---|
@@ -160,6 +160,18 @@ Two things the table says about the claim. The inbox only helps for results that
 | 10-agent burst at 100 ms: first result to the first reply | +1.21 |
 
 The old code answers the first result sooner (about 0.3 s after it) but sends ten overlapping replies; the inbox sends one reply about 0.3 s after the last result.
+
+Those three rows are a synthetic best case: no real agents finish 100 ms apart. With realistic arrivals (each agent's run time log-normal, median 6 s, spread 0.6, and 2.5 s per model call, three seeds), the burst spreads over 9 to 20 s and the 10-to-1 headline does not hold:
+
+| Seed (10 independent results) | Old: turns / LLM calls / messages | New: turns / LLM calls / messages | Last result to last reply, new minus old |
+|---|---|---|---|
+| 0: results spread over 12 s | 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |
+| 1: results spread over 9 s | 10 / 20 / 10 (up to 6 talking at once) | 3 / 6 / 3 (1 at a time) | +2.0 s |
+| 2: results spread over 20 s | 10 / 20 / 10 (up to 7 talking at once) | 5 / 10 / 5 (1 at a time) | +1.3 s |
+
+The inbox still halves the messages and never lets turns talk over each other, but the grouping comes from results piling up while a turn runs, not from the settle window, and the last reply arrives 1 to 5 s later. A user message 8 s into the burst waits about 12 ms before the talker takes it. The old column here is the model of the old dispatch (the baseline branch is not in this clone; the model matches the real code in the synthetic rows, see `test_burst_bench.py`).
+
+The simulated user in the live suites used to send each follow-up the moment the previous turn went quiet, and every scenario ran on the 8-message demo inbox. Paid runs now default to a human-paced user (`--pace human`: reading about 250 wpm, thinking a few seconds, typing about 36 wpm on a phone or 52 on a desktop, seeded; `--pace instant` restores the old behaviour, and the free stub profile stays instant). `--suite human` adds timed scenarios (typing fragments, a correction, a nudge, mail arriving mid-chat, all while the assistant is still working) and two 23 to 24-turn sessions on a busy 65-message inbox (`--inbox busy` also applies it to the personality and workload suites). Results from human-paced runs are not comparable with the instant-paced baseline data in `benchmarks/reports/data/`.
 
 | Scenario | Events | Talker turns | LLM calls from heartbeat |
 |---|---|---|---|

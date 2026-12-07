@@ -63,3 +63,34 @@ def test_table_and_added_latency_from_synthetic_runs():
     text = table({"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}})
     assert "| 100 ms (separate batches) | 10 / 20 / 10 | 1 / 2 / 1 |" in text
     assert "a model of the original dispatch" in text
+
+
+REAL_FLAGS = ["--agents", "6", "--arrivals", "lognormal", "--median", "2", "--sigma", "0.5", "--llm-latency", "1.0"]  # a shorter realistic burst than the report's
+
+
+def test_realistic_arrivals_groups_some_results_and_never_overlaps_turns():
+    """With results spread over seconds the inbox cannot make 1 turn out of 10 (that needs sub-300 ms gaps), but turns no longer talk over each other."""
+    old, new = drive(ROOT, "--legacy-dispatch", *REAL_FLAGS), drive(ROOT, *REAL_FLAGS)
+    assert old["talker_turns"] == 6 and old["peak_concurrent_turns"] > 1
+    assert 1 <= new["talker_turns"] < old["talker_turns"] and new["peak_concurrent_turns"] == 1
+    assert new["last_result_s"] - new["first_result_s"] > 1.0  # the arrivals really are spread out
+
+
+def test_user_message_in_the_middle_of_a_burst_is_not_held_by_the_settle_window():
+    new = drive(ROOT, *REAL_FLAGS, "--user-at", "2")
+    assert new["user_wait_s"] is not None and new["user_wait_s"] < 2.0  # at most one model call (steering) away
+
+
+def test_realistic_rows_appear_in_the_table():
+    runs = {"legacy lone": _run(1, 2, 0.05, 0.05, 0.35, 0.35), "new lone": _run(1, 2, 0.05, 0.05, 0.65, 0.65), "legacy shared": _run(1, 2, 0.05, 0.95, 1.25, 1.25),
+            "new shared": _run(1, 2, 0.05, 0.95, 1.56, 1.56)}
+    for gap in burst_bench.GAPS:
+        runs[f"legacy gap={gap}"] = _run(10, 20, 0.05, 0.95, 0.35, 1.25)
+        runs[f"new gap={gap}"] = _run(1, 2, 0.05, 0.95, 1.56, 1.56)
+    for seed in burst_bench.SEEDS:
+        runs[f"legacy real seed={seed}"] = {**_run(10, 20, 2.0, 14.0, 4.9, 16.5), "peak_concurrent_turns": 8}
+        runs[f"new real seed={seed}"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "peak_concurrent_turns": 1}
+    runs["new real+user seed=0"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "user_wait_s": 0.012}
+    text = table({"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}})
+    assert "Realistic arrivals" in text and "| 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |" in text
+    assert "12 ms before the talker takes it" in text

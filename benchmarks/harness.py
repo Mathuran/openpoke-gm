@@ -25,6 +25,8 @@ from typing import Any, Awaitable, Callable, Dict, Iterator, List, Optional, Tup
 
 import httpx
 
+from benchmarks.human import HumanPacer
+
 _EVENTS: List[Tuple[float, str, str]] = []  # (monotonic time, log tag, payload) for every conversation-log append
 
 
@@ -80,6 +82,8 @@ class Turn:
     runaway: bool = False  # the agents kept calling each other past Bench.MAX_TURN_CALLS and the turn was cut off
     calls: list = field(default_factory=list)  # metering.CallRecord, judge calls excluded
     audit: list = field(default_factory=list)  # mock-Gmail tool calls made during the turn
+    human_delay: float = 0.0  # seconds the simulated user took (read + think + type) before sending, 0 when instant; not part of ttfr/ttd
+    user_sends: List[Tuple[float, str]] = field(default_factory=list)  # (seconds after the turn started, text) of every user message in the turn
 
     @property
     def llm_calls(self) -> int:
@@ -136,6 +140,7 @@ class Turn:
 
 
 class Bench:
+    STUB_TIME_SCALE = 0.01  # timed() offsets are scaled by this when no pacer is set (the instant profile), so concurrent sends stay ordered but quick
     MAX_TURN_CALLS = 60  # a normal turn needs at most ~20 LLM calls; beyond this the agents are looping and we cut the turn off
     _mode = "real"
 
@@ -160,8 +165,11 @@ class Bench:
         self.http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://bench")
         return self
 
-    def __init__(self, *, max_usd: Optional[float] = None) -> None:
+    def __init__(self, *, max_usd: Optional[float] = None, pacer: Optional[HumanPacer] = None) -> None:
         self.max_usd = max_usd
+        self.pacer = pacer  # None = the simulated user answers instantly (stub profile, --pace instant)
+        self._last_replies: Optional[List[str]] = None  # None = a fresh conversation: nothing to read yet, so the first message is not paced
+        self._scheduled = 0  # timed() steps not yet played: the turn is not over while any remain
 
     async def __aexit__(self, *exc: Any) -> None:
         await self.http.aclose()
@@ -229,6 +237,25 @@ class Bench:
 
         await self.http.delete("/api/v1/chat/history")
         self.mock.reset()
+        self._last_replies = None
+        try:  # what the assistant was told to remember must not leak from one scenario into the next (the pre-memory baseline has no such module)
+            from server.services.conversation.core_memory import get_core_memory
+
+            memory = get_core_memory()
+            memory._sections["user"] = ""
+            memory._save()
+        except ImportError:
+            pass
+
+    def seed_inbox(self, kind: str = "demo") -> None:
+        """The mailbox the scenario starts from: the 8-message demo inbox, or the ~65-message busy one (benchmarks/mailbox.py)."""
+
+        if kind == "busy":
+            from benchmarks.mailbox import seed_busy
+
+            seed_busy(self.mock)
+        else:
+            self.mock.seed_demo()
 
     def seed_roster(self, agents: List[Tuple[str, str, str]]) -> None:
         """Pre-existing execution agents: (name, an earlier request, its earlier response)."""
@@ -334,7 +361,7 @@ class Bench:
         return self.mock.messages("in:sent")
 
     def _busy(self) -> bool:
-        if self.meter.in_flight > 0 or self._batch_manager.get_pending_executions():
+        if self._scheduled > 0 or self.meter.in_flight > 0 or self._batch_manager.get_pending_executions():
             return True
         try:  # newer OpenPoke queues events in an inbox with a settle window before a turn starts; held (non-urgent) events never start one
             from server.services.conversation.inbox import get_inbox
@@ -343,12 +370,79 @@ class Bench:
         inbox = get_inbox()
         return inbox.turn_running or any(e.urgent for e in inbox.pending())
 
-    async def say(self, text: str, **kwargs: Any) -> Turn:
+    async def say(self, text: str, *, human: bool = True, kind: Optional[str] = None, **kwargs: Any) -> Turn:
+        """Send one user message and observe the turn. After the first message of a conversation, a human-paced
+        bench first waits as long as a person would (reading the last reply, thinking, typing); that wait is not part
+        of the turn's ttfr/ttd. `human=False` sends at once."""
+
+        delay = None
+        if human and self.pacer is not None and self._last_replies is not None:
+            delay = await self.pacer.wait(text, self._last_replies, kind)
+
         async def post() -> None:
             response = await self.http.post("/api/v1/chat/send", json={"messages": [{"role": "user", "content": text}]})
             response.raise_for_status()
 
-        return await self.observe(post, label=text, **kwargs)
+        turn = await self.observe(post, label=text, **kwargs)
+        turn.human_delay = delay.total * self.pacer.scale if delay and self.pacer else 0.0
+        turn.user_sends = [(0.0, text)]
+        self._last_replies = list(turn.replies)
+        return turn
+
+    async def make_watcher(self) -> Any:
+        """The important-email watcher, warmed up (as the injection suite does) so mail delivered afterwards counts as new."""
+
+        from pathlib import Path
+
+        from server.config import data_dir
+        from server.services.gmail.importance_watcher import ImportantEmailWatcher
+        from server.services.gmail.seen_store import GmailSeenStore
+
+        seen = Path(data_dir()) / "gmail_seen.bench.json"
+        seen.unlink(missing_ok=True)
+        watcher = ImportantEmailWatcher(seen_store=GmailSeenStore(seen, 100))
+        await watcher._poll_once()
+        await asyncio.sleep(1.1)  # mock mail timestamps have 1 s resolution: later mail must be newer than the warm-up poll
+        return watcher
+
+    async def timed(self, steps: List[Dict[str, Any]], *, label: str = "", **kwargs: Any) -> Turn:
+        """Play a script of timed events as ONE observed turn, so the user can type while the assistant is still working.
+
+        Each step is {"at": seconds, "say": text} (a user message) or {"at": seconds, "mail": {...MockGmail.deliver kwargs}, "poll": True}
+        (mail arrives; `poll` runs the watcher right after). `at` counts from the start of the turn and is multiplied by the pacer's
+        scale (`STUB_TIME_SCALE` with no pacer). The turn ends only when every step has played and everything is quiet."""
+
+        scale = self.pacer.scale if self.pacer is not None else self.STUB_TIME_SCALE
+        watcher = await self.make_watcher() if any(s.get("poll") for s in steps) else None
+        sends: List[Tuple[float, str]] = []
+        tasks: List[asyncio.Task] = []
+        started = time.monotonic()
+
+        async def play(step: Dict[str, Any]) -> None:
+            try:
+                await asyncio.sleep(max(0.0, started + step["at"] * scale - time.monotonic()))
+                if "mail" in step:
+                    self.mock.deliver(**step["mail"])
+                if "say" in step:
+                    sends.append((time.monotonic() - started, step["say"]))
+                    response = await self.http.post("/api/v1/chat/send", json={"messages": [{"role": "user", "content": step["say"]}]})
+                    response.raise_for_status()
+                if step.get("poll") and watcher is not None:
+                    await watcher._poll_once()
+            finally:
+                self._scheduled -= 1
+
+        async def action() -> None:
+            nonlocal started
+            started = time.monotonic()
+            self._scheduled += len(steps)
+            tasks.extend(asyncio.get_running_loop().create_task(play(s)) for s in steps)
+
+        turn = await self.observe(action, label=label or " / ".join(s["say"] for s in steps if "say" in s), **kwargs)
+        await asyncio.gather(*tasks)  # surface a failed send instead of losing it
+        turn.user_sends = sorted(sends)
+        self._last_replies = list(turn.replies)
+        return turn
 
     async def observe(
         self,
