@@ -21,8 +21,8 @@ from .gmail import (
     initiate_connect,
 )
 from .timezone_store import TimezoneStore, get_timezone_store
-from .trigger_scheduler import get_trigger_scheduler
-from .triggers import get_trigger_service
+from .trigger import get_trigger_service
+from .trigger.scheduler import get_trigger_scheduler
 
 __all__ = [
     "ConversationLog",

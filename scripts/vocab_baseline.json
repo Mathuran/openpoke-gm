@@ -50,11 +50,11 @@
     "server/services/activity.py": 1,
     "server/services/conversation/test_heartbeat.py": 3,
     "server/services/test_activity.py": 1,
-    "server/services/test_trigger_scheduler.py": 1,
-    "server/services/trigger_scheduler.py": 2,
-    "server/services/triggers/records.py": 1,
-    "server/services/triggers/service.py": 6,
-    "server/services/triggers/store.py": 5,
+    "server/services/trigger/records.py": 1,
+    "server/services/trigger/scheduler.py": 2,
+    "server/services/trigger/service.py": 6,
+    "server/services/trigger/store.py": 5,
+    "server/services/trigger/test_scheduler.py": 1,
     "web/components/qa/StateDrawer.tsx": 1,
     "web/components/qa/api.ts": 1
   }

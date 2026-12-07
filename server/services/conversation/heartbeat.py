@@ -79,7 +79,7 @@ def collect_signals(event_queue: EventQueue, now: datetime | None = None) -> Sig
     sig.stalled_agents = [str(p["agent_name"]) for p in pending if float(p.get("elapsed_seconds", 0)) > STALL_SECONDS]
 
     try:
-        from ..triggers import get_trigger_service
+        from ..trigger import get_trigger_service
 
         due = get_trigger_service().get_due_triggers(before=now + TRIGGER_HORIZON)
         # One-shot triggers only, keyed by id, never by fire time. A recurring

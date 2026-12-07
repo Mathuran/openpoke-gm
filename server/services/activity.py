@@ -160,7 +160,7 @@ def default_sources() -> ActivitySources:
     from ..utils.timezones import resolve_user_timezone
     from .conversation.log import get_conversation_log
     from .execution import get_agent_directory, get_execution_agent_logs
-    from .triggers import get_trigger_service
+    from .trigger import get_trigger_service
 
     mock = None
     try:

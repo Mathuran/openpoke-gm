@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.services import trigger_scheduler as ts
 from server.services.execution import results
 from server.services.execution.directory import AgentDirectory
+from server.services.trigger import scheduler as ts
 
 
 @pytest.fixture

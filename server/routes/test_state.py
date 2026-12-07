@@ -7,11 +7,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from server.routes import api_router
-from server.services import triggers as triggers_pkg
+from server.services import trigger as triggers_pkg
 from server.services.conversation import core_memory
 from server.services.execution import directory
-from server.services.triggers.service import TriggerService
-from server.services.triggers.store import TriggerStore
+from server.services.trigger.service import TriggerService
+from server.services.trigger.store import TriggerStore
 
 
 @pytest.fixture

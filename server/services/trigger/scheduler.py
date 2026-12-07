@@ -5,11 +5,11 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 
-from ..agents.execution_agent.batch_manager import ExecutionBatchManager
-from ..logging_config import logger
-from ..utils.background import spawn_background
-from .execution.results import record_execution_result
-from .triggers import TriggerRecord, get_trigger_service
+from ...agents.execution_agent.batch_manager import ExecutionBatchManager
+from ...logging_config import logger
+from ...utils.background import spawn_background
+from ..execution.results import record_execution_result
+from . import TriggerRecord, get_trigger_service
 
 
 def _utc_now() -> datetime:
@@ -40,12 +40,12 @@ class TriggerScheduler:
             self._task = loop.create_task(self._run(), name="trigger-scheduler")
             logger.info("Trigger scheduler started", extra={"interval": self._poll_interval})
         # The heartbeat shares the scheduler's lifecycle (started/stopped from app.py).
-        from .conversation.heartbeat import get_heartbeat
+        from ..conversation.heartbeat import get_heartbeat
 
         await get_heartbeat().start()
 
     async def stop(self) -> None:
-        from .conversation.heartbeat import get_heartbeat
+        from ..conversation.heartbeat import get_heartbeat
 
         await get_heartbeat().stop()
         async with self._lock:

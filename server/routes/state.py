@@ -43,7 +43,7 @@ def _agents() -> list[dict[str, Any]]:
 
 
 def _triggers() -> list[dict[str, Any]]:
-    from ..services.triggers import get_trigger_service
+    from ..services.trigger import get_trigger_service
 
     return [t.model_dump() for t in get_trigger_service().list_all_triggers()]
 

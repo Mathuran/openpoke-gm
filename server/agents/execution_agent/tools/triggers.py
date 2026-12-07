@@ -9,7 +9,7 @@ from typing import Any
 
 from server.services.execution import get_execution_agent_logs
 from server.services.timezone_store import get_timezone_store
-from server.services.triggers import TriggerRecord, get_trigger_service
+from server.services.trigger import TriggerRecord, get_trigger_service
 
 _SCHEMAS: list[dict[str, Any]] = [
     {

@@ -151,7 +151,7 @@ async def test_jev_gate_times_out_to_none(monkeypatch):
 def _signals_with_triggers(monkeypatch, triggers):
     from types import SimpleNamespace
 
-    from server.services import triggers as trig
+    from server.services import trigger as trig
     from server.services.conversation.heartbeat import collect_signals
 
     monkeypatch.setattr(trig, "get_trigger_service", lambda: SimpleNamespace(get_due_triggers=lambda before: triggers))

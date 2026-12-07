@@ -261,7 +261,7 @@ def _pending_agents() -> set[str]:
 
 def _agents_with_triggers() -> set[str]:
     """Active agents that own an active trigger: one query, not one per agent."""
-    from ...services.triggers import get_trigger_service
+    from ...services.trigger import get_trigger_service
 
     names = get_trigger_service().agents_with_active_triggers()
     return names & {rec.name for rec in get_agent_directory().all(include_archived=False)}

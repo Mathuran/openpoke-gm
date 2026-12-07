@@ -156,8 +156,8 @@ def agent_by(recs, name):
 
 def test_agents_with_triggers_is_one_query_for_all_agents(monkeypatch, tmp_path):
     from server.services.execution.directory import AgentDirectory
-    from server.services.triggers.service import TriggerService
-    from server.services.triggers.store import TriggerStore
+    from server.services.trigger.service import TriggerService
+    from server.services.trigger.store import TriggerStore
 
     d = AgentDirectory(tmp_path / "a.db")
     for i in range(30):
@@ -172,7 +172,7 @@ def test_agents_with_triggers_is_one_query_for_all_agents(monkeypatch, tmp_path)
     service.create_trigger(agent_name="Agent 9", payload="p", recurrence_rule="FREQ=DAILY", status="paused")
     service.create_trigger(agent_name="Archived with trigger", payload="p", recurrence_rule="FREQ=DAILY")
     monkeypatch.setattr(agent, "get_agent_directory", lambda: d)
-    monkeypatch.setattr("server.services.triggers.get_trigger_service", lambda: service)
+    monkeypatch.setattr("server.services.trigger.get_trigger_service", lambda: service)
 
     queries = []
     real = store._connect
