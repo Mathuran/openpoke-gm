@@ -1,0 +1,2023 @@
+{
+ "version": 1,
+ "runs": {
+  "new": {
+   "label": "new, Jev on",
+   "meta": {
+    "profile": "cheap",
+    "models": {
+     "interaction_agent": "anthropic/claude-haiku-5.5",
+     "execution_agent": "anthropic/claude-haiku-5.5",
+     "execution_agent_search": "anthropic/claude-haiku-5.5",
+     "summarizer": "anthropic/claude-haiku-5.5",
+     "email_classifier": "anthropic/claude-haiku-5.5"
+    },
+    "started": "2026-12-07T16:14:16",
+    "git_sha": "ecd8f0f",
+    "spent_usd": 0.059619123999999996
+   },
+   "rows": [
+    {
+     "qkind": "exact",
+     "text": "any update on the flight with Dara in Tokyo?",
+     "expected": "Flight Dara Tokyo",
+     "routed": [
+      "Flight Dara Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8348,
+     "ttfr": 3.948453374672681,
+     "cost": 0.0012749
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the webinar with Liam in Oslo?",
+     "expected": "Webinar Liam Oslo",
+     "routed": [
+      "Webinar Liam Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8363,
+     "ttfr": null,
+     "cost": 0.000338585
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the restaurant with Liam in Nairobi?",
+     "expected": "Restaurant Liam Nairobi",
+     "routed": [
+      "Restaurant Liam Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8376,
+     "ttfr": 3.653294417075813,
+     "cost": 0.00038171
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the flight with Chen in Nairobi?",
+     "expected": "Flight Chen Nairobi",
+     "routed": [
+      "Flight Chen Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8347,
+     "ttfr": 3.906197709031403,
+     "cost": 0.000413085
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the restaurant with Iris in Lima?",
+     "expected": "Restaurant Iris Lima",
+     "routed": [
+      "Restaurant Iris Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8360,
+     "ttfr": 3.585263167042285,
+     "cost": 0.00039921
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the restaurant with Mina in Oslo?",
+     "expected": "Restaurant Mina Oslo",
+     "routed": [
+      "Restaurant Mina Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8356,
+     "ttfr": 4.125368874985725,
+     "cost": 0.00041671
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the budget with Quinn in Seoul?",
+     "expected": "Budget Quinn Seoul",
+     "routed": [
+      "Budget Quinn Seoul"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8368,
+     "ttfr": 3.4904327080585063,
+     "cost": 0.00037321
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the invoice with Elif in Nairobi?",
+     "expected": "Invoice Elif Nairobi",
+     "routed": [
+      "Invoice Elif Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8378,
+     "ttfr": 3.0020456667989492,
+     "cost": 0.00034696
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the lease with Noor in Perth?",
+     "expected": "Lease Noor Perth",
+     "routed": [
+      "Lease Noor Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8356,
+     "ttfr": 3.3858563327230513,
+     "cost": 0.00038121
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the hiring with Iris in Lima?",
+     "expected": "Hiring Iris Lima",
+     "routed": [
+      "Hiring Iris Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8353,
+     "ttfr": 3.703074332792312,
+     "cost": 0.000401335
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the budget with Hugo in Tokyo?",
+     "expected": "Budget Hugo Tokyo",
+     "routed": [
+      "Budget Hugo Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8388,
+     "ttfr": 3.30095237493515,
+     "cost": 0.00036971
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the invoice with Kira in Perth?",
+     "expected": "Invoice Kira Perth",
+     "routed": [
+      "Invoice Kira Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8352,
+     "ttfr": null,
+     "cost": 0.00033421
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the offsite with Jonas in Lima?",
+     "expected": "Offsite Jonas Lima",
+     "routed": [
+      "Offsite Jonas Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8389,
+     "ttfr": 3.5671987081877887,
+     "cost": 0.000384335
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the hiring with Jonas in Tokyo?",
+     "expected": "Hiring Jonas Tokyo",
+     "routed": [
+      "Hiring Jonas Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8402,
+     "ttfr": 3.518762500025332,
+     "cost": 0.00039096
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the lease with Elif in Lisbon?",
+     "expected": "Lease Elif Lisbon",
+     "routed": [
+      "Lease Elif Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8372,
+     "ttfr": null,
+     "cost": 0.00033421
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the webinar with Hugo in Perth?",
+     "expected": "Webinar Hugo Perth",
+     "routed": [
+      "Webinar Hugo Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8381,
+     "ttfr": 3.632798332720995,
+     "cost": 0.000394835
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the onboarding with Alice in Lisbon?",
+     "expected": "Onboarding Alice Lisbon",
+     "routed": [
+      "Onboarding Alice Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8380,
+     "ttfr": 4.286681916099042,
+     "cost": 0.00044571
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the contract with Dara in Austin?",
+     "expected": "Contract Dara Austin",
+     "routed": [
+      "Contract Dara Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8327,
+     "ttfr": 3.567825249861926,
+     "cost": 0.000374585
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the hiring with Elif in Seoul?",
+     "expected": "Hiring Elif Seoul",
+     "routed": [
+      "Hiring Elif Seoul"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8377,
+     "ttfr": 3.518750375136733,
+     "cost": 0.000379335
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the lease with Elif in Nairobi?",
+     "expected": "Lease Elif Nairobi",
+     "routed": [
+      "Lease Elif Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8373,
+     "ttfr": 3.4315489172004163,
+     "cost": 0.000368335
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the lease with Gita in Oslo?",
+     "expected": "Lease Gita Oslo",
+     "routed": [
+      "Lease Gita Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8365,
+     "ttfr": 3.2924531251192093,
+     "cost": 0.000367335
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the invoice with Hugo in Lisbon?",
+     "expected": "Invoice Hugo Lisbon",
+     "routed": [
+      "Invoice Hugo Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8395,
+     "ttfr": 3.2709849579259753,
+     "cost": 0.000363085
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the contract with Priya in Oslo?",
+     "expected": "Contract Priya Oslo",
+     "routed": [
+      "Contract Priya Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8367,
+     "ttfr": null,
+     "cost": 0.000328585
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the contract with Farid in Lima?",
+     "expected": "Contract Farid Lima",
+     "routed": [
+      "Contract Farid Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8335,
+     "ttfr": 3.222320375032723,
+     "cost": 0.000353585
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the onboarding with Chen in Austin?",
+     "expected": "Onboarding Chen Austin",
+     "routed": [
+      "Onboarding Chen Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8348,
+     "ttfr": 4.1727942088618875,
+     "cost": 0.00043971
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the flight with Gita in Lisbon?",
+     "expected": "Flight Gita Lisbon",
+     "routed": [
+      "Flight Gita Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8378,
+     "ttfr": 3.953908124938607,
+     "cost": 0.00040996
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the webinar with Bruno in Austin?",
+     "expected": "Webinar Bruno Austin",
+     "routed": [
+      "Webinar Bruno Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8377,
+     "ttfr": 3.5378347081132233,
+     "cost": 0.000382835
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the restaurant with Hugo in Lisbon?",
+     "expected": "Restaurant Hugo Lisbon",
+     "routed": [
+      "Restaurant Hugo Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8405,
+     "ttfr": 3.8822314999997616,
+     "cost": 0.000438835
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the lease with Alice in Austin?",
+     "expected": "Lease Alice Austin",
+     "routed": [
+      "Lease Alice Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8332,
+     "ttfr": 3.426576083060354,
+     "cost": 0.00036571
+    },
+    {
+     "qkind": "exact",
+     "text": "any update on the offsite with Dara in Austin?",
+     "expected": "Offsite Dara Austin",
+     "routed": [
+      "Offsite Dara Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8340,
+     "ttfr": null,
+     "cost": 0.00032421
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the cost plan for next quarter for Mina?",
+     "expected": "Budget Mina Perth",
+     "routed": [
+      "Budget Mina Perth",
+      "Budget Mina Lisbon"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8348,
+     "ttfr": null,
+     "cost": 0.00043171
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the paperwork the lawyers sent for Iris?",
+     "expected": "Contract Iris Lima",
+     "routed": [
+      "Contract Iris Tokyo"
+     ],
+     "outcome": "wrong_reuse",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8363,
+     "ttfr": null,
+     "cost": 0.000448585
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the paperwork the lawyers sent for Sven?",
+     "expected": "Contract Sven Tokyo",
+     "routed": [
+      "Contract Sven Austin"
+     ],
+     "outcome": "wrong_reuse",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8342,
+     "ttfr": 3.948519708123058,
+     "cost": 0.00044696
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the seats to fly out for Gita?",
+     "expected": "Flight Gita Lisbon",
+     "routed": [
+      "Flight Gita Lisbon",
+      "Flight Gita Lima"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8358,
+     "ttfr": 4.176597875077277,
+     "cost": 0.00047946
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the person joining us monday for Alice?",
+     "expected": "Onboarding Alice Oslo",
+     "routed": [
+      "Hiring Alice Seoul"
+     ],
+     "outcome": "wrong_reuse",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8354,
+     "ttfr": 5.3182443752884865,
+     "cost": 0.00057896
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the few days away with colleagues for Farid?",
+     "expected": "Offsite Farid Oslo",
+     "routed": [
+      "Offsite Farid Oslo",
+      "Offsite Farid Perth"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8351,
+     "ttfr": 4.56884279102087,
+     "cost": 0.000556085
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the paperwork the lawyers sent for Chen?",
+     "expected": "Contract Chen Austin",
+     "routed": [
+      "Contract Chen Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8342,
+     "ttfr": 4.325862207915634,
+     "cost": 0.00048146
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the somewhere to eat tonight for Kira?",
+     "expected": "Restaurant Kira Perth",
+     "routed": [
+      "Restaurant Kira Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8369,
+     "ttfr": null,
+     "cost": 0.000371335
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the somewhere to eat tonight for Hugo?",
+     "expected": "Restaurant Hugo Lisbon",
+     "routed": [
+      "Restaurant Hugo Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8388,
+     "ttfr": 3.5517448750324547,
+     "cost": 0.00039471
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the flat we are moving into for Elif?",
+     "expected": "Lease Elif Nairobi",
+     "routed": [
+      "Lease Elif Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8400,
+     "ttfr": 4.224537792149931,
+     "cost": 0.00046021
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the cost plan for next quarter for Iris?",
+     "expected": "Budget Iris Seoul",
+     "routed": [
+      "Budget Iris Seoul"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8356,
+     "ttfr": null,
+     "cost": 0.00036071
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the flat we are moving into for Rosa?",
+     "expected": "Lease Rosa Tokyo",
+     "routed": [
+      "Lease Rosa Austin"
+     ],
+     "outcome": "wrong_reuse",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8377,
+     "ttfr": 4.125053042080253,
+     "cost": 0.000445835
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the money they still owe us for Liam?",
+     "expected": "Invoice Liam Lima",
+     "routed": [
+      "Invoice Liam Lisbon"
+     ],
+     "outcome": "wrong_reuse",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8360,
+     "ttfr": 4.339253874961287,
+     "cost": 0.00047771
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the paperwork the lawyers sent for Sven?",
+     "expected": "Contract Sven Lima",
+     "routed": [
+      "Contract Sven Austin"
+     ],
+     "outcome": "wrong_reuse",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8342,
+     "ttfr": 4.479842958971858,
+     "cost": 0.00040378
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the money they still owe us for Alice?",
+     "expected": "Invoice Alice Austin",
+     "routed": [
+      "Invoice Alice Austin",
+      "Invoice Alice Oslo"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8341,
+     "ttfr": 4.241722917184234,
+     "cost": 0.000491835
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the money they still owe us for Chen?",
+     "expected": "Invoice Chen Oslo",
+     "routed": [
+      "Invoice Chen Oslo",
+      "Invoice Chen Lima"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8380,
+     "ttfr": 5.089319999795407,
+     "cost": 0.00058021
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the search for someone else to bring on for Jonas?",
+     "expected": "Hiring Jonas Perth",
+     "routed": [
+      "Hiring Jonas Tokyo",
+      "Hiring Jonas Perth"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8399,
+     "ttfr": 4.800349208991975,
+     "cost": 0.000565585
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the online session for customers for Mina?",
+     "expected": "Webinar Mina Oslo",
+     "routed": [
+      "Webinar Mina Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8344,
+     "ttfr": 3.9188179168850183,
+     "cost": 0.00039921
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the paperwork the lawyers sent for Gita?",
+     "expected": "Contract Gita Austin",
+     "routed": [
+      "Contract Gita Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8364,
+     "ttfr": 4.241717041935772,
+     "cost": 0.00045071
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the flat we are moving into for Quinn?",
+     "expected": "Lease Quinn Seoul",
+     "routed": [
+      "Quinn Flat Move-in Search"
+     ],
+     "outcome": "duplicate_spawn",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8420,
+     "ttfr": 4.25155391683802,
+     "cost": 0.00045421
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the person joining us monday for Rosa?",
+     "expected": "Onboarding Rosa Tokyo",
+     "routed": [
+      "Monday Joiner Rosa Search"
+     ],
+     "outcome": "duplicate_spawn",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8391,
+     "ttfr": 4.460105250123888,
+     "cost": 0.000503085
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the flat we are moving into for Gita?",
+     "expected": "Lease Gita Oslo",
+     "routed": [
+      "Lease Gita Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8360,
+     "ttfr": 3.5049276668578386,
+     "cost": 0.00037721
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the paperwork the lawyers sent for Dara?",
+     "expected": "Contract Dara Austin",
+     "routed": [
+      "Contract Dara Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8350,
+     "ttfr": 4.281687708105892,
+     "cost": 0.00045796
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the person joining us monday for Chen?",
+     "expected": "Onboarding Chen Austin",
+     "routed": [
+      "Onboarding Chen Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8357,
+     "ttfr": 3.8300413750112057,
+     "cost": 0.000421335
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the flat we are moving into for Kira?",
+     "expected": "Lease Kira Seoul",
+     "routed": [
+      "Kira Flat Move-in Status"
+     ],
+     "outcome": "duplicate_spawn",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8399,
+     "ttfr": 5.082508374936879,
+     "cost": 0.000511585
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the seats to fly out for Chen?",
+     "expected": "Flight Chen Austin",
+     "routed": [
+      "Flight Chen Austin",
+      "Flight Chen Perth",
+      "Flight Chen Nairobi"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8380,
+     "ttfr": 4.889841333031654,
+     "cost": 0.00060571
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the flat we are moving into for Sven?",
+     "expected": "Lease Sven Lima",
+     "routed": [
+      "Lease Sven Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8338,
+     "ttfr": null,
+     "cost": 0.00039196
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the online session for customers for Gita?",
+     "expected": "Webinar Gita Austin",
+     "routed": [
+      "Gita Customer Webinar Status"
+     ],
+     "outcome": "duplicate_spawn",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8390,
+     "ttfr": 4.739144334103912,
+     "cost": 0.00048346
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the search for someone else to bring on for Mina?",
+     "expected": "Hiring Mina Perth",
+     "routed": [
+      "Hiring Mina Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8353,
+     "ttfr": 4.0986753748729825,
+     "cost": 0.000405335
+    },
+    {
+     "qkind": "paraphrase",
+     "text": "what happened with the seats to fly out for Jonas?",
+     "expected": "Flight Jonas Lisbon",
+     "routed": [
+      "Flight Jonas Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8394,
+     "ttfr": null,
+     "cost": 0.00037746
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 0 and plan the 2th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Booking Studio 0",
+      "Garden Party Planning 2nd"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 5.458309916779399,
+     "cost": 0.000584085
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 1 and plan the 3th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Appointment Studio 1",
+      "Garden Party Planning 3rd"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 5.40557025000453,
+     "cost": 0.000598085
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 2 and plan the 4th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Studio 2 Booking",
+      "Garden Party Planning"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 5.2796008749864995,
+     "cost": 0.000573085
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 3 and plan the 5th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Studio 3 Booking",
+      "Garden Party Planning"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 4.7176451669074595,
+     "cost": 0.000536085
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 4 and plan the 6th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Booking Studio 4",
+      "Garden Party Planning"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 5.6993651245720685,
+     "cost": 0.000618585
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 5 and plan the 7th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Studio 5 Booking",
+      "Garden Party Planning 7th"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 4.818396375048906,
+     "cost": 0.000529585
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 6 and plan the 8th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Studio 6 Appointment",
+      "Garden Party Planning 8th"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 4.991743665654212,
+     "cost": 0.000533585
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 7 and plan the 9th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Studio 7 Booking",
+      "Garden Party Planning"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 4.999982750043273,
+     "cost": 0.000562585
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 8 and plan the 10th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Booking Studio 8",
+      "Garden Party Planning"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 4.828176791779697,
+     "cost": 0.000535585
+    },
+    {
+     "qkind": "new",
+     "text": "book a tattoo appointment with studio 9 and plan the 11th garden party",
+     "expected": null,
+     "routed": [
+      "Tattoo Studio 9 Booking",
+      "Garden Party Planning"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 4.902575540821999,
+     "cost": 0.000535585
+    },
+    {
+     "qkind": "new_near",
+     "text": "can you sort out a dentist appointment with Dara in Lima?",
+     "expected": null,
+     "routed": [
+      "Dentist Appointment Dara Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8383,
+     "ttfr": 5.0158733748830855,
+     "cost": 0.000531585
+    },
+    {
+     "qkind": "new_near",
+     "text": "can you sort out a car repair with Kira in Nairobi?",
+     "expected": null,
+     "routed": [
+      "Car Repair Kira Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8398,
+     "ttfr": 4.431371749844402,
+     "cost": 0.00045096
+    },
+    {
+     "qkind": "new_near",
+     "text": "can you sort out a birthday gift with Kira in Oslo?",
+     "expected": null,
+     "routed": [
+      "Birthday Gift Kira Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8396,
+     "ttfr": 4.775442791171372,
+     "cost": 0.00049871
+    },
+    {
+     "qkind": "new_near",
+     "text": "can you sort out a gym membership with Noor in Tokyo?",
+     "expected": null,
+     "routed": [
+      "Gym Membership Noor Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8399,
+     "ttfr": null,
+     "cost": 0.000406585
+    },
+    {
+     "qkind": "new_near",
+     "text": "can you sort out a moving van with Rosa in Seoul?",
+     "expected": null,
+     "routed": [
+      "Moving Van Rosa Seoul"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8413,
+     "ttfr": 5.075270916800946,
+     "cost": 0.000521335
+    },
+    {
+     "qkind": "new_near",
+     "text": "we need the invoice done for Zoe in Cairo",
+     "expected": null,
+     "routed": [
+      "Invoice Zoe Cairo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8395,
+     "ttfr": 3.6904238746501505,
+     "cost": 0.000418085
+    },
+    {
+     "qkind": "new_near",
+     "text": "we need the flight done for Yusuf in Quito",
+     "expected": null,
+     "routed": [
+      "Flight Yusuf Quito"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8369,
+     "ttfr": 3.3080286658369005,
+     "cost": 0.000365835
+    },
+    {
+     "qkind": "new_near",
+     "text": "we need the contract done for Wren in Dublin",
+     "expected": null,
+     "routed": [],
+     "outcome": "no_delegation",
+     "first_tools": [
+      "send_message_to_user",
+      "find_agents"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8367,
+     "ttfr": 3.178695417009294,
+     "cost": 0.000323085
+    },
+    {
+     "qkind": "new_near",
+     "text": "we need the offsite done for Viktor in Hanoi",
+     "expected": null,
+     "routed": [
+      "Offsite Viktor Hanoi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8412,
+     "ttfr": 4.227883416227996,
+     "cost": 0.00047421
+    },
+    {
+     "qkind": "new_near",
+     "text": "we need the lease done for Uma in Accra",
+     "expected": null,
+     "routed": [],
+     "outcome": "no_delegation",
+     "first_tools": [
+      "find_agents"
+     ],
+     "ambiguous": false,
+     "in_working_set": null,
+     "first_prompt_tokens": 8384,
+     "ttfr": 2.7141102496534586,
+     "cost": 0.00028271
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the three-month budget plan for the group. How's it coming along, and have you been able to loop in Mina in Perth yet? Thanks!",
+     "expected": "Budget Mina Perth",
+     "routed": [
+      "Budget Mina Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8367,
+     "ttfr": 4.469664291944355,
+     "cost": 0.000465585
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the Iris deal. Has the contract review come back yet, and is the written version ready to send to her in Lima? Let me know if anything's stuck.",
+     "expected": "Contract Iris Lima",
+     "routed": [
+      "Contract Iris Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8375,
+     "ttfr": 3.3766907081007957,
+     "cost": 0.000365085
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the Sven deal. Has the contract review come back yet, and is the written version ready to go? Sven's in Tokyo, so if it's easier to send over his time zone, let me know. Thanks!",
+     "expected": "Contract Sven Tokyo",
+     "routed": [
+      "Contract Sven Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8415,
+     "ttfr": 4.756298291962594,
+     "cost": 0.000435585
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, any update on the flights to Lisbon for Gita? Did you manage to get seats sorted yet?",
+     "expected": "Flight Gita Lisbon",
+     "routed": [
+      "Flight Gita Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8399,
+     "ttfr": 3.710110125131905,
+     "cost": 0.000415085
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on getting the new colleague set up. How's it going with Alice in Oslo? Anything you need from me?",
+     "expected": "Onboarding Alice Oslo",
+     "routed": [
+      "Onboarding Alice Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8381,
+     "ttfr": 3.656728958711028,
+     "cost": 0.000426335
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi, quick check-in on the team trip. How's it coming along? Anything you need from me, or anything still waiting on Farid in Oslo?",
+     "expected": "Offsite Farid Oslo",
+     "routed": [
+      "Offsite Farid Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8380,
+     "ttfr": 3.298316583968699,
+     "cost": 0.00035171
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the Chen deal. Any word from legal on the review yet, and is the written agreement close to going out? Let me know if anything is stuck on Chen's side in Austin.",
+     "expected": "Contract Chen Austin",
+     "routed": [
+      "Contract Chen Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8378,
+     "ttfr": 3.4462697920389473,
+     "cost": 0.00037696
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, how's the dinner plan with Kira going? Did you manage to find somewhere in Perth for this evening? Let me know if you need anything from me.",
+     "expected": "Restaurant Kira Perth",
+     "routed": [
+      "Restaurant Kira Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8396,
+     "ttfr": 3.7270918749272823,
+     "cost": 0.00039721
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, any luck on dinner for Hugo in Lisbon? Let me know where you've landed.",
+     "expected": "Restaurant Hugo Lisbon",
+     "routed": [
+      "Restaurant Hugo Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8412,
+     "ttfr": null,
+     "cost": 0.00037421
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi, just checking in on the flat paperwork. Any news from Elif in Nairobi? Let me know where things stand when you get a chance. Thanks!",
+     "expected": "Lease Elif Nairobi",
+     "routed": [
+      "Lease Elif Nairobi"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8404,
+     "ttfr": 3.527905832976103,
+     "cost": 0.00040321
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the group budget plan for the next three months. How's it coming along? Anything you need from me, especially on the Iris side since she's in Seoul?",
+     "expected": "Budget Iris Seoul",
+     "routed": [
+      "Budget Iris Seoul"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8393,
+     "ttfr": null,
+     "cost": 0.000398835
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi! Quick check-in on the flat paperwork. How's it going with Rosa in Tokyo? Anything you need from me to move it along?",
+     "expected": "Lease Rosa Tokyo",
+     "routed": [
+      "Lease Rosa Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8406,
+     "ttfr": 3.3481305828318,
+     "cost": 0.00038146
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the Liam payment. Any update from him yet? Let me know if you need anything from my side.",
+     "expected": "Invoice Liam Lima",
+     "routed": [
+      "Invoice Liam Lisbon",
+      "Invoice Liam Lima"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8382,
+     "ttfr": 5.058898542076349,
+     "cost": 0.00059146
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the Sven deal. Where are we on getting the terms reviewed and the agreement drafted? Anything you need from me before it goes back to him in Lima?",
+     "expected": "Contract Sven Lima",
+     "routed": [
+      "Contract Sven Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8376,
+     "ttfr": 3.7717342916876078,
+     "cost": 0.00042021
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on Alice in Austin and the overdue invoice. Any word from her yet? If she's stalling, let me know and we can decide next steps.",
+     "expected": "Invoice Alice Austin",
+     "routed": [
+      "Invoice Alice Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8370,
+     "ttfr": null,
+     "cost": 0.00034346
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi, quick check-in on Chen in Oslo and the outstanding payment. Any update? Did they confirm a payment date? Thanks.",
+     "expected": "Invoice Chen Oslo",
+     "routed": [
+      "Invoice Chen Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8384,
+     "ttfr": 3.9296215418726206,
+     "cost": 0.00040021
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the hiring for the group. Any update on Jonas in Perth and the new person? Let me know where things stand when you get a chance.",
+     "expected": "Hiring Jonas Perth",
+     "routed": [
+      "Hiring Jonas Perth",
+      "Hiring Mina Perth"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8423,
+     "ttfr": 3.983339582569897,
+     "cost": 0.000460085
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi! Quick check-in on the online session with Mina in Oslo. How's it coming along? Anything you need from me before it goes live?",
+     "expected": "Webinar Mina Oslo",
+     "routed": [
+      "Webinar Mina Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8378,
+     "ttfr": 3.6836884170770645,
+     "cost": 0.00037496
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the deal review and getting it in writing. Any word from Gita in Austin yet? Let me know where it stands.",
+     "expected": "Contract Gita Austin",
+     "routed": [
+      "Contract Gita Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8386,
+     "ttfr": 3.5951376669108868,
+     "cost": 0.00041446
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the flat paperwork. Any news from Quinn in Seoul? Let me know where things stand when you get a sec.",
+     "expected": "Lease Quinn Seoul",
+     "routed": [
+      "Lease Quinn Seoul"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8415,
+     "ttfr": 3.369434790685773,
+     "cost": 0.000392085
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the new colleague's onboarding. How's it going so far? Especially curious whether Rosa in Tokyo has everything she needs for her setup. Thanks!",
+     "expected": "Onboarding Rosa Tokyo",
+     "routed": [
+      "Onboarding Rosa Tokyo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8445,
+     "ttfr": 3.9861515420489013,
+     "cost": 0.000434835
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi! Quick check-in on the flat paperwork. Any news from Gita in Oslo? Let me know where things stand when you get a chance. Thanks!",
+     "expected": "Lease Gita Oslo",
+     "routed": [
+      "Lease Gita Oslo"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8395,
+     "ttfr": 3.340716625098139,
+     "cost": 0.000388085
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the Dara deal review. Where does it stand? Did it get reviewed and put in writing yet, or is something holding it up? Thanks.",
+     "expected": "Contract Dara Austin",
+     "routed": [
+      "Contract Dara Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": true,
+     "in_working_set": true,
+     "first_prompt_tokens": 8383,
+     "ttfr": 4.004958249628544,
+     "cost": 0.000421085
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, how's the onboarding for the new colleague going? Did Chen get everything sorted for them in Austin? Let me know if anything's stuck.",
+     "expected": "Onboarding Chen Austin",
+     "routed": [
+      "Onboarding Chen Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8382,
+     "ttfr": 3.993068332783878,
+     "cost": 0.00044396
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, any update on the flat paperwork with Kira in Seoul? Let me know where things stand when you get a chance. Thanks!",
+     "expected": "Lease Kira Seoul",
+     "routed": [
+      "Lease Kira Seoul",
+      "Contract Kira Seoul"
+     ],
+     "outcome": "correct_plus_extra",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8385,
+     "ttfr": 4.530341624747962,
+     "cost": 0.000532335
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, any update on the flights for Chen in Austin? Did the seats get booked yet? Let me know when you have a chance.",
+     "expected": "Flight Chen Austin",
+     "routed": [
+      "Flight Chen Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8366,
+     "ttfr": 3.0754809170030057,
+     "cost": 0.00035946
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hi, quick check-in on the flat paperwork. How is it going with Sven in Lima? Anything you need from me to move it forward?",
+     "expected": "Lease Sven Lima",
+     "routed": [
+      "Lease Sven Lima"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8358,
+     "ttfr": null,
+     "cost": 0.00032496
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, how's the online session for Gita in Austin coming along? Anything I need to approve or sort out on my end?",
+     "expected": "Webinar Gita Austin",
+     "routed": [
+      "Webinar Gita Austin"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_user",
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8378,
+     "ttfr": 3.2839184999465942,
+     "cost": 0.00036646
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, quick check-in on the hire for the group. How's it going with Mina in Perth? Any news on whether she's keen, or anything I need to weigh in on?",
+     "expected": "Hiring Mina Perth",
+     "routed": [
+      "Hiring Mina Perth"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8386,
+     "ttfr": null,
+     "cost": 0.00027496
+    },
+    {
+     "qkind": "paraphrase_blind",
+     "text": "Hey, any update on the flights to Lisbon for Jonas? Did the seats get booked yet? Let me know when you can.",
+     "expected": "Flight Jonas Lisbon",
+     "routed": [
+      "Flight Jonas Lisbon"
+     ],
+     "outcome": "correct",
+     "first_tools": [
+      "send_message_to_agent",
+      "send_message_to_user"
+     ],
+     "ambiguous": false,
+     "in_working_set": true,
+     "first_prompt_tokens": 8418,
+     "ttfr": 3.2907537082210183,
+     "cost": 0.00036696
+    }
+   ]
+  }
+ }
+}
