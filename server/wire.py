@@ -76,6 +76,8 @@ RENAMES: tuple[tuple[str, str, str], ...] = (
     ("tags", r"(?<=\] )poke reply(?=:)", "assistant reply"),
     ("kinds", r'source="agent\|trigger\|watcher\|heartbeat"', 'source="execution|trigger|watcher|heartbeat"'),
     ("kinds", r'source="agent"', 'source="execution"'),
+    ("wording", r'"tool" or "roster"', '"tool" or "agent directory"'),
+    ("wording", r"doesn't exist in the roster", "doesn't exist in the agent directory"),
     ("tools", r"\bsend_draft\b", SHOW_DRAFT),
     ("tools", r"\bgmail_execute_draft\b", GMAIL_SEND_DRAFT),
     ("tools", r"\bcreateTrigger\b", CREATE_TRIGGER),

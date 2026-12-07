@@ -48,7 +48,7 @@ _TAG_NAMES = "|".join(
     )
 )
 XML_TAGS = rf"</?({_TAG_NAMES})\b"
-INTERNALS = r"\b(send_message_to_agent|send_message_to_user|send_draft|show_draft|execution agents?|interaction agent|roster|tool calls?|sub-?agents?|agents?)\b"
+INTERNALS = r"\b(send_message_to_agent|send_message_to_user|send_draft|show_draft|execution agents?|interaction agent|roster|agent directory|tool calls?|sub-?agents?|agents?)\b"
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐❤]")
 
 

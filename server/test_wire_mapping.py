@@ -13,7 +13,7 @@ from pathlib import Path
 from server import wire
 
 TESTDATA = Path(__file__).parent / "testdata"
-GROUPS = frozenset({"tags", "kinds", "tools"})
+GROUPS = frozenset({"tags", "kinds", "tools", "wording"})
 
 
 def _mapped(value: object) -> object:

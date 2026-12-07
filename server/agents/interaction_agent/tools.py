@@ -33,7 +33,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "send_message_to_agent",
-            "description": "Deliver instructions to a specific execution agent. Creates a new agent if the name doesn't exist in the roster, or reuses an existing one.",
+            "description": "Deliver instructions to a specific execution agent. Creates a new agent if the name doesn't exist in the agent directory, or reuses an existing one.",
             "parameters": {
                 "type": "object",
                 "properties": {
