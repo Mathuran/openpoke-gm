@@ -11,23 +11,35 @@ import { ChatMessages } from '@/components/chat/ChatMessages';
 import { ErrorBanner } from '@/components/chat/ErrorBanner';
 import { useAutoScroll } from '@/components/chat/useAutoScroll';
 import type { ChatBubble } from '@/components/chat/types';
+import { QaErrorBoundary } from '@/components/qa/QaErrorBoundary';
 import { QaPanel } from '@/components/qa/QaPanel';
 
 const POLL_INTERVAL_MS = 1500; // chat history
 const RESPONSE_POLL_INTERVAL_MS = 1000; // while waiting for the assistant's reply
 const TYPING_PING_MS = 1000;
+const TIMEZONE_RETRY_MS = 5000;
+const TIMEZONE_RETRIES = 5;
 
 const formatEscapeCharacters = (text: string): string => {
   return text.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\r/g, '\r').replace(/\\\\/g, '\\');
 };
 
-const isRenderableMessage = (entry: any) =>
-  typeof entry?.role === 'string' && typeof entry?.content === 'string' && entry.content.trim().length > 0;
+interface HistoryMessage {
+  role: string;
+  content: string;
+}
 
-const toBubbles = (payload: any): ChatBubble[] => {
-  if (!Array.isArray(payload?.messages)) return [];
+const isRenderableMessage = (entry: unknown): entry is HistoryMessage => {
+  if (typeof entry !== 'object' || entry === null) return false;
+  const { role, content } = entry as Record<string, unknown>;
+  return typeof role === 'string' && typeof content === 'string' && content.trim().length > 0;
+};
 
-  return payload.messages.filter(isRenderableMessage).map((message: any, index: number) => ({
+const toBubbles = (payload: unknown): ChatBubble[] => {
+  const messages = (payload as { messages?: unknown } | null)?.messages;
+  if (!Array.isArray(messages)) return [];
+
+  return messages.filter(isRenderableMessage).map((message, index) => ({
     id: `history-${index}`,
     role: message.role,
     text: formatEscapeCharacters(message.content),
@@ -35,7 +47,7 @@ const toBubbles = (payload: any): ChatBubble[] => {
 };
 
 export default function Page() {
-  const { settings, setSettings } = useSettings();
+  const { settings, loaded: settingsLoaded, setSettings } = useSettings();
   const { runtime, refresh: refreshRuntime, save: saveRuntime } = useRuntimeSettings();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -70,10 +82,10 @@ export default function Page() {
     try {
       const res = await fetch('/api/chat/history', { cache: 'no-store' });
       if (!res.ok) return;
-      const data = await res.json();
+      const data: unknown = await res.json();
       setMessages(toBubbles(data));
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return;
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       console.error('Failed to load chat history', err);
     }
   }, []);
@@ -82,37 +94,47 @@ export default function Page() {
     void loadHistory();
   }, [loadHistory]);
 
-  // Detect and store browser timezone on first load
+  // Tell the server the user's timezone: the one chosen in Settings, else the browser's (which is then stored).
+  // Waits for the stored value to be read, or a saved choice would be overwritten by the browser's zone on every load.
+  const postedTimezone = useRef<string | null>(null);
   useEffect(() => {
-    const detectAndStoreTimezone = async () => {
-      // Only run if timezone not already stored
-      if (settings.timezone) return;
+    if (!settingsLoaded) return;
+    const timezone = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!timezone || postedTimezone.current === timezone) return;
 
+    let cancelled = false;
+    let timer: number | undefined;
+    const post = async (attempt: number) => {
       try {
-        const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-        // Send to server
         const response = await fetch('/api/timezone', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ timezone: browserTimezone }),
+          body: JSON.stringify({ timezone }),
         });
-
         if (response.ok) {
-          // Update local settings
-          setSettings({ ...settings, timezone: browserTimezone });
+          postedTimezone.current = timezone;
+          if (!cancelled && !settings.timezone) setSettings({ timezone });
+          return;
         }
       } catch (error) {
-        // Fail silently - timezone detection is not critical
-        console.debug('Timezone detection failed:', error);
+        console.debug('Timezone update failed:', error);
+      }
+      // The server may still be starting: try again a few times, so reminders are not read in UTC until a reload.
+      if (!cancelled && attempt < TIMEZONE_RETRIES) {
+        timer = window.setTimeout(() => void post(attempt + 1), TIMEZONE_RETRY_MS);
       }
     };
 
-    void detectAndStoreTimezone();
-  }, [settings, setSettings]);
+    void post(1);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [settingsLoaded, settings.timezone, setSettings]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
+      if (document.hidden) return; // nobody is looking: do not poll the whole transcript every 1.5 s
       void loadHistory();
     }, POLL_INTERVAL_MS);
 
@@ -154,9 +176,9 @@ export default function Page() {
           const detail = await res.text();
           throw new Error(detail || `Request failed (${res.status})`);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error('Failed to send message', err);
-        setError(err?.message || 'Failed to send message');
+        setError(err instanceof Error && err.message ? err.message : 'Failed to send message');
         // Remove the optimistic message on error
         setMessages((prev) => prev.filter((msg) => msg.id !== userMessage.id));
         setIsWaitingForResponse(false);
@@ -172,7 +194,7 @@ export default function Page() {
           try {
             const res = await fetch('/api/chat/history', { cache: 'no-store' });
             if (res.ok) {
-              const data = await res.json();
+              const data: unknown = await res.json();
               const currentMessages = toBubbles(data);
 
               // Check if the last message is from assistant and contains our user message
@@ -223,7 +245,11 @@ export default function Page() {
   }, [setMessages]);
 
   const triggerClearHistory = useCallback(() => {
-    void handleClearHistory();
+    // Clear also removes the agents, their logs and every scheduled reminder, which the chat does not show.
+    const ok = window.confirm(
+      'Clear the conversation?\n\nThis also deletes the activity feed, all agents and every scheduled reminder. It cannot be undone.',
+    );
+    if (ok) void handleClearHistory();
   }, [handleClearHistory]);
 
   const lastTypingPing = useRef(0);
@@ -296,7 +322,9 @@ export default function Page() {
 
           {panelOpen && (
             <div className="min-h-0 min-w-0 flex-1">
-              <QaPanel resetKey={feedResetKey} gmailBackend={runtime?.gmail_backend} onUseMock={switchToMockGmail} />
+              <QaErrorBoundary resetKey={feedResetKey}>
+                <QaPanel resetKey={feedResetKey} gmailBackend={runtime?.gmail_backend} onUseMock={switchToMockGmail} />
+              </QaErrorBoundary>
             </div>
           )}
         </div>

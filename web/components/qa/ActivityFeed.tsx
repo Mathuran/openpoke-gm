@@ -258,6 +258,8 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
           {d.tool && <Field label="tool" value={d.tool} />}
           {d.args_logged !== undefined && <Block label="args (as logged)" value={pretty(d.args_logged)} />}
           {d.text !== undefined && <Block label="text" value={d.text} plain />}
+          {typeof d.instructions === 'string' && <Block label="instructions" value={d.instructions} plain />}
+          {typeof d.response === 'string' && <Block label="response" value={d.response} plain />}
           {d.result !== undefined && <Block label="result" value={pretty(d.result)} />}
           {Array.isArray(d.tool_log) && d.tool_log.length > 0 && (
             <Block label="Gmail calls" value={d.tool_log.join('\n')} />

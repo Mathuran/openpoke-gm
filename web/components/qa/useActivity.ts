@@ -44,6 +44,11 @@ export function useActivity(background: boolean, resetKey: number) {
 
     const poll = async () => {
       let again = false;
+      if (document.hidden) {
+        // Nobody is looking: wait without asking the server (the next visible tick catches up from the cursor).
+        timer = window.setTimeout(() => void poll(), POLL_INTERVAL_MS);
+        return;
+      }
       try {
         const fresh = cursor.current === null;
         const page = await getJson<ActivityPage>(
@@ -54,11 +59,11 @@ export function useActivity(background: boolean, resetKey: number) {
         cursor.current = page.cursor;
         again = page.has_more && !fresh;
         setError(null);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (stopped) return;
         // A cleared history invalidates the cursor: start over from the latest rows.
         if (err instanceof HttpError && err.status === 400) cursor.current = null;
-        setError(err?.message || 'Failed to load activity');
+        setError(err instanceof Error && err.message ? err.message : 'Failed to load activity');
       }
       if (!stopped) timer = window.setTimeout(() => void poll(), again ? 0 : POLL_INTERVAL_MS);
     };
