@@ -66,7 +66,9 @@ def render_event_blocks(events: list["InboundEvent"]) -> str:
 
     blocks: list[str] = []
     for event in events:
-        body = event.text.strip()
+        # Escaped like the history is: an execution result or a mail summary is text an LLM wrote after reading mail,
+        # and must not be able to close its block and open a forged <new_user_message>.
+        body = escape(event.text.strip(), quote=False)
         if event.kind == "user":
             blocks.append(f"<new_user_message>\n{body}\n</new_user_message>")
         else:

@@ -271,5 +271,5 @@ def _agents_with_triggers() -> set[str]:
 # Wrap the current message in appropriate XML tags based on sender type
 def _render_current_turn(latest_text: str, message_type: str) -> str:
     tag = wire.NEW_EXECUTION_MESSAGE if message_type == wire.EXECUTION_KIND else wire.NEW_USER_MESSAGE
-    body = latest_text.strip()
+    body = escape(latest_text.strip(), quote=False)  # as in render_event_blocks: the text cannot close its own block
     return f"<{tag}>\n{body}\n</{tag}>"

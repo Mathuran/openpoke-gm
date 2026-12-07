@@ -11,6 +11,7 @@ from .... import wire
 from ....config import data_dir
 from ....logging_config import logger
 from ....migrations import data_file
+from ....utils.log_lines import split_log_lines
 from ....utils.timezones import now_in_user_timezone
 from .state import LogEntry, SummaryState
 
@@ -98,7 +99,7 @@ class WorkingMemoryLog:
     def load_summary_state(self) -> SummaryState:
         with self._lock:
             try:
-                lines = self._path.read_text(encoding="utf-8").splitlines()
+                lines = split_log_lines(self._path.read_text(encoding="utf-8"))
             except FileNotFoundError:
                 return SummaryState.empty()
             except Exception as exc:  # pragma: no cover - defensive

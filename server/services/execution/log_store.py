@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ...config import data_dir
 from ...logging_config import logger
+from ...utils.log_lines import split_log_lines
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
 
@@ -157,7 +158,7 @@ class ExecutionAgentLogStore:
         path = self._log_path(agent_name)
         with self._lock_for(agent_name):
             try:
-                lines = path.read_text(encoding="utf-8").splitlines()
+                lines = split_log_lines(path.read_text(encoding="utf-8"))
             except FileNotFoundError:
                 lines = []
             except Exception as exc:

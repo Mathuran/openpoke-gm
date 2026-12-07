@@ -13,6 +13,7 @@ from ...config import data_dir, get_settings
 from ...logging_config import logger
 from ...migrations import data_file
 from ...schemas import ChatMessage
+from ...utils.log_lines import split_log_lines
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
 
@@ -133,7 +134,7 @@ class ConversationLog:
     def _read_lines(self) -> list[str]:
         with self._lock:
             try:
-                lines = self._path.read_text(encoding="utf-8").splitlines()
+                lines = split_log_lines(self._path.read_text(encoding="utf-8"))
             except FileNotFoundError:
                 lines = []
             except Exception as exc:  # pragma: no cover - defensive

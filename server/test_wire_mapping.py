@@ -15,12 +15,19 @@ from server import wire
 TESTDATA = Path(__file__).parent / "testdata"
 GROUPS = frozenset({"tags", "kinds", "tools", "wording"})
 
+# Edits made after the rename, on purpose, each with the review finding that asked for it: (before, after).
+# The only one: the text of an event is escaped like the history (the snapshot's event text is "<kind> <text> & more").
+LATER_EDITS = (("<text> & more", "&lt;text&gt; &amp; more"),)  # S1-01 (docs/review/units/01-interaction-agent.md)
+
 
 def _mapped(value: object) -> object:
     """Apply the renames to every string of a parsed snapshot (the raw JSON text escapes the quotes they match)."""
 
     if isinstance(value, str):
-        return wire.apply_renames(value, GROUPS)
+        renamed = wire.apply_renames(value, GROUPS)
+        for before, after in LATER_EDITS:
+            renamed = renamed.replace(before, after)
+        return renamed
     if isinstance(value, dict):
         return {key: _mapped(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -49,6 +56,12 @@ def test_the_golden_text_differs_from_before_the_rename_only_by_the_listed_renam
     assert want.keys() == got.keys(), f"snapshot keys differ: {sorted(want.keys() ^ got.keys())}"
     changed = [key for key in want if want[key] != got[key]]
     assert not changed, f"LLM-facing text differs from the mapped pre-rename snapshot in: {changed}"
+
+
+def test_the_later_edits_apply_somewhere():
+    before = json.dumps(json.loads((TESTDATA / "golden_llm_text_pre_wire.json").read_text(encoding="utf-8")))
+    for old, _new in LATER_EDITS:
+        assert old in before
 
 
 def test_the_rename_table_actually_renames_something():
