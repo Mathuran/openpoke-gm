@@ -107,7 +107,10 @@ async def execute(args: argparse.Namespace) -> int:
         settings.openrouter_api_key = "stub-key"
         from benchmarks.stub_llm import install_stub_jev
 
-        install_stub_jev()  # the Jev judge is a different endpoint from chat completions, so the stub server cannot answer it
+        try:
+            install_stub_jev()  # the Jev judge is a different endpoint from chat completions, so the stub server cannot answer it
+        except ImportError:  # the pre-Jev baseline has no such client, so nothing needs stubbing
+            pass
     elif not settings.openrouter_api_key:
         sys.exit("OPENROUTER_API_KEY is not set (put it in .env or the environment), or use --profile stub")
     if not args.verbose:
