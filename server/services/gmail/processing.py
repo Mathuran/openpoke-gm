@@ -5,9 +5,10 @@ from __future__ import annotations
 import base64
 import html
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from datetime import UTC, datetime
+from typing import Any
 
 from bs4 import BeautifulSoup
 
@@ -15,7 +16,7 @@ from ...logging_config import logger
 from ...utils.timezones import convert_to_user_timezone
 
 
-def find_part_text(part: Any, mime_type: str) -> Optional[str]:
+def find_part_text(part: Any, mime_type: str) -> str | None:
     """Depth-first search of a Gmail payload tree for the first inline part of `mime_type`.
 
     Handles single-part messages (body on the root), multipart/alternative, and
@@ -37,7 +38,7 @@ def find_part_text(part: Any, mime_type: str) -> Optional[str]:
     return None
 
 
-def _decode_base64url(data: str) -> Optional[str]:
+def _decode_base64url(data: str) -> str | None:
     try:
         padded = data + "=" * (-len(data) % 4)
         return base64.urlsafe_b64decode(padded).decode("utf-8", errors="replace")
@@ -80,7 +81,7 @@ class EmailTextCleaner:
     # Public API
     # ------------------------------------------------------------------
     # Extract and clean email content from Gmail API message payload
-    def clean_email_content(self, message: Dict[str, Any]) -> str:
+    def clean_email_content(self, message: dict[str, Any]) -> str:
         """Return cleaned plain-text representation of a Gmail message."""
 
         html_content = self._extract_html_body(message)
@@ -219,18 +220,18 @@ class EmailTextCleaner:
         stripped = re.sub(r"\s+", " ", stripped)
         return self.post_process_text(stripped)
 
-    def _extract_html_body(self, message: Dict[str, Any]) -> Optional[str]:
+    def _extract_html_body(self, message: dict[str, Any]) -> str | None:
         return find_part_text(message.get("payload"), "text/html") or message.get("htmlBody")
 
-    def _extract_plain_body(self, message: Dict[str, Any]) -> Optional[str]:
+    def _extract_plain_body(self, message: dict[str, Any]) -> str | None:
         return (
             find_part_text(message.get("payload"), "text/plain")
             or message.get("textBody")
             or message.get("messageText")
         )
 
-    def extract_attachment_info(self, attachments: Iterable[Any]) -> Tuple[bool, int, List[str]]:
-        filenames: List[str] = []
+    def extract_attachment_info(self, attachments: Iterable[Any]) -> tuple[bool, int, list[str]]:
+        filenames: list[str] = []
         count = 0
         for item in attachments or []:
             if isinstance(item, dict):
@@ -246,17 +247,17 @@ class ProcessedEmail:
     """Normalized Gmail message representation."""
 
     id: str
-    thread_id: Optional[str]
+    thread_id: str | None
     query: str
     subject: str
     sender: str
     recipient: str
     timestamp: datetime
-    label_ids: List[str]
+    label_ids: list[str]
     clean_text: str
     has_attachments: bool
     attachment_count: int
-    attachment_filenames: List[str]
+    attachment_filenames: list[str]
 
 
 # ----------------------------------------------------------------------
@@ -264,7 +265,7 @@ class ProcessedEmail:
 # ----------------------------------------------------------------------
 
 # Parse Gmail timestamp string into timezone-aware datetime object
-def parse_gmail_timestamp(raw: Optional[str]) -> Optional[datetime]:
+def parse_gmail_timestamp(raw: str | None) -> datetime | None:
     if not raw:
         return None
 
@@ -278,11 +279,11 @@ def parse_gmail_timestamp(raw: Optional[str]) -> Optional[datetime]:
 
 # Convert raw Gmail API message into a clean ProcessedEmail object
 def build_processed_email(
-    message: Dict[str, Any],
+    message: dict[str, Any],
     *,
     query: str,
-    cleaner: Optional[EmailTextCleaner] = None,
-) -> Optional[ProcessedEmail]:
+    cleaner: EmailTextCleaner | None = None,
+) -> ProcessedEmail | None:
     message_id = (message.get("messageId") or message.get("id") or "").strip()
     if not message_id:
         logger.warning("Skipping email with missing message ID")
@@ -293,7 +294,7 @@ def build_processed_email(
     timestamp = parse_gmail_timestamp(message.get("messageTimestamp"))
     if not timestamp:
         logger.warning("Email missing timestamp; using current time", extra={"message_id": message_id})
-        timestamp = convert_to_user_timezone(datetime.now(timezone.utc))
+        timestamp = convert_to_user_timezone(datetime.now(UTC))
 
     try:
         clean_text = cleaner.clean_email_content(message)
@@ -331,12 +332,12 @@ def build_processed_email(
 
 # Convert multiple raw Gmail messages into ProcessedEmail objects
 def build_processed_emails(
-    messages: Sequence[Dict[str, Any]],
+    messages: Sequence[dict[str, Any]],
     *,
     query: str,
-    cleaner: Optional[EmailTextCleaner] = None,
-) -> List[ProcessedEmail]:
-    processed: List[ProcessedEmail] = []
+    cleaner: EmailTextCleaner | None = None,
+) -> list[ProcessedEmail]:
+    processed: list[ProcessedEmail] = []
     for message in messages:
         if not isinstance(message, dict):
             continue
@@ -351,12 +352,12 @@ def parse_gmail_fetch_response(
     raw_result: Any,
     *,
     query: str,
-    cleaner: Optional[EmailTextCleaner] = None,
-) -> Tuple[List[ProcessedEmail], Optional[str]]:
+    cleaner: EmailTextCleaner | None = None,
+) -> tuple[list[ProcessedEmail], str | None]:
     """Convert Composio Gmail fetch payload into processed email models."""
 
-    emails: List[ProcessedEmail] = []
-    next_page: Optional[str] = None
+    emails: list[ProcessedEmail] = []
+    next_page: str | None = None
 
     containers = [raw_result] if isinstance(raw_result, dict) else (
         raw_result if isinstance(raw_result, list) else []
@@ -366,7 +367,7 @@ def parse_gmail_fetch_response(
         if not isinstance(container, dict):
             continue
 
-        messages_block: Optional[Sequence[Any]] = None
+        messages_block: Sequence[Any] | None = None
 
         data_section = container.get("data")
         if isinstance(data_section, dict):
@@ -401,6 +402,6 @@ __all__ = [
     "build_processed_email",
     "build_processed_emails",
     "convert_to_user_timezone",
-    "parse_gmail_timestamp",
     "parse_gmail_fetch_response",
+    "parse_gmail_timestamp",
 ]

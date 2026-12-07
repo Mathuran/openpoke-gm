@@ -1,14 +1,16 @@
 """The busy benchmark inbox: size, look-alikes, long threads, determinism. Runs on in-memory Mocked Gmail ($0)."""
 
+from datetime import UTC
+
 from benchmarks.mailbox import FACTS, facts_ok, seed_busy
-from server.services.mocked_gmail.simulator import MockGmail
 from server.services.mocked_gmail.clock import FrozenClock
+from server.services.mocked_gmail.simulator import MockGmail
 
 
 def build(seed=7):
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    mock = MockGmail(user_email="me@example.test", user_name="Me", clock=FrozenClock(datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)))
+    mock = MockGmail(user_email="me@example.test", user_name="Me", clock=FrozenClock(datetime(2026, 12, 7, 12, 0, tzinfo=UTC)))
     return mock, seed_busy(mock, seed)
 
 

@@ -11,9 +11,8 @@ import argparse
 import html
 import json
 import re
-from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from benchmarks.report import mean, pct, sections, verdict
 
@@ -42,7 +41,7 @@ def inline(text: str) -> str:
 def md_to_html(md: str, shift: int = 1) -> str:
     """Headings, paragraphs, lists, tables, **bold**, `code`, blockquotes: all this report's markdown uses."""
 
-    out: List[str] = []
+    out: list[str] = []
     lines = md.splitlines()
     i = 0
     while i < len(lines):
@@ -70,7 +69,7 @@ def md_to_html(md: str, shift: int = 1) -> str:
     return "\n".join(out)
 
 
-def svg_lines(title: str, xs: List[Any], series: Dict[str, List[float]], unit: str = "", w: int = 460, h: int = 190) -> str:
+def svg_lines(title: str, xs: list[Any], series: dict[str, list[float]], unit: str = "", w: int = 460, h: int = 190) -> str:
     """Line chart over categorical x values (series name -> y per x)."""
 
     top = max((v for ys in series.values() for v in ys if v is not None), default=1) or 1
@@ -89,7 +88,7 @@ def svg_lines(title: str, xs: List[Any], series: Dict[str, List[float]], unit: s
     return f'<svg viewBox="0 0 {w} {h}" width="{w}" role="img" aria-label="{html.escape(title)}">{"".join(g)}</svg>'
 
 
-def svg_bars(title: str, cats: List[str], series: Dict[str, List[float]], unit: str = "s", w: int = 460, h: int = 190) -> str:
+def svg_bars(title: str, cats: list[str], series: dict[str, list[float]], unit: str = "s", w: int = 460, h: int = 190) -> str:
     top = max((v for ys in series.values() for v in ys if v is not None), default=1) or 1
     band = (w - 62) / max(len(cats), 1)
     bar = band / (len(series) + 1)
@@ -106,13 +105,13 @@ def svg_bars(title: str, cats: List[str], series: Dict[str, List[float]], unit: 
     return f'<svg viewBox="0 0 {w} {h}" width="{w}" role="img" aria-label="{html.escape(title)}">{"".join(g)}</svg>'
 
 
-def label(results: Dict[str, Any]) -> str:
+def label(results: dict[str, Any]) -> str:
     meta = results["meta"]
     model = next(iter(meta["models"].values()), meta["profile"])
     return model.split("/")[-1]
 
 
-def charts(runs: List[Dict[str, Any]]) -> str:
+def charts(runs: list[dict[str, Any]]) -> str:
     names = [label(r) for r in runs]
     legend = '<div class="legend">' + "".join(f'<span><i style="background:{COLORS[i % 2]}"></i>{html.escape(n)}</span>' for i, n in enumerate(names)) + "</div>"
     out = []
@@ -142,14 +141,14 @@ def charts(runs: List[Dict[str, Any]]) -> str:
     return legend + '<div style="display:flex;flex-wrap:wrap;gap:16px">' + "".join(out) + "</div>"
 
 
-def scorecard(runs: List[Dict[str, Any]], all_checks: List[Dict[str, Any]]) -> str:
+def scorecard(runs: list[dict[str, Any]], all_checks: list[dict[str, Any]]) -> str:
     names = [label(r) for r in runs]
     keys = list(dict.fromkeys(k for c in all_checks for k in c))
     rows = "".join(f"<tr><td>{html.escape(k)}</td>" + "".join(f'<td class="{verdict(c.get(k)).replace("/", chr(92) + "/")}">{verdict(c.get(k))}</td>' for c in all_checks) + "</tr>" for k in keys)
-    return f'<div class="scroll"><table><tr><th>check (budget in report.py)</th>' + "".join(f"<th>{html.escape(n)}</th>" for n in names) + f"</tr>{rows}</table></div>"
+    return '<div class="scroll"><table><tr><th>check (budget in report.py)</th>' + "".join(f"<th>{html.escape(n)}</th>" for n in names) + f"</tr>{rows}</table></div>"
 
 
-def headline_cards(runs: List[Dict[str, Any]]) -> str:
+def headline_cards(runs: list[dict[str, Any]]) -> str:
     cards = []
     for run in runs:
         wl = run.get("workload", {}).get("runs", [])
@@ -162,7 +161,7 @@ def headline_cards(runs: List[Dict[str, Any]]) -> str:
     return "".join(f'<h3>{html.escape(n)}</h3><div class="cards">' + "".join(f'<div class="card"><b>{v}</b><span>{html.escape(t)}</span></div>' for v, t in cs) + "</div>" for n, cs in cards)
 
 
-def build(paths: List[Path], title: str) -> str:
+def build(paths: list[Path], title: str) -> str:
     runs = [json.loads(p.read_text()) for p in paths]
     parsed = [sections(r) for r in runs]
     body = [f"<h1>{html.escape(title)}</h1>", "<p class='mute'>Baseline of the current OpenPoke, measured against Mocked Gmail. Numbers marked single-sample have one repeat; "

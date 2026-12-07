@@ -18,9 +18,9 @@ import argparse
 import asyncio
 import json
 import sys
-from datetime import datetime, timezone
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Awaitable, Callable, Dict, List, Optional
 
 from benchmarks.ranker_bench import BLIND_FIXTURE, paraphrase_targets
 
@@ -36,7 +36,7 @@ PROMPT_TEMPLATE = ("A while ago you asked your assistant to take care of this: {
                    "Word it the way you naturally would; mention only the details you would actually mention.")
 
 
-def prompt_for(target: Dict[str, str]) -> str:
+def prompt_for(target: dict[str, str]) -> str:
     return PROMPT_TEMPLATE.format(intent=target["intent"], person=target["person"], city=target["city"])
 
 
@@ -44,7 +44,7 @@ def _tokens(text: str) -> int:
     return round(len(text) / 4) + 4  # rough chars-per-token plus per-message overhead
 
 
-def estimate_usd(targets: List[Dict[str, str]], price: tuple) -> Dict[str, float]:
+def estimate_usd(targets: list[dict[str, str]], price: tuple) -> dict[str, float]:
     prompt_tokens = sum(_tokens(SYSTEM) + _tokens(prompt_for(t)) for t in targets)
     completion_tokens = EST_OUTPUT_TOKENS * len(targets)
     usd = prompt_tokens * price[0] / 1e6 + completion_tokens * price[1] / 1e6
@@ -58,10 +58,10 @@ def clean(text: str) -> str:
     return text
 
 
-Call = Callable[[str, str, str], Awaitable[Dict]]  # (model, system, user) -> OpenRouter-style response
+Call = Callable[[str, str, str], Awaitable[dict]]  # (model, system, user) -> OpenRouter-style response
 
 
-async def _openrouter_call(model: str, system: str, user: str) -> Dict:
+async def _openrouter_call(model: str, system: str, user: str) -> dict:
     from server.config import get_settings  # imported here so --dry-run never loads the client
     from server.openrouter_client import request_chat_completion
 
@@ -69,8 +69,8 @@ async def _openrouter_call(model: str, system: str, user: str) -> Dict:
                                          api_key=get_settings().openrouter_api_key)
 
 
-async def generate(targets: List[Dict[str, str]], model: str, price: tuple, max_usd: float,
-                   call: Optional[Call] = None) -> Dict:
+async def generate(targets: list[dict[str, str]], model: str, price: tuple, max_usd: float,
+                   call: Call | None = None) -> dict:
     """One call per target; stops (raises) before a call that could push spend past ``max_usd``."""
     call = call or _openrouter_call
     per_call_cap = estimate_usd(targets[:1], price)["usd"] * 3 if targets else 0.0
@@ -86,11 +86,11 @@ async def generate(targets: List[Dict[str, str]], model: str, price: tuple, max_
         if not text:
             raise RuntimeError(f"empty paraphrase for {t['key']}")
         items.append({**t, "text": text})
-    return {"version": 1, "author_model": model, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    return {"version": 1, "author_model": model, "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "prompt_template": PROMPT_TEMPLATE, "system": SYSTEM, "spent_usd_estimate": round(spent, 6), "items": items}
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="print prompts and cost estimate; no network call")
     ap.add_argument("--model", default=DEFAULT_MODEL, help="OpenRouter model id (default %(default)s)")

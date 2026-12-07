@@ -2,14 +2,14 @@
 
 import inspect
 import json
-from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass
+from typing import Any
 
-from .agent import ExecutionAgent
-from .tools import get_tool_schemas, get_tool_registry
 from ...config import get_settings
-from ...openrouter_client import request_chat_completion
 from ...logging_config import logger
+from ...openrouter_client import request_chat_completion
+from .agent import ExecutionAgent
+from .tools import get_tool_registry, get_tool_schemas
 
 
 @dataclass
@@ -18,9 +18,9 @@ class ExecutionResult:
     agent_name: str
     success: bool
     response: str
-    error: Optional[str] = None
-    tools_executed: List[str] = None
-    tool_args: List[str] = None  # JSON of each call's arguments, parallel to tools_executed
+    error: str | None = None
+    tools_executed: list[str] = None
+    tool_args: list[str] = None  # JSON of each call's arguments, parallel to tools_executed
     cancelled: bool = False  # stopped before finishing, because a newer request replaced it
 
 
@@ -50,7 +50,7 @@ class ExecutionAgentRuntime:
         self.model = settings.execution_agent_model
         self.tool_registry = get_tool_registry(agent_name=agent_name)
         self.tool_schemas = get_tool_schemas()
-        self.changes: List[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
+        self.changes: list[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
 
         if not self.api_key:
             raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")
@@ -64,9 +64,9 @@ class ExecutionAgentRuntime:
 
             # Start conversation with the instruction
             messages = [{"role": "user", "content": instructions}]
-            tools_executed: List[str] = []
-            tool_args_executed: List[str] = []
-            final_response: Optional[str] = None
+            tools_executed: list[str] = []
+            tool_args_executed: list[str] = []
+            final_response: str | None = None
 
             for iteration in range(self.MAX_TOOL_ITERATIONS):
                 logger.info(
@@ -81,7 +81,7 @@ class ExecutionAgentRuntime:
                 raw_tool_calls = assistant_message.get("tool_calls", []) or []
                 parsed_tool_calls = self._extract_tool_calls(raw_tool_calls)
 
-                assistant_entry: Dict[str, Any] = {
+                assistant_entry: dict[str, Any] = {
                     "role": "assistant",
                     "content": assistant_message.get("content", "") or "",
                 }
@@ -172,7 +172,7 @@ class ExecutionAgentRuntime:
             )
 
     # Execute OpenRouter API call with system prompt, messages, and optional tool schemas
-    async def _make_llm_call(self, system_prompt: str, messages: List[Dict], with_tools: bool) -> Dict:
+    async def _make_llm_call(self, system_prompt: str, messages: list[dict], with_tools: bool) -> dict:
         """Make an LLM call."""
         tools_to_send = self.tool_schemas if with_tools else None
         logger.info(f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}")
@@ -185,9 +185,9 @@ class ExecutionAgentRuntime:
         )
 
     # Parse and validate tool calls from LLM response into structured format
-    def _extract_tool_calls(self, raw_tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def _extract_tool_calls(self, raw_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Extract tool calls from an assistant message."""
-        tool_calls: List[Dict[str, Any]] = []
+        tool_calls: list[dict[str, Any]] = []
 
         for tool in raw_tools:
             function = tool.get("function", {})
@@ -223,11 +223,11 @@ class ExecutionAgentRuntime:
         tool_name: str,
         success: bool,
         result: Any,
-        arguments: Dict[str, Any],
+        arguments: dict[str, Any],
     ) -> str:
         """Build a structured string for tool responses."""
         if success:
-            payload: Dict[str, Any] = {
+            payload: dict[str, Any] = {
                 "tool": tool_name,
                 "status": "success",
                 "arguments": arguments,
@@ -244,7 +244,7 @@ class ExecutionAgentRuntime:
         return self._safe_json_dump(payload)
 
     # Execute tool function from registry with error handling and async support
-    async def _execute_tool(self, tool_name: str, arguments: Dict) -> Tuple[bool, Any]:
+    async def _execute_tool(self, tool_name: str, arguments: dict) -> tuple[bool, Any]:
         """Execute a tool. Returns (success, result)."""
         tool_func = self.tool_registry.get(tool_name)
         if not tool_func:

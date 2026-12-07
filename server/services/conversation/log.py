@@ -3,16 +3,16 @@ from __future__ import annotations
 import re
 import threading
 import time
+from collections.abc import Iterator
 from html import escape, unescape
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Protocol, Tuple
+from typing import TYPE_CHECKING, Protocol
 
 from ...config import data_dir, get_settings
 from ...logging_config import logger
 from ...models import ChatMessage
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover - used for type checkers only
     from .summarization import WorkingMemoryLog
@@ -38,7 +38,7 @@ def _decode_payload(payload: str) -> str:
 
 
 def _default_formatter(
-    tag: str, timestamp: str, payload: str, attrs: Optional[Dict[str, str]] = None
+    tag: str, timestamp: str, payload: str, attrs: dict[str, str] | None = None
 ) -> str:
     encoded = _encode_payload(payload)
     # Extra attributes (source, turn) go before the timestamp; readers that only
@@ -47,7 +47,7 @@ def _default_formatter(
     return f"<{tag}{extra} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
 
 
-def _resolve_working_memory_log() -> "WorkingMemoryLog":
+def _resolve_working_memory_log() -> WorkingMemoryLog:
     from .summarization import get_working_memory_log
 
     return get_working_memory_log()
@@ -72,7 +72,7 @@ class ConversationLog:
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("conversation log directory creation failed", extra={"error": str(exc)})
 
-    def _append(self, tag: str, payload: str, **attrs: Optional[str]) -> str:
+    def _append(self, tag: str, payload: str, **attrs: str | None) -> str:
         timestamp = now_in_user_timezone("%Y-%m-%d %H:%M:%S")
         attributes = {key: str(value) for key, value in attrs.items() if value}
         turn = current_turn()
@@ -95,14 +95,14 @@ class ConversationLog:
         self._notify_summarization()
         return timestamp
 
-    def _parse_line(self, line: str) -> Optional[Tuple[str, str, str]]:
+    def _parse_line(self, line: str) -> tuple[str, str, str] | None:
         parsed = self._parse_line_attrs(line)
         if parsed is None:
             return None
         tag, attributes, payload = parsed
         return tag, attributes.get("timestamp", ""), payload
 
-    def _parse_line_attrs(self, line: str) -> Optional[Tuple[str, Dict[str, str], str]]:
+    def _parse_line_attrs(self, line: str) -> tuple[str, dict[str, str], str] | None:
         stripped = line.strip()
         if not stripped.startswith("<") or "</" not in stripped:
             return None
@@ -122,12 +122,12 @@ class ConversationLog:
         if closing_tag != tag:
             return None
         payload = stripped[open_end + 1 : close_start]
-        attributes: Dict[str, str] = {
+        attributes: dict[str, str] = {
             match.group(1): unescape(match.group(2)) for match in _ATTR_PATTERN.finditer(attr_string)
         }
         return tag, attributes, _decode_payload(payload)
 
-    def _read_lines(self) -> List[str]:
+    def _read_lines(self) -> list[str]:
         with self._lock:
             try:
                 lines = self._path.read_text(encoding="utf-8").splitlines()
@@ -140,13 +140,13 @@ class ConversationLog:
                 raise
         return lines
 
-    def iter_entries(self) -> Iterator[Tuple[str, str, str]]:
+    def iter_entries(self) -> Iterator[tuple[str, str, str]]:
         for line in self._read_lines():
             item = self._parse_line(line)
             if item is not None:
                 yield item
 
-    def iter_records(self) -> Iterator[Tuple[str, Dict[str, str], str]]:
+    def iter_records(self) -> Iterator[tuple[str, dict[str, str], str]]:
         """Like ``iter_entries`` but with every attribute (timestamp, source, turn)."""
 
         for line in self._read_lines():
@@ -155,7 +155,7 @@ class ConversationLog:
                 yield item
 
     def load_transcript(self) -> str:
-        parts: List[str] = []
+        parts: list[str] = []
         for tag, timestamp, payload in self.iter_entries():
             safe_payload = escape(payload, quote=False)
             if timestamp:
@@ -168,7 +168,7 @@ class ConversationLog:
         timestamp = self._append("user_message", content)
         self._working_memory_log.append_entry("user_message", content, timestamp)
 
-    def record_agent_message(self, content: str, source: Optional[str] = None) -> None:
+    def record_agent_message(self, content: str, source: str | None = None) -> None:
         """Record a non-user inbound event; ``source`` is the inbox event kind
         (agent, watcher, trigger, heartbeat). Old lines have no source."""
 
@@ -206,8 +206,8 @@ class ConversationLog:
                 extra={"error": str(exc)},
             )
 
-    def to_chat_messages(self) -> List[ChatMessage]:
-        messages: List[ChatMessage] = []
+    def to_chat_messages(self) -> list[ChatMessage]:
+        messages: list[ChatMessage] = []
         for tag, timestamp, payload in self.iter_entries():
             normalized_timestamp = timestamp or None
             if tag == "user_message":

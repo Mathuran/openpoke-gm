@@ -3,7 +3,6 @@
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -66,9 +65,9 @@ class Settings(BaseModel):
     email_classifier_model: str = Field(default=os.getenv("OPENPOKE_EMAIL_CLASSIFIER_MODEL", DEFAULT_MODEL))
 
     # Credentials / integrations
-    openrouter_api_key: Optional[str] = Field(default=os.getenv("OPENROUTER_API_KEY"))
-    composio_gmail_auth_config_id: Optional[str] = Field(default=os.getenv("COMPOSIO_GMAIL_AUTH_CONFIG_ID"))
-    composio_api_key: Optional[str] = Field(default=os.getenv("COMPOSIO_API_KEY"))
+    openrouter_api_key: str | None = Field(default=os.getenv("OPENROUTER_API_KEY"))
+    composio_gmail_auth_config_id: str | None = Field(default=os.getenv("COMPOSIO_GMAIL_AUTH_CONFIG_ID"))
+    composio_api_key: str | None = Field(default=os.getenv("COMPOSIO_API_KEY"))
 
     # Gmail backend from the environment: "composio" (real Gmail) or "mock" (local Gmail clone in
     # server/services/mocked_gmail). Only the startup default: the live choice is made in the Settings
@@ -84,26 +83,26 @@ class Settings(BaseModel):
     mock_gmail_strict: bool = Field(default=os.getenv("MOCK_GMAIL_STRICT", "0") == "1")
     # Seed to load into an empty mock inbox: "demo" or "none".
     mock_gmail_seed: str = Field(default=os.getenv("MOCK_GMAIL_SEED", "demo").strip().lower())
-    mock_gmail_public_url: Optional[str] = Field(default=os.getenv("MOCK_GMAIL_PUBLIC_URL"))
+    mock_gmail_public_url: str | None = Field(default=os.getenv("MOCK_GMAIL_PUBLIC_URL"))
 
     # HTTP behaviour
     cors_allow_origins_raw: str = Field(default=os.getenv("OPENPOKE_CORS_ALLOW_ORIGINS", "*"))
     enable_docs: bool = Field(default=os.getenv("OPENPOKE_ENABLE_DOCS", "1") != "0")
-    docs_url: Optional[str] = Field(default=os.getenv("OPENPOKE_DOCS_URL", "/docs"))
+    docs_url: str | None = Field(default=os.getenv("OPENPOKE_DOCS_URL", "/docs"))
 
     # Summarisation controls
     conversation_summary_threshold: int = Field(default=_env_int("OPENPOKE_SUMMARY_THRESHOLD", 100))
     conversation_summary_tail_size: int = Field(default=10)
 
     @property
-    def cors_allow_origins(self) -> List[str]:
+    def cors_allow_origins(self) -> list[str]:
         """Parse CORS origins from comma-separated string."""
         if self.cors_allow_origins_raw.strip() in {"", "*"}:
             return ["*"]
         return [origin.strip() for origin in self.cors_allow_origins_raw.split(",") if origin.strip()]
 
     @property
-    def resolved_docs_url(self) -> Optional[str]:
+    def resolved_docs_url(self) -> str | None:
         """Return documentation URL when docs are enabled."""
         return (self.docs_url or "/docs") if self.enable_docs else None
 

@@ -11,22 +11,22 @@ from __future__ import annotations
 
 import contextvars
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator, Optional
 
-_TURN: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("openpoke_turn", default=None)
+_TURN: contextvars.ContextVar[str | None] = contextvars.ContextVar("openpoke_turn", default=None)
 
 
 def new_turn_id() -> str:
     return "t_" + uuid.uuid4().hex[:12]
 
 
-def current_turn() -> Optional[str]:
+def current_turn() -> str | None:
     return _TURN.get()
 
 
 @contextmanager
-def turn_scope(turn_id: Optional[str] = None) -> Iterator[str]:
+def turn_scope(turn_id: str | None = None) -> Iterator[str]:
     """Run the block as one turn; yields the id."""
 
     tid = turn_id or new_turn_id()

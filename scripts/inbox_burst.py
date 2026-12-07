@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from benchmarks import burst_bench  # noqa: E402
+from benchmarks import burst_bench
 
 if __name__ == "__main__":
     print(burst_bench.table(asyncio.run(burst_bench.main())))

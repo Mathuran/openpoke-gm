@@ -13,7 +13,7 @@ import re
 from email.message import EmailMessage
 from email.policy import default as default_policy
 from email.utils import format_datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from .models import Message
 
@@ -107,7 +107,7 @@ def size_estimate(message: Message) -> int:
     return len(build_email_message(message).as_bytes())
 
 
-def gmail_payload(message: Message) -> Dict[str, Any]:
+def gmail_payload(message: Message) -> dict[str, Any]:
     """Return the Gmail API `payload` tree for a message (format=full)."""
 
     email_message = build_email_message(message)
@@ -115,9 +115,9 @@ def gmail_payload(message: Message) -> Dict[str, Any]:
     return _part_to_payload(email_message, part_id="", attachment_ids=attachment_ids)
 
 
-def _part_to_payload(part: EmailMessage, *, part_id: str, attachment_ids: Dict[str, str]) -> Dict[str, Any]:
+def _part_to_payload(part: EmailMessage, *, part_id: str, attachment_ids: dict[str, str]) -> dict[str, Any]:
     filename = part.get_filename() or ""
-    node: Dict[str, Any] = {
+    node: dict[str, Any] = {
         "partId": part_id,
         "mimeType": part.get_content_type(),
         "filename": filename,
@@ -153,7 +153,7 @@ def display_url(message: Message) -> str:
     return f"https://mail.google.com/mail/u/0/#all/{message.thread_id}"
 
 
-def attachment_list(message: Message) -> List[Dict[str, Any]]:
+def attachment_list(message: Message) -> list[dict[str, Any]]:
     return [
         {
             "attachmentId": a.attachment_id,
@@ -170,10 +170,10 @@ def composio_message_body(
     *,
     include_payload: bool = True,
     verbose: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Composio's `MessageBody` shape (GMAIL_FETCH_EMAILS / GMAIL_LIST_DRAFTS)."""
 
-    body: Dict[str, Any] = {
+    body: dict[str, Any] = {
         "messageId": message.id,
         "threadId": message.thread_id,
         "messageTimestamp": iso_timestamp(message),
@@ -194,7 +194,7 @@ def composio_message_body(
     return body
 
 
-def gmail_message_ref(message: Message) -> Dict[str, Any]:
+def gmail_message_ref(message: Message) -> dict[str, Any]:
     """Gmail API message resource as returned by send/reply/forward (id + labels)."""
 
     return {
@@ -205,7 +205,7 @@ def gmail_message_ref(message: Message) -> Dict[str, Any]:
     }
 
 
-def quote_block(original: Message, *, tz_label: str = "UTC") -> Dict[str, str]:
+def quote_block(original: Message, *, tz_label: str = "UTC") -> dict[str, str]:
     """'On <date>, <sender> wrote:' reply quote, in text and HTML."""
 
     when = original.internal_date.strftime("%a, %b %d, %Y at %I:%M %p")
@@ -221,7 +221,7 @@ def quote_block(original: Message, *, tz_label: str = "UTC") -> Dict[str, str]:
     }
 
 
-def forward_block(original: Message) -> Dict[str, str]:
+def forward_block(original: Message) -> dict[str, str]:
     lines = [
         "---------- Forwarded message ---------",
         f"From: {original.sender}",
@@ -243,11 +243,11 @@ def forward_block(original: Message) -> Dict[str, str]:
     }
 
 
-def join_text(*parts: Optional[str]) -> str:
+def join_text(*parts: str | None) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def join_html(*parts: Optional[str]) -> str:
+def join_html(*parts: str | None) -> str:
     return "<br><br>".join(p for p in parts if p)
 
 

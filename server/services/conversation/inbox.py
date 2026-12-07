@@ -47,9 +47,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Awaitable, Callable, List, Literal, Optional
+from datetime import UTC, datetime
+from typing import Literal
 
 from ...logging_config import logger
 from ...utils.turn_context import turn_scope
@@ -58,7 +59,7 @@ EventKind = Literal["user", "agent", "trigger", "watcher", "heartbeat"]
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 @dataclass
@@ -74,10 +75,10 @@ class InboundEvent:
     agents: tuple = ()  # for results: the execution agents that produced them
 
 
-TurnRunner = Callable[[List[InboundEvent]], Awaitable[None]]
+TurnRunner = Callable[[list[InboundEvent]], Awaitable[None]]
 
 
-async def _default_runner(events: List[InboundEvent]) -> None:
+async def _default_runner(events: list[InboundEvent]) -> None:
     from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 
     runtime = InteractionAgentRuntime()
@@ -131,12 +132,12 @@ class Inbox:
 
     def __init__(
         self,
-        runner: Optional[TurnRunner] = None,
-        settle_seconds: Optional[float] = None,
-        quiet_seconds: Optional[float] = None,
-        agent_wait_seconds: Optional[float] = None,
-        executions_running: Optional[Callable[[set], int]] = None,
-        user_quiet_seconds: Optional[float] = None,
+        runner: TurnRunner | None = None,
+        settle_seconds: float | None = None,
+        quiet_seconds: float | None = None,
+        agent_wait_seconds: float | None = None,
+        executions_running: Callable[[set], int] | None = None,
+        user_quiet_seconds: float | None = None,
         max_hold_seconds: float = 10.0,
     ) -> None:
         self.user_quiet_seconds = _default_user_quiet() if user_quiet_seconds is None else user_quiet_seconds
@@ -150,13 +151,13 @@ class Inbox:
         quiet = _default_quiet() if quiet_seconds is None else quiet_seconds
         # The quiet gap can never exceed the window itself.
         self.quiet_seconds = max(0.0, min(quiet, self.settle_seconds))
-        self._pending: List[InboundEvent] = []
+        self._pending: list[InboundEvent] = []
         self._lock = asyncio.Lock()
         self._wakeup = asyncio.Event()
-        self._consumer: Optional[asyncio.Task] = None
+        self._consumer: asyncio.Task | None = None
         self._turn_running = False
         self.turns_started = 0  # observability / benchmark counter
-        self.last_user_at: Optional[datetime] = None
+        self.last_user_at: datetime | None = None
 
     # ---- producer side -------------------------------------------------
     async def submit(self, event: InboundEvent) -> None:
@@ -181,7 +182,7 @@ class Inbox:
         self._typing_until = asyncio.get_running_loop().time() + TYPING_SECONDS
 
     # ---- steering ------------------------------------------------------
-    def drain_user_events(self) -> List[InboundEvent]:
+    def drain_user_events(self) -> list[InboundEvent]:
         """Non-blocking: take pending user events. Only valid inside a running turn."""
 
         if not self._turn_running:
@@ -193,7 +194,7 @@ class Inbox:
             self._pending = [e for e in self._pending if e.kind != "user"]
         return taken
 
-    async def requeue(self, events: List[InboundEvent]) -> List[InboundEvent]:
+    async def requeue(self, events: list[InboundEvent]) -> list[InboundEvent]:
         """Put events a failed turn had taken back at the front of the queue.
 
         Each event is requeued at most once, so a turn that keeps failing cannot
@@ -217,7 +218,7 @@ class Inbox:
     def turn_running(self) -> bool:
         return self._turn_running
 
-    def pending(self) -> List[InboundEvent]:
+    def pending(self) -> list[InboundEvent]:
         return list(self._pending)
 
     # ---- consumer ------------------------------------------------------
@@ -272,7 +273,7 @@ class Inbox:
                 return
             await self._wait_for_change(remaining)
 
-    async def _wait_for_change(self, timeout: Optional[float]) -> bool:
+    async def _wait_for_change(self, timeout: float | None) -> bool:
         """Wait for a submit; True if one arrived, False on timeout."""
 
         self._wakeup.clear()
@@ -282,7 +283,7 @@ class Inbox:
             else:
                 await asyncio.wait_for(self._wakeup.wait(), timeout)
             return True
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
 
     async def _consume(self) -> None:
@@ -338,7 +339,7 @@ class Inbox:
             self._consumer = None
 
 
-_inbox: Optional[Inbox] = None
+_inbox: Inbox | None = None
 
 
 def get_inbox() -> Inbox:
@@ -348,7 +349,7 @@ def get_inbox() -> Inbox:
     return _inbox
 
 
-def set_inbox(inbox: Optional[Inbox]) -> None:
+def set_inbox(inbox: Inbox | None) -> None:
     """Replace the module inbox (tests, benchmark)."""
 
     global _inbox
@@ -359,9 +360,9 @@ async def submit(event: InboundEvent) -> None:
     await get_inbox().submit(event)
 
 
-def drain_user_events() -> List[InboundEvent]:
+def drain_user_events() -> list[InboundEvent]:
     return get_inbox().drain_user_events()
 
 
-async def requeue(events: List[InboundEvent]) -> List[InboundEvent]:
+async def requeue(events: list[InboundEvent]) -> list[InboundEvent]:
     return await get_inbox().requeue(events)

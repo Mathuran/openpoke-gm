@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 import threading
-from datetime import datetime, timedelta, timezone
-from typing import Optional, Union
+from datetime import UTC, datetime, timedelta
+from typing import Union
 
 _DURATION_RE = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*([smhdw])\s*$", re.IGNORECASE)
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
@@ -40,15 +40,15 @@ class Clock:
 
 class SystemClock(Clock):
     def now(self) -> datetime:
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
 
 
 class FrozenClock(Clock):
     """A clock that only moves when told to."""
 
-    def __init__(self, start: Optional[datetime] = None) -> None:
+    def __init__(self, start: datetime | None = None) -> None:
         self._lock = threading.Lock()
-        self._now = _ensure_utc(start or datetime.now(timezone.utc))
+        self._now = _ensure_utc(start or datetime.now(UTC))
 
     def now(self) -> datetime:
         with self._lock:
@@ -66,8 +66,8 @@ class FrozenClock(Clock):
 
 def _ensure_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
-__all__ = ["Clock", "SystemClock", "FrozenClock", "parse_duration"]
+__all__ = ["Clock", "FrozenClock", "SystemClock", "parse_duration"]

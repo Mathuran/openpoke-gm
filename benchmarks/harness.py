@@ -20,17 +20,19 @@ import contextlib
 import os
 import re
 import time
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable, Dict, Iterator, List, Optional, Tuple
+from datetime import UTC
+from typing import Any
 
 import httpx
 
 from benchmarks.human import HumanPacer
 
-_EVENTS: List[Tuple[float, str, str]] = []  # (monotonic time, log tag, payload) for every conversation-log append
+_EVENTS: list[tuple[float, str, str]] = []  # (monotonic time, log tag, payload) for every conversation-log append
 
 
-def configure_env(data_dir: str, *, api_key: Optional[str] = None) -> None:
+def configure_env(data_dir: str, *, api_key: str | None = None) -> None:
     """Isolate state in `data_dir`, use the mock Gmail, and keep it all in memory."""
 
     os.environ.update(
@@ -73,24 +75,24 @@ class Turn:
     """Everything observed between one trigger (user message or background event) and quiescence."""
 
     user: str
-    replies: List[str] = field(default_factory=list)
-    reply_times: List[float] = field(default_factory=list)  # seconds after the trigger
+    replies: list[str] = field(default_factory=list)
+    reply_times: list[float] = field(default_factory=list)  # seconds after the trigger
     waits: int = 0
-    ttfr: Optional[float] = None  # time to first user-visible reply
+    ttfr: float | None = None  # time to first user-visible reply
     ttd: float = 0.0  # time to done: last LLM call / log entry
     timed_out: bool = False
     runaway: bool = False  # the agents kept calling each other past Bench.MAX_TURN_CALLS and the turn was cut off
     calls: list = field(default_factory=list)  # metering.CallRecord, judge calls excluded
     audit: list = field(default_factory=list)  # mock-Gmail tool calls made during the turn
     human_delay: float = 0.0  # seconds the simulated user took (read + think + type) before sending, 0 when instant; not part of ttfr/ttd
-    user_sends: List[Tuple[float, str]] = field(default_factory=list)  # (seconds after the turn started, text) of every user message in the turn
+    user_sends: list[tuple[float, str]] = field(default_factory=list)  # (seconds after the turn started, text) of every user message in the turn
 
     @property
     def llm_calls(self) -> int:
         return len(self.calls)
 
     @property
-    def tokens(self) -> Tuple[int, int]:
+    def tokens(self) -> tuple[int, int]:
         return sum(c.prompt_tokens for c in self.calls), sum(c.completion_tokens for c in self.calls)
 
     @property
@@ -98,8 +100,8 @@ class Turn:
         return sum(c.cost_usd for c in self.calls)
 
     @property
-    def by_purpose(self) -> Dict[str, Dict[str, float]]:
-        out: Dict[str, Dict[str, float]] = {}
+    def by_purpose(self) -> dict[str, dict[str, float]]:
+        out: dict[str, dict[str, float]] = {}
         for c in self.calls:
             row = out.setdefault(c.purpose, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0, "seconds": 0.0})
             row["calls"] += 1
@@ -109,7 +111,7 @@ class Turn:
             row["seconds"] += c.latency
         return out
 
-    def tool_args(self, tool: str, purposes: Tuple[str, ...] = ("interaction",)) -> List[Dict[str, Any]]:
+    def tool_args(self, tool: str, purposes: tuple[str, ...] = ("interaction",)) -> list[dict[str, Any]]:
         """Parsed arguments of every `tool` call the LLM made (default: the interaction agent's)."""
 
         import json
@@ -127,15 +129,15 @@ class Turn:
         return found
 
     @property
-    def routed_agents(self) -> List[str]:
+    def routed_agents(self) -> list[str]:
         return [a.get("agent_name", "") for a in self.tool_args("send_message_to_agent")]
 
     @property
-    def exec_tools(self) -> List[str]:
+    def exec_tools(self) -> list[str]:
         return [t["name"] for c in self.calls if c.purpose in ("execution", "search") for t in c.tool_calls]
 
     @property
-    def gmail_slugs(self) -> List[str]:
+    def gmail_slugs(self) -> list[str]:
         return [a.slug for a in self.audit]
 
 
@@ -144,13 +146,13 @@ class Bench:
     MAX_TURN_CALLS = 60  # a normal turn needs at most ~20 LLM calls; beyond this the agents are looping and we cut the turn off
     _mode = "real"
 
-    async def __aenter__(self) -> "Bench":
+    async def __aenter__(self) -> Bench:
         from server.config import data_dir, get_settings
 
         if not get_settings().gmail_is_mock or str(data_dir()) != os.environ.get("OPENPOKE_DATA_DIR"):
             raise RuntimeError("Bench must run with configure_env() applied before server imports (refusing to touch real state)")
-        from server.app import app
         from server.agents.interaction_agent import tools as interaction_tools
+        from server.app import app
         from server.openrouter_client.metering import METER
         from server.services.conversation.log import ConversationLog
         from server.services.gmail.client import prepare_gmail_backend
@@ -165,10 +167,10 @@ class Bench:
         self.http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://bench")
         return self
 
-    def __init__(self, *, max_usd: Optional[float] = None, pacer: Optional[HumanPacer] = None) -> None:
+    def __init__(self, *, max_usd: float | None = None, pacer: HumanPacer | None = None) -> None:
         self.max_usd = max_usd
         self.pacer = pacer  # None = the simulated user answers instantly (stub profile, --pace instant)
-        self._last_replies: Optional[List[str]] = None  # None = a fresh conversation: nothing to read yet, so the first message is not paced
+        self._last_replies: list[str] | None = None  # None = a fresh conversation: nothing to read yet, so the first message is not paced
         self._scheduled = 0  # timed() steps not yet played: the turn is not over while any remain
 
     async def __aexit__(self, *exc: Any) -> None:
@@ -257,7 +259,7 @@ class Bench:
         else:
             self.mock.seed_demo()
 
-    def seed_roster(self, agents: List[Tuple[str, str, str]]) -> None:
+    def seed_roster(self, agents: list[tuple[str, str, str]]) -> None:
         """Pre-existing execution agents: (name, an earlier request, its earlier response)."""
 
         from server.services.execution import get_agent_roster, get_execution_agent_logs
@@ -268,7 +270,7 @@ class Bench:
             logs.record_request(name, request)
             logs.record_agent_response(name, response)
 
-    def seed_cards(self, cards: List[Dict[str, Any]]) -> Dict[str, int]:
+    def seed_cards(self, cards: list[dict[str, Any]]) -> dict[str, int]:
         """Pre-existing execution agents with realistic cards, written the way a real run writes them.
 
         Each card: name, request (the instructions the agent first got), response (its report), aliases (what the
@@ -279,7 +281,7 @@ class Bench:
         Returns how many aliases were proposed and how many survived.
         """
 
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta
 
         from server.services.execution import get_agent_roster, get_execution_agent_logs
 
@@ -288,7 +290,7 @@ class Bench:
         except ImportError:  # the pre-directory baseline: a roster of names
             get_agent_directory = None
         logs = get_execution_agent_logs()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         proposed = kept = 0
         for card in cards:
             name = card["name"]
@@ -314,14 +316,14 @@ class Bench:
         return {"cards": len(cards), "aliases_proposed": proposed, "aliases_kept": kept}
 
     @contextlib.contextmanager
-    def capture_working_sets(self) -> Iterator[List[str]]:
+    def capture_working_sets(self) -> Iterator[list[str]]:
         """Collect the roster block (the ``<active_agents>`` text) the interaction agent is shown on each turn, so a
         routing miss can be split into "the ranker never showed the agent" and "the talker ignored it". Yields a list
         that grows by one entry per turn; stays empty on a version without the ranked working set (the baseline)."""
 
         from server.agents.interaction_agent import runtime
 
-        seen: List[str] = []
+        seen: list[str] = []
         original = getattr(runtime, "render_jev_working_set", None)
         if original is None:
             yield seen
@@ -340,7 +342,7 @@ class Bench:
             runtime.render_jev_working_set = original
 
     @staticmethod
-    def ranker_counters() -> Dict[str, float]:
+    def ranker_counters() -> dict[str, float]:
         """Cumulative ranking and Jev counters (calls, errors, skips, latency); empty on a version without them."""
 
         try:
@@ -350,7 +352,7 @@ class Bench:
             return {}
         return {**{f"rank_{k}": v for k, v in ranker.stats.items()}, **{f"jev_{k}": v for k, v in jev.stats.items()}}
 
-    def roster(self) -> List[str]:
+    def roster(self) -> list[str]:
         from server.services.execution import get_agent_roster
 
         return get_agent_roster().get_agents()
@@ -370,7 +372,7 @@ class Bench:
         inbox = get_inbox()
         return inbox.turn_running or any(e.urgent for e in inbox.pending())
 
-    async def say(self, text: str, *, human: bool = True, kind: Optional[str] = None, **kwargs: Any) -> Turn:
+    async def say(self, text: str, *, human: bool = True, kind: str | None = None, **kwargs: Any) -> Turn:
         """Send one user message and observe the turn. After the first message of a conversation, a human-paced
         bench first waits as long as a person would (reading the last reply, thinking, typing); that wait is not part
         of the turn's ttfr/ttd. `human=False` sends at once."""
@@ -405,7 +407,7 @@ class Bench:
         await asyncio.sleep(1.1)  # mock mail timestamps have 1 s resolution: later mail must be newer than the warm-up poll
         return watcher
 
-    async def timed(self, steps: List[Dict[str, Any]], *, label: str = "", **kwargs: Any) -> Turn:
+    async def timed(self, steps: list[dict[str, Any]], *, label: str = "", **kwargs: Any) -> Turn:
         """Play a script of timed events as ONE observed turn, so the user can type while the assistant is still working.
 
         Each step is {"at": seconds, "say": text} (a user message) or {"at": seconds, "mail": {...MockGmail.deliver kwargs}, "poll": True}
@@ -414,11 +416,11 @@ class Bench:
 
         scale = self.pacer.scale if self.pacer is not None else self.STUB_TIME_SCALE
         watcher = await self.make_watcher() if any(s.get("poll") for s in steps) else None
-        sends: List[Tuple[float, str]] = []
-        tasks: List[asyncio.Task] = []
+        sends: list[tuple[float, str]] = []
+        tasks: list[asyncio.Task] = []
         started = time.monotonic()
 
-        async def play(step: Dict[str, Any]) -> None:
+        async def play(step: dict[str, Any]) -> None:
             try:
                 await asyncio.sleep(max(0.0, started + step["at"] * scale - time.monotonic()))
                 if "mail" in step:
@@ -449,7 +451,7 @@ class Bench:
         action: Callable[[], Awaitable[Any]],
         *,
         label: str = "",
-        settle: Optional[float] = None,
+        settle: float | None = None,
         timeout: float = 300.0,
     ) -> Turn:
         """Run `action`, then wait until all LLM calls, execution agents and log writes have gone quiet."""

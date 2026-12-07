@@ -56,7 +56,7 @@ def test_default_mode_traces_to_data_dir_resolved_at_write_time(tmp_path, monkey
         record = call(meter)
 
     (trace,) = lines(tmp_path / "llm_trace.jsonl")
-    assert BENCH_FIELDS <= set(trace)
+    assert set(trace) >= BENCH_FIELDS
     assert trace["id"] == record.id and trace["id"].startswith("llm_")
     assert trace["turn"] == "t_1" and trace["ts"] > 1.7e9
     assert trace["purpose"] == "interaction" and trace["cost_usd"] == 0.001
@@ -72,7 +72,7 @@ def test_benchmark_mode_keeps_its_trace_file_and_format(data, tmp_path):
     meter.enable(trace_path=str(bench_trace), max_usd=5.0)
     call(meter)
     (trace,) = lines(bench_trace)
-    assert BENCH_FIELDS <= set(trace) and set(trace) - BENCH_FIELDS == {"id", "ts", "turn"}
+    assert set(trace) >= BENCH_FIELDS and set(trace) - BENCH_FIELDS == {"id", "ts", "turn"}
     assert not (data / "llm_trace.jsonl").exists()  # the app trace is only for the app's mode
     assert (data / "llm_prompts.jsonl").exists()
 

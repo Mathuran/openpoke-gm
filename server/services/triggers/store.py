@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ...logging_config import logger
 from .models import TriggerRecord
@@ -58,16 +58,16 @@ class TriggerStore:
             conn.execute(schema_sql)
             conn.execute(index_sql)
 
-    def insert(self, payload: Dict[str, Any]) -> int:
+    def insert(self, payload: dict[str, Any]) -> int:
         with self._lock, self._connect() as conn:
             columns = ", ".join(payload.keys())
-            placeholders = ", ".join([":" + key for key in payload.keys()])
+            placeholders = ", ".join([":" + key for key in payload])
             sql = f"INSERT INTO triggers ({columns}) VALUES ({placeholders})"
             conn.execute(sql, payload)
             trigger_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
             return int(trigger_id)
 
-    def fetch_one(self, trigger_id: int, agent_name: str) -> Optional[TriggerRecord]:
+    def fetch_one(self, trigger_id: int, agent_name: str) -> TriggerRecord | None:
         with self._lock, self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM triggers WHERE id = ? AND agent_name = ?",
@@ -75,10 +75,10 @@ class TriggerStore:
             ).fetchone()
         return self._row_to_record(row) if row else None
 
-    def update(self, trigger_id: int, agent_name: str, fields: Dict[str, Any]) -> bool:
+    def update(self, trigger_id: int, agent_name: str, fields: dict[str, Any]) -> bool:
         if not fields:
             return False
-        assignments = ", ".join(f"{key} = :{key}" for key in fields.keys())
+        assignments = ", ".join(f"{key} = :{key}" for key in fields)
         sql = (
             f"UPDATE triggers SET {assignments}, updated_at = :updated_at"
             " WHERE id = :trigger_id AND agent_name = :agent_name"
@@ -93,7 +93,7 @@ class TriggerStore:
             cursor = conn.execute(sql, payload)
             return cursor.rowcount > 0
 
-    def list_for_agent(self, agent_name: str) -> List[TriggerRecord]:
+    def list_for_agent(self, agent_name: str) -> list[TriggerRecord]:
         with self._lock, self._connect() as conn:
             rows = conn.execute(
                 "SELECT * FROM triggers WHERE agent_name = ? ORDER BY next_trigger IS NULL, next_trigger",
@@ -101,26 +101,26 @@ class TriggerStore:
             ).fetchall()
         return [self._row_to_record(row) for row in rows]
 
-    def list_all(self) -> List[TriggerRecord]:
+    def list_all(self) -> list[TriggerRecord]:
         """Every trigger, oldest first (activity feed)."""
         with self._lock, self._connect() as conn:
             rows = conn.execute("SELECT * FROM triggers ORDER BY created_at, id").fetchall()
         return [self._row_to_record(row) for row in rows]
 
-    def agents_with_active_triggers(self) -> List[str]:
+    def agents_with_active_triggers(self) -> list[str]:
         """Names of agents that own at least one active trigger (one query)."""
         with self._lock, self._connect() as conn:
             rows = conn.execute("SELECT DISTINCT agent_name FROM triggers WHERE status = 'active'").fetchall()
         return [row["agent_name"] for row in rows]
 
     def fetch_due(
-        self, agent_name: Optional[str], before_iso: str
-    ) -> List[TriggerRecord]:
+        self, agent_name: str | None, before_iso: str
+    ) -> list[TriggerRecord]:
         sql = (
             "SELECT * FROM triggers WHERE status = 'active' AND next_trigger IS NOT NULL"
             " AND next_trigger <= ?"
         )
-        params: List[Any] = [before_iso]
+        params: list[Any] = [before_iso]
         if agent_name:
             sql += " AND agent_name = ?"
             params.append(agent_name)

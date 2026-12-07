@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from dateutil import parser as date_parser
 from dateutil.rrule import rrulestr
-from zoneinfo import ZoneInfo
 
 from ...logging_config import logger
 
-
-UTC = timezone.utc
+UTC = UTC
 DEFAULT_STATUS = "active"
 VALID_STATUSES = {"active", "paused", "completed"}
 
@@ -27,7 +25,7 @@ def to_storage_timestamp(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def resolve_timezone(timezone_name: Optional[str]) -> ZoneInfo:
+def resolve_timezone(timezone_name: str | None) -> ZoneInfo:
     """Return a `ZoneInfo` instance, defaulting to UTC on errors."""
 
     if timezone_name:
@@ -41,7 +39,7 @@ def resolve_timezone(timezone_name: Optional[str]) -> ZoneInfo:
     return ZoneInfo("UTC")
 
 
-def normalize_status(status: Optional[str]) -> str:
+def normalize_status(status: str | None) -> str:
     """Clamp trigger status to the known set."""
 
     if not status:
@@ -77,7 +75,7 @@ def parse_datetime(timestamp: str, tz: ZoneInfo) -> datetime:
 
 
 def coerce_start_datetime(
-    start_time: Optional[str], tz: ZoneInfo, fallback: datetime
+    start_time: str | None, tz: ZoneInfo, fallback: datetime
 ) -> datetime:
     """Return the desired start datetime in the agent's timezone."""
 
@@ -87,10 +85,10 @@ def coerce_start_datetime(
 
 
 def build_recurrence(
-    recurrence_rule: Optional[str],
+    recurrence_rule: str | None,
     start_dt_local: datetime,
     tz: ZoneInfo,
-) -> Optional[str]:
+) -> str | None:
     """Embed DTSTART metadata into the supplied RRULE text."""
 
     if not recurrence_rule:
@@ -125,8 +123,8 @@ def load_rrule(recurrence_text: str):
 
 
 __all__ = [
-    "UTC",
     "DEFAULT_STATUS",
+    "UTC",
     "VALID_STATUSES",
     "build_recurrence",
     "coerce_start_datetime",

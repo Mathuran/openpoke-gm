@@ -11,9 +11,9 @@ import asyncio
 import math
 import re
 from collections import Counter
-from functools import lru_cache
+from collections.abc import Sequence
 from datetime import datetime
-from typing import Optional, Sequence
+from functools import lru_cache
 
 from ..models import jev
 from .directory import AgentRecord
@@ -60,8 +60,7 @@ _RECENCY_HALF_LIFE_DAYS = 14.0
 
 _TOKEN_RE = re.compile(r"[a-z0-9@._+-]+")
 _STOP = frozenset(
-    "a an the to of and or for in on at with by from is are be it this that my me i you "
-    "please can could would should about re fw fwd".split()
+    ["a", "an", "the", "to", "of", "and", "or", "for", "in", "on", "at", "with", "by", "from", "is", "are", "be", "it", "this", "that", "my", "me", "i", "you", "please", "can", "could", "would", "should", "about", "re", "fw", "fwd"]
 )
 
 
@@ -85,7 +84,7 @@ class Ranking(list):
     when Jev ran, or the BM25 leader when Jev was skipped as unnecessary.
     """
 
-    p_new: Optional[float] = None
+    p_new: float | None = None
     used_jev: bool = False
     likely: list[str] = []
     likely_new: bool = False
@@ -229,7 +228,7 @@ def _name_overlap(a: str, b: str) -> float:
 
 def _lexical_candidate(
     records: Sequence[AgentRecord], name: str, instructions: str
-) -> tuple[Optional[AgentRecord], float]:
+) -> tuple[AgentRecord | None, float]:
     candidates = [r for r in records if r.name != name]
     if not candidates:
         return None, 0.0
@@ -242,7 +241,7 @@ def _lexical_candidate(
     return best, overlap
 
 
-def find_similar_code(records: Sequence[AgentRecord], name: str, instructions: str) -> Optional[AgentRecord]:
+def find_similar_code(records: Sequence[AgentRecord], name: str, instructions: str) -> AgentRecord | None:
     """Code-only guard (sync): names must overlap strongly."""
     best, overlap = _lexical_candidate(records, name, instructions)
     return best if best is not None and overlap >= 0.6 else None
@@ -253,7 +252,7 @@ async def find_similar(
     name: str,
     instructions: str,
     use_jev: bool = True,
-) -> Optional[AgentRecord]:
+) -> AgentRecord | None:
     """An existing agent that looks like the same task as a proposed new one.
 
     BM25 picks the closest card; Jev yes/no confirms. Without Jev, falls back to

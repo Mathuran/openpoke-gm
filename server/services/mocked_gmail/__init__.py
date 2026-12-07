@@ -18,10 +18,10 @@ from .fake_composio import FakeComposio
 from .simulator import AuditEntry, MockGmail, MockGmailNotConnected
 
 _LOCK = threading.Lock()
-_INSTANCE: Optional[MockGmail] = None
+_INSTANCE: MockGmail | None = None
 
 
-def build_mock_gmail(settings: Optional[Settings] = None, *, clock: Optional[Clock] = None) -> MockGmail:
+def build_mock_gmail(settings: Settings | None = None, *, clock: Clock | None = None) -> MockGmail:
     resolved = settings or get_settings()
     raw_path = (resolved.mock_gmail_state_path or "").strip()
     state_path = None if raw_path.lower() in ("", "memory", "none") else Path(raw_path)
@@ -55,7 +55,7 @@ def get_mock_gmail() -> MockGmail:
         return _INSTANCE
 
 
-def set_mock_gmail(mock: Optional[MockGmail]) -> None:
+def set_mock_gmail(mock: MockGmail | None) -> None:
     """Replace the process-wide mock (tests)."""
 
     global _INSTANCE

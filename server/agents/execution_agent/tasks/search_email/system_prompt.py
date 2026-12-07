@@ -8,7 +8,7 @@ from datetime import datetime
 def get_system_prompt() -> str:
     """Generate system prompt with today's date for Gmail search assistant."""
     today = datetime.now().strftime("%Y/%m/%d")
-    
+
     return (
         "You are an expert Gmail search assistant helping users find emails efficiently.\n"
         f"\n"

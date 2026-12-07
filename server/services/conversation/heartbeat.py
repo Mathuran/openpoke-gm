@@ -23,9 +23,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from typing import Awaitable, Callable, List, Optional
+from datetime import UTC, datetime, timedelta
 
 from ...logging_config import logger
 from .inbox import InboundEvent, Inbox, get_inbox
@@ -39,19 +39,19 @@ RECENT_USER = timedelta(minutes=5)
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 @dataclass
 class Signals:
-    held_alerts: List[str] = field(default_factory=list)
-    stalled_agents: List[str] = field(default_factory=list)
-    triggers_due_soon: List[str] = field(default_factory=list)
+    held_alerts: list[str] = field(default_factory=list)
+    stalled_agents: list[str] = field(default_factory=list)
+    triggers_due_soon: list[str] = field(default_factory=list)
     pending_work: int = 0
     user_quiet: bool = False
 
-    def reasons(self) -> List[str]:
-        out: List[str] = []
+    def reasons(self) -> list[str]:
+        out: list[str] = []
         out += [f"held alert: {a}" for a in self.held_alerts]
         out += [f"agent stalled: {a}" for a in self.stalled_agents]
         out += [f"trigger due soon: {t}" for t in self.triggers_due_soon]
@@ -62,7 +62,7 @@ class Signals:
         return out
 
 
-def collect_signals(inbox: Inbox, now: Optional[datetime] = None) -> Signals:
+def collect_signals(inbox: Inbox, now: datetime | None = None) -> Signals:
     """Gate-1 inputs, read from in-process state and the trigger store. No LLM."""
 
     now = now or _now()
@@ -102,7 +102,7 @@ def collect_signals(inbox: Inbox, now: Optional[datetime] = None) -> Signals:
 JEV_GATE_TIMEOUT = 1.5  # total, not per HTTP phase
 
 
-async def _jev_gate(state: str) -> Optional[float]:
+async def _jev_gate(state: str) -> float | None:
     from ..models import jev
 
     try:
@@ -115,17 +115,17 @@ async def _jev_gate(state: str) -> Optional[float]:
             ),
             JEV_GATE_TIMEOUT,
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return None  # same as Jev unavailable: gate 1 decides
 
 
 class Heartbeat:
     def __init__(
         self,
-        inbox: Optional[Inbox] = None,
-        interval: Optional[float] = None,
-        signals: Optional[Callable[[Inbox], Signals]] = None,
-        gate2: Optional[Callable[[str], Awaitable[Optional[float]]]] = None,
+        inbox: Inbox | None = None,
+        interval: float | None = None,
+        signals: Callable[[Inbox], Signals] | None = None,
+        gate2: Callable[[str], Awaitable[float | None]] | None = None,
     ) -> None:
         self._inbox = inbox
         if interval is None:
@@ -136,7 +136,7 @@ class Heartbeat:
         self.interval = interval
         self._signals = signals or collect_signals
         self._gate2 = gate2 or _jev_gate
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task | None = None
         # Fingerprint: reasons already acted on (fired, or Jev said not worth it).
         self._seen: frozenset = frozenset()
         # Counters for the benchmark: idle hours must show gate2_calls == 0.
@@ -209,7 +209,7 @@ class Heartbeat:
             self._task = None
 
 
-_heartbeat: Optional[Heartbeat] = None
+_heartbeat: Heartbeat | None = None
 
 
 def get_heartbeat() -> Heartbeat:

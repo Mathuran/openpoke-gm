@@ -4,13 +4,13 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, Optional
+from datetime import UTC
+from typing import Any
 
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
-from ...services.execution import get_agent_directory, get_execution_agent_logs
+from ...services.execution import get_agent_directory, get_execution_agent_logs, history_search
 from ...services.execution.ranker import find_similar, rank_agents
-from ...services.execution import history_search
 from ...services.execution.results import record_execution_result
 from ..execution_agent.batch_manager import ExecutionBatchManager
 
@@ -21,7 +21,7 @@ class ToolResult:
 
     success: bool
     payload: Any = None
-    user_message: Optional[str] = None
+    user_message: str | None = None
     recorded_reply: bool = False
 
 # Tool schemas for OpenRouter
@@ -187,12 +187,12 @@ async def find_agents(query: str) -> ToolResult:
     Same ranker as the per-turn working set: BM25 over all cards, then Jev when
     BM25 is not decisive (falls back to BM25 order after ``jev.TIMEOUT_SECONDS``).
     """
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     records = get_agent_directory().all(include_archived=True)
     if not records:
         return ToolResult(success=True, payload={"agents": [], "note": "No agents exist yet."})
-    top = await rank_agents(records, query, datetime.now(timezone.utc), k=5)
+    top = await rank_agents(records, query, datetime.now(UTC), k=5)
     return ToolResult(success=True, payload={"agents": [_card(r, s) for r, s in top]})
 
 
@@ -270,7 +270,7 @@ async def send_message_to_agent(
             logger.info(f"Agent '{result.agent_name}' completed: {status}")
             record_execution_result(result.agent_name, instructions, result)
         except Exception as exc:  # pragma: no cover - defensive
-            logger.error(f"Agent '{agent_name}' failed: {str(exc)}")
+            logger.error(f"Agent '{agent_name}' failed: {exc!s}")
 
     try:
         loop = asyncio.get_running_loop()
@@ -344,10 +344,10 @@ def send_draft(
 def wait(reason: str) -> ToolResult:
     """Wait silently and add a wait log entry that is not visible to the user."""
     log = get_conversation_log()
-    
+
     # Record a dedicated wait entry so the UI knows to ignore it
     log.record_wait(reason)
-    
+
 
     return ToolResult(
         success=True,

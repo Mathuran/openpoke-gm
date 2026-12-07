@@ -205,7 +205,7 @@ def fake_jev(monkeypatch):
             return httpx.Response(500, json={}, request=httpx.Request("POST", url))
         options = json["questions"]["q"]["criteria"]
         want = expected.get(json["state"])
-        probs = {name: 0.0 for name in options}
+        probs = dict.fromkeys(options, 0.0)
         probs[want if want in options else "NEW"] = 0.9
         return _reply(probs)
 

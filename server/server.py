@@ -26,7 +26,7 @@ def main() -> None:
     logging.getLogger("uvicorn").setLevel(logging.INFO)
     # Reduce watchfiles noise during development
     logging.getLogger("watchfiles.main").setLevel(logging.WARNING)
-    
+
     if args.reload:
         # For reload mode, use import string
         uvicorn.run(

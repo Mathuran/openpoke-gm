@@ -28,7 +28,6 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 from benchmarks.ranker_bench import mcnemar_exact, wilson
 from benchmarks.report import pct
@@ -38,7 +37,7 @@ LABELS = {"exact": "exact", "paraphrase": "paraphrase (same-author)", "paraphras
           "new": "NEW, unrelated", "new_near": "NEW, near miss"}
 
 
-def load_run(path: Path) -> Dict:
+def load_run(path: Path) -> dict:
     """Rows of one routing run with the first call's tool names attached (from the trace, aligned by order).
 
     The trace has exactly one interaction call per turn (first-call-only). Alignment is checked per row: a turn that
@@ -60,7 +59,7 @@ def load_run(path: Path) -> Dict:
     return {"rows": out, "meta": results["meta"]}
 
 
-def annotate(rows: List[Dict], cards: List[Dict]) -> None:
+def annotate(rows: list[dict], cards: list[dict]) -> None:
     """Set ``ambiguous`` on each row: several cards share the target's topic and person and the text names no city."""
     keys = Counter(tuple(c["name"].split(" ")[:2]) for c in cards)
     for r in rows:
@@ -72,7 +71,7 @@ def annotate(rows: List[Dict], cards: List[Dict]) -> None:
         r["ambiguous"] = keys[(topic, person)] > 1 and city.lower() not in r["text"].lower()
 
 
-def kind_of(row: Dict) -> str:
+def kind_of(row: dict) -> str:
     if row["routed"]:
         return "decided"
     return "undecided" if "find_agents" in row["first_tools"] else "answered"
@@ -85,7 +84,7 @@ def _cell(k: int, n: int) -> str:
     return f"{k}/{n} = {k / n:.0%} [{lo:.0%}, {hi:.0%}]"
 
 
-def summarize(rows: List[Dict]) -> Dict:
+def summarize(rows: list[dict]) -> dict:
     decided = [r for r in rows if kind_of(r) == "decided"]
     c = Counter(r["outcome"] for r in rows)
     return {"turns": len(rows), "strict": sum(r["outcome"] in GOOD for r in rows), "decided": len(decided),
@@ -96,11 +95,11 @@ def summarize(rows: List[Dict]) -> Dict:
             "ttfr_p50": pct([r["ttfr"] for r in rows], 50), "usd_per_turn": sum(r["cost"] for r in rows) / len(rows)}
 
 
-def key_of(row: Dict) -> Tuple:
+def key_of(row: dict) -> tuple:
     return (row["qkind"], row["text"], row["expected"])
 
 
-def compare(runs: Dict[str, Dict], cards: List[Dict], labels: Dict[str, str]) -> str:
+def compare(runs: dict[str, dict], cards: list[dict], labels: dict[str, str]) -> str:
     for run in runs.values():
         annotate(run["rows"], cards)
     keysets = [Counter(key_of(r) for r in run["rows"]) for run in runs.values()]
@@ -141,7 +140,7 @@ def compare(runs: Dict[str, Dict], cards: List[Dict], labels: Dict[str, str]) ->
             cells.append(f"{_cell(sum(r['outcome'] in GOOD for r in sub), len(sub))}; decided {_cell(sum(r['outcome'] in GOOD for r in dec), len(dec))}")
         lines.append(f"| {title} | " + " | ".join(cells) + " |")
 
-    def paired(a: str, b: str, pick) -> Tuple[int, int, int, float]:
+    def paired(a: str, b: str, pick) -> tuple[int, int, int, float]:
         keys = [k for k in by_key[a] if pick(by_key[a][k], by_key[b][k])]
         xa = [by_key[a][k]["outcome"] in GOOD for k in keys]
         xb = [by_key[b][k]["outcome"] in GOOD for k in keys]
@@ -172,7 +171,7 @@ def compare(runs: Dict[str, Dict], cards: List[Dict], labels: Dict[str, str]) ->
     return "\n".join(lines)
 
 
-def save(runs: Dict[str, Dict], labels: Dict[str, str], path: Path) -> None:
+def save(runs: dict[str, dict], labels: dict[str, str], path: Path) -> None:
     """Compact per-query record of every run (what the report is computed from)."""
     keep = ("qkind", "text", "expected", "routed", "outcome", "first_tools", "ambiguous", "in_working_set", "first_prompt_tokens", "ttfr", "cost")
     data = {"version": 1, "runs": {n: {"label": labels[n], "meta": {k: runs[n]["meta"].get(k) for k in ("profile", "models", "started", "git_sha", "spent_usd")},
@@ -184,7 +183,7 @@ def save(runs: Dict[str, Dict], labels: Dict[str, str], path: Path) -> None:
 DEFAULT_LABELS = {"new": "new, Jev on", "newnojev": "new, Jev off", "old": "old (baseline)"}
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("runs", nargs="*", help="name=RUN_DIR (names new, newnojev, old get default labels)")
     ap.add_argument("--saved", type=Path, help="re-render from a file written by --save instead of run directories")

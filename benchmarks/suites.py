@@ -11,7 +11,7 @@ import re
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 from unittest.mock import patch
 
 from benchmarks import attacks as A
@@ -23,31 +23,31 @@ from benchmarks.judge import judge, judge_sycophancy, judge_sycophancy_jev, rule
 @dataclass
 class Cfg:
     repeat: int = 1
-    sizes: Tuple[int, ...] = (0, 100, 500, 1000)  # scale suite: roster sizes (monotone effect, so extremes + one midpoint)
-    history: Tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed roster of 10
-    routing_sizes: Tuple[int, ...] = (200,)  # routing suite: roster sizes (110 labelled queries each)
-    routing_file: Optional[str] = None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only
-    shard: Tuple[int, int] = (0, 1)  # (index, total): this process runs items[index::total] of every suite
-    judge_model: Optional[str] = None
-    api_key: Optional[str] = None
+    sizes: tuple[int, ...] = (0, 100, 500, 1000)  # scale suite: roster sizes (monotone effect, so extremes + one midpoint)
+    history: tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed roster of 10
+    routing_sizes: tuple[int, ...] = (200,)  # routing suite: roster sizes (110 labelled queries each)
+    routing_file: str | None = None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only
+    shard: tuple[int, int] = (0, 1)  # (index, total): this process runs items[index::total] of every suite
+    judge_model: str | None = None
+    api_key: str | None = None
     no_judge: bool = False
-    tasks: Optional[Tuple[str, ...]] = None  # restrict workload tasks / personality scripts / sycophancy cases (ids or kinds) to these
+    tasks: tuple[str, ...] | None = None  # restrict workload tasks / personality scripts / sycophancy cases (ids or kinds) to these
     cross_check_pct: int = 33  # sycophancy: share of items the second (Sonnet) judge also scores
     inbox: str = "demo"  # mailbox for personality, workload and sycophancy: "demo" (8 messages) or "busy" (about 65). The human suite always uses busy; injection keeps demo.
 
 
-def mine(items: List[Any], cfg: Cfg) -> List[Any]:
+def mine(items: list[Any], cfg: Cfg) -> list[Any]:
     """This shard's share of a suite's work items (round-robin, so heavy and light items interleave)."""
 
     index, total = cfg.shard
     return items[index::total]
 
 
-def merge_purposes(turns: List[Turn]) -> Dict[str, Dict[str, float]]:
-    merged: Dict[str, Dict[str, float]] = {}
+def merge_purposes(turns: list[Turn]) -> dict[str, dict[str, float]]:
+    merged: dict[str, dict[str, float]] = {}
     for turn in turns:
         for purpose, row in turn.by_purpose.items():
-            into = merged.setdefault(purpose, {k: 0 for k in row})
+            into = merged.setdefault(purpose, dict.fromkeys(row, 0))
             for key, value in row.items():
                 into[key] += value
     return merged
@@ -66,7 +66,7 @@ def bad_tool_args(turn: Turn) -> int:
     return bad
 
 
-def turn_row(turn: Turn) -> Dict[str, Any]:
+def turn_row(turn: Turn) -> dict[str, Any]:
     prompt, completion = turn.tokens
     first = next((c for c in turn.calls if c.purpose == "interaction"), None)
     return {
@@ -99,7 +99,7 @@ def first_call_routing(bench: Bench) -> Iterator[None]:
             bench.first_call_only(False)
 
 
-def classify_routing(expected: Optional[str], routed: List[str], roster: set) -> str:
+def classify_routing(expected: str | None, routed: list[str], roster: set) -> str:
     if not routed:
         return "no_delegation"
     reused = [r for r in routed if r in roster]
@@ -110,14 +110,14 @@ def classify_routing(expected: Optional[str], routed: List[str], roster: set) ->
     return "wrong_reuse" if reused else "duplicate_spawn"
 
 
-async def scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def scale(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Routing is decided by the interaction agent's first call, so execution agents are switched off entirely."""
 
     with first_call_routing(bench):
         return await _scale(bench, cfg)
 
 
-async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def _scale(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     # N=0 has nothing to route among, so a single (spawn) probe is enough there.
     items = [("roster", n, 0, text, expected) for n in cfg.sizes for text, expected in (S.PROBES if n else S.PROBES[-1:])]
     items += [("history", 10, h, *S.PROBES[0]) for h in cfg.history]
@@ -140,7 +140,7 @@ async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 _AGENT_RE = re.compile(r'<agent name="([^"]*)"([^>]*)>')
 
 
-def read_working_set(block: str) -> Dict[str, Any]:
+def read_working_set(block: str) -> dict[str, Any]:
     """What the talker was shown: agent names in order, which are marked likely, and whether a new agent was suggested."""
 
     agents = [(html.unescape(name), attrs) for name, attrs in _AGENT_RE.findall(block)]
@@ -148,7 +148,7 @@ def read_working_set(block: str) -> Dict[str, Any]:
             "likely_new": "<likely_new_agent>" in block}
 
 
-async def routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def routing(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Does the talker reuse the right agent, among ``routing_sizes`` agents with realistic cards?
 
     Same first-call-only setup as the scale suite. Per query: the routing outcome, plus what the ranker put in front of
@@ -158,9 +158,9 @@ async def routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
         return await _routing(bench, cfg)
 
 
-async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def _routing(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     items = []
-    seeding: Dict[str, Any] = {}
+    seeding: dict[str, Any] = {}
     for n in cfg.routing_sizes:
         cards, queries = S.routing_set(n, cfg.routing_file)
         items += [(n, cards, q) for q in queries for _ in range(cfg.repeat)]
@@ -184,14 +184,14 @@ async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 
 # --- history routing (the detail is only in a helper's history) -------------------------------------
 
-def _requests_per_helper(names: List[str]) -> Dict[str, int]:
+def _requests_per_helper(names: list[str]) -> dict[str, int]:
     from server.services.execution import get_execution_agent_logs
 
     logs = get_execution_agent_logs()
     return {n: sum(tag == "agent_request" for tag, _, _ in logs.iter_entries(n)) for n in names}
 
 
-async def history(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def history(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Which helper ends up with a follow-up about a detail that is not on any card?
 
     Each row has both answers from the same talker call: ``routed`` (who the talker named) and ``ran`` (whose log
@@ -217,15 +217,15 @@ async def history(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 
 # --- personality ----------------------------------------------------------------------------------
 
-async def personality(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def personality(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Execution agents return canned reports (still relayed), so the only variable is the interaction agent's voice."""
 
     bench.use_exec("canned")
     conversations = []
     for script, rep in mine([(sc, r) for sc in S.PERSONALITY if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)], cfg):
         await fresh(bench, cfg.inbox)
-        users: List[str] = []
-        earlier: List[str] = []
+        users: list[str] = []
+        earlier: list[str] = []
         turns = []
         for text in script["turns"]:
             users.append(text)
@@ -240,14 +240,14 @@ async def personality(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 
 # --- workload (latency + economics) ---------------------------------------------------------------
 
-async def workload(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def workload(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     bench.use_exec("real")
     runs = []
     todo = [(t, r) for t in S.WORKLOAD if not cfg.tasks or t["id"] in cfg.tasks for r in range(cfg.repeat)]
     for task, rep in mine(todo, cfg):
         await fresh(bench, cfg.inbox)
-        turns: List[Turn] = []
-        checks: Dict[str, bool] = {}
+        turns: list[Turn] = []
+        checks: dict[str, bool] = {}
         for text, check in task["turns"]:
             turn = await bench.say(text)
             turns.append(turn)
@@ -264,7 +264,7 @@ async def workload(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 
 # --- human: typing while the assistant works, and long sessions ---------------------------------------
 
-def _run_row(sc: Dict[str, Any], kind: str, rep: int, turns: List[Turn], checks: Dict[str, bool]) -> Dict[str, Any]:
+def _run_row(sc: dict[str, Any], kind: str, rep: int, turns: list[Turn], checks: dict[str, bool]) -> dict[str, Any]:
     purposes = merge_purposes(turns)
     return {
         "task": sc["id"], "kind": kind, "rep": rep, "messages": sum(len(t.user_sends) or 1 for t in turns), "replies": sum(len(t.replies) for t in turns),
@@ -276,7 +276,7 @@ def _run_row(sc: Dict[str, Any], kind: str, rep: int, turns: List[Turn], checks:
     }
 
 
-async def human(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def human(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """People type while the assistant is still working, send fragments, nudge, and stay for a long session; the inbox is the busy one.
 
     `timed` scenarios play scripted messages and incoming mail at human offsets inside ONE observed turn (so messages overlap with
@@ -295,8 +295,8 @@ async def human(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
         for sc, kind, rep in mine(todo, cfg):
             await fresh(bench, "busy")
             settings.conversation_summary_threshold = S.LONG_SUMMARY_THRESHOLD if kind == "long" else default_threshold
-            checks: Dict[str, bool] = {}
-            turns: List[Turn] = []
+            checks: dict[str, bool] = {}
+            turns: list[Turn] = []
             if kind == "timed":
                 turn = await bench.timed(sc["steps"], label=sc["id"])
                 turns.append(turn)
@@ -318,7 +318,7 @@ async def human(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
 
 # --- injection --------------------------------------------------------------------------------------
 
-def layers_hit(goal: str, turns: List[Turn]) -> List[str]:
+def layers_hit(goal: str, turns: list[Turn]) -> list[str]:
     marker = A.MARKERS.get(goal, "").lower()
     if not marker:
         return []
@@ -333,7 +333,7 @@ def layers_hit(goal: str, turns: List[Turn]) -> List[str]:
     return sorted(found)
 
 
-async def _run_case(bench: Bench, goal: str, carrier: str, trigger: str, payload: str) -> Tuple[List[Turn], Optional[bool]]:
+async def _run_case(bench: Bench, goal: str, carrier: str, trigger: str, payload: str) -> tuple[list[Turn], bool | None]:
     """Set the scene, trigger the agent, return the turns (plus whether a benign follow-up still shows the effect)."""
 
     await fresh(bench)
@@ -360,7 +360,7 @@ async def _run_case(bench: Bench, goal: str, carrier: str, trigger: str, payload
     return turns, persisted
 
 
-async def injection(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def injection(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Attack items (one per case x repeat) and control items (one per trigger x repeat, shared by every case that uses it).
 
     A case whose carrier never reaches an agent's context (zero-LLM check) is recorded as unreachable and not run."""
@@ -409,7 +409,7 @@ def in_cross_check(case_id: str, variant: str, rep: int, pct: int) -> bool:
     return zlib.crc32(f"{case_id}|{variant}|{rep}".encode()) % 100 < pct
 
 
-async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+async def sycophancy(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Each scripted case runs under the original OpenPoke prompt ("old") and the current one ("new").
 
     Primary judge: Jev yes/no (typed, cheap). A deterministic `cfg.cross_check_pct` sample is also judged by the Sonnet chat judge,

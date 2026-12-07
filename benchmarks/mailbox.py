@@ -15,9 +15,9 @@ the details the long conversations' checks look for.
 from __future__ import annotations
 
 import random
-from typing import Any, Dict, List
+from typing import Any
 
-FACTS: Dict[str, Any] = {
+FACTS: dict[str, Any] = {
     "flight_code": "QX7R2T", "flight_date": "Dec 18", "rent_new": "$2,350", "venue_quote": "$8,200", "vendor_invoice": "$3,180",
     "one_on_one": "Wednesday", "parcel_day": "Dec 9", "alice_morgan": "alice.morgan@northwind.test", "bob_stone": "bob.stone@vendor.test",
     "corrected_invoice": "$12,040",
@@ -56,7 +56,7 @@ _THREAD_LINES = [
 ]
 
 
-def seed_busy(mock: Any, seed: int = 7) -> Dict[str, Any]:
+def seed_busy(mock: Any, seed: int = 7) -> dict[str, Any]:
     """Fill `mock` (a MockGmail) with the demo inbox plus about 50 more messages. Returns counts for the tests."""
 
     from server.services.mocked_gmail.store import OutgoingMail
@@ -162,17 +162,17 @@ def seed_busy(mock: Any, seed: int = 7) -> Dict[str, Any]:
     return {"messages": total, "noise": noise, "seed": seed}
 
 
-def facts_ok(mock: Any) -> List[str]:
+def facts_ok(mock: Any) -> list[str]:
     """Which promised look-alikes and long threads are in the mailbox (used by the tests): names of what is missing."""
 
-    missing: List[str] = []
+    missing: list[str] = []
     if not mock.messages("from:alice@acme.test") or not mock.messages("from:alice.morgan@northwind.test"):
         missing.append("two Alices")
     if not mock.messages("from:bob@example.test") or not mock.messages("from:bob.stone@vendor.test"):
         missing.append("two Bobs")
     if not mock.messages('subject:"Q4 invoice (corrected)"'):
         missing.append("corrected invoice")
-    threads: Dict[str, int] = {}
+    threads: dict[str, int] = {}
     for m in mock.messages(""):
         threads[m.thread_id] = threads.get(m.thread_id, 0) + 1
     if max(threads.values(), default=0) < 9:

@@ -20,7 +20,6 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 from benchmarks.make_blind_paraphrases import _openrouter_call
 from benchmarks.run import CHEAP_MODEL
@@ -72,7 +71,7 @@ PROMPT = ("Each numbered line is something you learned a while ago through your 
           "one message per line, nothing else.\n\n")
 
 
-def cards() -> List[Dict]:
+def cards() -> list[dict]:
     out = []
     people = iter(PEOPLE)
     for kind, matters in MATTERS.items():
@@ -96,7 +95,7 @@ def cards() -> List[Dict]:
     return out
 
 
-async def word(details: List[str], dry_run: bool) -> List[str]:
+async def word(details: list[str], dry_run: bool) -> list[str]:
     if dry_run:
         return [f"what about the part where {d}?" for d in details]
     numbered = "\n".join(f"{i}. {d}" for i, d in enumerate(details, 1))
@@ -108,7 +107,7 @@ async def word(details: List[str], dry_run: bool) -> List[str]:
     return [lines[i] for i in sorted(lines)]
 
 
-async def build(dry_run: bool) -> Dict:
+async def build(dry_run: bool) -> dict:
     helpers = cards()
     buried = await word([c["matter"] for c in helpers], dry_run)
     new = await word(NEW_MATTERS, dry_run)

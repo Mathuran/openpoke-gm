@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from server.services import runtime_settings as rs
-from server.services.gmail import client, importance_watcher as iw
+from server.services.gmail import client
+from server.services.gmail import importance_watcher as iw
 from server.services.mocked_gmail import FakeComposio, MockGmail, set_mock_gmail
 
 

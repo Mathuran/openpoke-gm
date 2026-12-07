@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Sequence
 
 from ...logging_config import logger
 from .clock import Clock, SystemClock
@@ -35,20 +35,20 @@ class OutgoingMail:
     """Fields for a message about to be sent or saved as a draft."""
 
     sender: str
-    to: List[str] = field(default_factory=list)
-    cc: List[str] = field(default_factory=list)
-    bcc: List[str] = field(default_factory=list)
+    to: list[str] = field(default_factory=list)
+    cc: list[str] = field(default_factory=list)
+    bcc: list[str] = field(default_factory=list)
     subject: str = ""
-    text: Optional[str] = None
-    html: Optional[str] = None
-    attachments: List[Attachment] = field(default_factory=list)
-    reply_to: Optional[str] = None
-    in_reply_to: Optional[str] = None
-    references: List[str] = field(default_factory=list)
-    extra_headers: Dict[str, str] = field(default_factory=dict)
+    text: str | None = None
+    html: str | None = None
+    attachments: list[Attachment] = field(default_factory=list)
+    reply_to: str | None = None
+    in_reply_to: str | None = None
+    references: list[str] = field(default_factory=list)
+    extra_headers: dict[str, str] = field(default_factory=dict)
 
     @classmethod
-    def from_message(cls, message: Message) -> "OutgoingMail":
+    def from_message(cls, message: Message) -> OutgoingMail:
         """Re-send an existing message (e.g. a draft) with the same headers and content."""
 
         return cls(
@@ -69,20 +69,20 @@ class OutgoingMail:
 
 @dataclass
 class SendResult:
-    sent: Optional[Message]  # sender's SENT copy (None when the sender has no mock mailbox)
-    delivered: Dict[str, Message]  # recipient address -> inbound copy in that mailbox
-    wire: Optional[WireRecord]  # recipients outside the mock system
+    sent: Message | None  # sender's SENT copy (None when the sender has no mock mailbox)
+    delivered: dict[str, Message]  # recipient address -> inbound copy in that mailbox
+    wire: WireRecord | None  # recipients outside the mock system
 
 
 class MailStore:
     """Holds every mock mailbox. All public methods are thread-safe."""
 
-    def __init__(self, clock: Optional[Clock] = None, path: Optional[Path] = None) -> None:
+    def __init__(self, clock: Clock | None = None, path: Path | None = None) -> None:
         self.clock = clock or SystemClock()
         self.path = path
         self.lock = threading.RLock()
         self.state = StoreState()
-        self._save_timer: Optional[threading.Timer] = None
+        self._save_timer: threading.Timer | None = None
         if path is not None:
             self._load()
 
@@ -162,7 +162,7 @@ class MailStore:
         self.state.counter += 1
         return self.state.counter
 
-    def new_message_id(self, at: Optional[datetime] = None) -> str:
+    def new_message_id(self, at: datetime | None = None) -> str:
         """16 hex chars, increasing with time, like real Gmail message ids."""
 
         moment = at or self.clock.now()
@@ -184,7 +184,7 @@ class MailStore:
     # ------------------------------------------------------------------
     # Mailboxes
     # ------------------------------------------------------------------
-    def mailbox(self, email: str) -> Optional[Mailbox]:
+    def mailbox(self, email: str) -> Mailbox | None:
         return self.state.mailboxes.get(address_of(email) or email.lower())
 
     def require_mailbox(self, email: str) -> Mailbox:
@@ -196,8 +196,8 @@ class MailStore:
     def ensure_mailbox(
         self,
         email: str,
-        display_name: Optional[str] = None,
-        signature: Optional[str] = None,
+        display_name: str | None = None,
+        signature: str | None = None,
     ) -> Mailbox:
         key = address_of(email) or email.lower()
         with self.mutate():
@@ -229,7 +229,7 @@ class MailStore:
         box.history_id += 1
         return box.history_id
 
-    def _thread_for(self, box: Mailbox, message: Message, thread_hint: Optional[str]) -> str:
+    def _thread_for(self, box: Mailbox, message: Message, thread_hint: str | None) -> str:
         """Gmail rule: join a thread only if it is referenced AND the subject matches."""
 
         subject_key = normalize_subject(message.subject)
@@ -246,7 +246,7 @@ class MailStore:
                     return parent.thread_id
         return message.id
 
-    def _insert(self, box: Mailbox, message: Message, thread_hint: Optional[str] = None) -> Message:
+    def _insert(self, box: Mailbox, message: Message, thread_hint: str | None = None) -> Message:
         message.thread_id = self._thread_for(box, message, thread_hint)
         message.history_id = self._bump_history(box)
         box.messages[message.id] = message
@@ -274,7 +274,7 @@ class MailStore:
             extra_headers=dict(mail.extra_headers),
         )
 
-    def save_draft(self, owner: Mailbox, mail: OutgoingMail, *, thread_hint: Optional[str] = None) -> Draft:
+    def save_draft(self, owner: Mailbox, mail: OutgoingMail, *, thread_hint: str | None = None) -> Draft:
         with self.mutate():
             at = self.clock.now()
             message = self._build(mail, at=at, rfc822_id=self.new_rfc822_id(), labels=["DRAFT"], keep_bcc=True)
@@ -283,7 +283,7 @@ class MailStore:
             owner.drafts[draft.id] = draft
             return draft
 
-    def replace_draft(self, owner: Mailbox, draft_id: str, mail: OutgoingMail, thread_id: Optional[str] = None) -> Draft:
+    def replace_draft(self, owner: Mailbox, draft_id: str, mail: OutgoingMail, thread_id: str | None = None) -> Draft:
         """Give an existing draft new content. The draft id stays; its message id changes."""
 
         with self.mutate():
@@ -309,10 +309,10 @@ class MailStore:
         self,
         mail: OutgoingMail,
         *,
-        thread_hint: Optional[str] = None,
-        at: Optional[datetime] = None,
+        thread_hint: str | None = None,
+        at: datetime | None = None,
         inbound_labels: Sequence[str] = ("INBOX", "UNREAD", "CATEGORY_PERSONAL"),
-        replace_message_id: Optional[str] = None,
+        replace_message_id: str | None = None,
     ) -> SendResult:
         """Send mail: SENT copy for the sender, inbound copies for mock recipients, wire for the rest."""
 
@@ -321,15 +321,15 @@ class MailStore:
             rfc822_id = self.new_rfc822_id()
             sender_box = self.mailbox(mail.sender)
 
-            sent: Optional[Message] = None
+            sent: Message | None = None
             if sender_box is not None:
                 if replace_message_id:
                     sender_box.messages.pop(replace_message_id, None)
                 sent = self._build(mail, at=when, rfc822_id=rfc822_id, labels=["SENT"], keep_bcc=True)
                 self._insert(sender_box, sent, thread_hint)
 
-            delivered: Dict[str, Message] = {}
-            external: List[str] = []
+            delivered: dict[str, Message] = {}
+            external: list[str] = []
             seen: set[str] = set()
             for raw in [*mail.to, *mail.cc, *mail.bcc]:
                 for recipient in split_addresses([raw]):
@@ -350,7 +350,7 @@ class MailStore:
                         copy.remove_labels("INBOX")
                     delivered[addr] = self._insert(box, copy)
 
-            wire: Optional[WireRecord] = None
+            wire: WireRecord | None = None
             if external:
                 wire = WireRecord(
                     rfc822_id=rfc822_id,
@@ -376,4 +376,4 @@ class MailStore:
             return message
 
 
-__all__ = ["MailStore", "OutgoingMail", "SendResult", "MESSAGE_ID_DOMAIN"]
+__all__ = ["MESSAGE_ID_DOMAIN", "MailStore", "OutgoingMail", "SendResult"]

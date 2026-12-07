@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC
 
 from server.services.conversation.heartbeat import Heartbeat, Signals
 from server.services.conversation.inbox import InboundEvent, Inbox
@@ -124,13 +125,13 @@ async def test_pending_count_change_is_not_new():
 
 
 async def test_recent_user_message_suppresses_heartbeat():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     hb, inbox, turns, calls, _ = make_mutable(held_alerts=["fyi"])
-    inbox.last_user_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    inbox.last_user_at = datetime.now(UTC) - timedelta(minutes=1)
     assert await hb.tick() is False
     assert calls == [] and hb.stats["skipped_live"] == 1
-    inbox.last_user_at = datetime.now(timezone.utc) - timedelta(minutes=10)
+    inbox.last_user_at = datetime.now(UTC) - timedelta(minutes=10)
     assert await hb.tick() is True
     await inbox.close()
 
@@ -179,4 +180,4 @@ def test_stall_threshold_is_reachable_before_the_execution_timeout():
     from server.agents.execution_agent.batch_manager import ExecutionBatchManager
     from server.services.conversation.heartbeat import STALL_SECONDS
 
-    assert STALL_SECONDS < ExecutionBatchManager().timeout_seconds
+    assert ExecutionBatchManager().timeout_seconds > STALL_SECONDS

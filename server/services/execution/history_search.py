@@ -15,8 +15,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from ...config import get_settings
 from ...logging_config import logger
@@ -63,7 +62,7 @@ def candidates(proposed: str, request: str) -> list[tuple[str, str, list[str]]]:
             mine.append(payload)
 
     by_history = list(lines)[:HISTORY_CANDIDATES]  # search results come best first
-    by_card = [r.name for r, _ in stage1(list(records.values()), request, datetime.now(timezone.utc), k=CARD_CANDIDATES)]
+    by_card = [r.name for r, _ in stage1(list(records.values()), request, datetime.now(UTC), k=CARD_CANDIDATES)]
     names = dict.fromkeys(n for n in [proposed, *by_history, *by_card] if n in records)
     return [(n, records[n].one_line() or n, [" ".join(p.split())[:LINE_CHARS] for p in lines.get(n, [])]) for n in names]
 
@@ -103,7 +102,7 @@ async def _ask(content: str) -> dict:
     )
 
 
-def _picked(response: dict, names: list[str]) -> Optional[str]:
+def _picked(response: dict, names: list[str]) -> str | None:
     """The chosen candidate, from an answer that is only its number or its name."""
 
     text = ((response.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()

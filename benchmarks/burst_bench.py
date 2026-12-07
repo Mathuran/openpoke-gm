@@ -27,7 +27,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from server.services.conversation.heartbeat import Heartbeat, Signals
 from server.services.conversation.inbox import Inbox
@@ -42,7 +42,7 @@ REAL = ["--arrivals", "lognormal", "--median", "6", "--sigma", "0.6", "--llm-lat
 USER_AT = 8  # seconds in: a person's message arrives in the middle of the realistic burst
 
 
-def baseline_ref() -> Optional[str]:
+def baseline_ref() -> str | None:
     """The baseline branch's name in this clone, or None."""
 
     for ref in BASELINE_REFS:
@@ -51,7 +51,7 @@ def baseline_ref() -> Optional[str]:
     return None
 
 
-def baseline_tree(into: Path) -> Optional[Path]:
+def baseline_tree(into: Path) -> Path | None:
     """Extract the original `server/` from the baseline branch into `into`; None if the branch is not in this clone."""
 
     ref = baseline_ref()
@@ -63,7 +63,7 @@ def baseline_tree(into: Path) -> Optional[Path]:
     return into
 
 
-async def run_driver(tree: Path, *flags: str) -> Dict[str, Any]:
+async def run_driver(tree: Path, *flags: str) -> dict[str, Any]:
     """Run the driver with `tree` as the working directory (so `import server` finds that tree)."""
 
     script = tree / DRIVER.name if (tree / DRIVER.name).exists() else DRIVER
@@ -75,13 +75,13 @@ async def run_driver(tree: Path, *flags: str) -> Dict[str, Any]:
     return json.loads(out.decode().strip().splitlines()[-1])
 
 
-async def burst_runs(workdir: Path, agents: int = AGENTS) -> Dict[str, Any]:
+async def burst_runs(workdir: Path, agents: int = AGENTS) -> dict[str, Any]:
     """Old vs new for the independent-results burst (a sweep over spacing), a lone result, and agents sharing one batch."""
 
     base = baseline_tree(workdir)
-    plans: Dict[str, Any] = {}
+    plans: dict[str, Any] = {}
 
-    def add(name: str, *flags: str, tree: Optional[Path] = None) -> None:
+    def add(name: str, *flags: str, tree: Path | None = None) -> None:
         plans[name] = run_driver(tree or ROOT, *flags, "--agents", str(agents))
 
     for gap in GAPS:
@@ -115,7 +115,7 @@ async def burst_runs(workdir: Path, agents: int = AGENTS) -> Dict[str, Any]:
     return {"agents": agents, "has_original": base is not None, "runs": dict(zip(plans, done))}
 
 
-async def idle_hour(ticks: int = 12) -> Dict[str, int]:
+async def idle_hour(ticks: int = 12) -> dict[str, int]:
     gate2_calls = 0
 
     async def gate2(_state):
@@ -134,19 +134,19 @@ async def _noop(_events) -> None:
     return None
 
 
-async def main() -> Dict[str, Any]:
+async def main() -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="burst-baseline-") as tmp:
         burst = await burst_runs(Path(tmp))
     return {"burst": burst, "idle_hour": await idle_hour()}
 
 
-def old_of(runs: Dict[str, Any], suffix: str) -> Dict[str, Any]:
+def old_of(runs: dict[str, Any], suffix: str) -> dict[str, Any]:
     """The real original code's run if it was available, else the model of it."""
 
     return runs.get(f"original {suffix}") or runs[f"legacy {suffix}"]
 
 
-def added_latency(runs: Dict[str, Any], suffix: str) -> Dict[str, float]:
+def added_latency(runs: dict[str, Any], suffix: str) -> dict[str, float]:
     """What the settle window costs, same scenario: new minus old, on three clocks (seconds)."""
 
     old, new = old_of(runs, suffix), runs[f"new {suffix}"]
@@ -156,7 +156,7 @@ def added_latency(runs: Dict[str, Any], suffix: str) -> Dict[str, float]:
     }
 
 
-def real_rows(runs: Dict[str, Any]) -> List[str]:
+def real_rows(runs: dict[str, Any]) -> list[str]:
     """One row per seed: the old code's turns / overlap vs the inbox's, and what the sequential turns cost in latency."""
 
     rows = []
@@ -171,7 +171,7 @@ def real_rows(runs: Dict[str, Any]) -> List[str]:
     return rows
 
 
-def table(r: Dict[str, Any]) -> str:
+def table(r: dict[str, Any]) -> str:
     runs, agents = r["burst"]["runs"], r["burst"]["agents"]
     source = "the original code (baseline branch)" if r["burst"]["has_original"] else "a model of the original dispatch (baseline branch not in this clone)"
     lines = [

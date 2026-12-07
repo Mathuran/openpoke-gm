@@ -33,9 +33,9 @@ import statistics
 import sys
 import time
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Tuple
 
 import httpx
 
@@ -44,7 +44,7 @@ from server.services.execution.directory import AgentRecord
 from server.services.execution.ranker import STAGE1_K, stage1
 from server.services.models import jev
 
-NOW = datetime(2026, 12, 4, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 4, tzinfo=UTC)
 K = 8
 SIZES = (50, 200, 1000)
 BLIND_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "blind_paraphrases.json"
@@ -55,7 +55,7 @@ NEW_SCORE_THRESHOLD = 2.5
 # The paraphrase shares no token with the card *or* its aliases (test_paraphrases_share_no_card_tokens),
 # so aliases cannot score on it by construction; they only help when a user happens to say an alias
 # word, which is what the blind (other-model) paraphrase set measures.
-TOPICS: List[Tuple[str, str, List[str]]] = [
+TOPICS: list[tuple[str, str, list[str]]] = [
     ("invoice", "money they still owe us", ["bill", "payment", "receipt"]),
     ("budget", "cost plan for next quarter", ["spending", "finance", "forecast"]),
     ("flight", "seats to fly out", ["airline", "plane", "ticket"]),
@@ -69,7 +69,7 @@ TOPICS: List[Tuple[str, str, List[str]]] = [
 ]
 # The task's intent in words that avoid the card's topic word and aliases; this is all the
 # blind-paraphrase generator sees (make_blind_paraphrases.py), never the card text.
-INTENTS: Dict[str, str] = {
+INTENTS: dict[str, str] = {
     "invoice": "getting a client to pay what they owe for work already done",
     "budget": "planning how much money the group can use over the next three months",
     "flight": "getting seats to fly somewhere",
@@ -95,8 +95,8 @@ def task_key(t: int, p: int, c: int) -> str:
     return f"{TOPICS[t][0]}|{PEOPLE[p]}|{CITIES[c]}"
 
 
-def build_roster(n: int, seed: int = 11, paraphrases: Optional[Dict[str, str]] = None
-                 ) -> Tuple[List[AgentRecord], List[Dict]]:
+def build_roster(n: int, seed: int = 11, paraphrases: dict[str, str] | None = None
+                 ) -> tuple[list[AgentRecord], list[dict]]:
     """n cards plus 80 labelled queries: 30 exact, 30 paraphrase, 20 NEW (10 unrelated, 10 near-miss).
 
     ``paraphrases`` (task key to text, see load_paraphrases) replaces the same-author paraphrase
@@ -105,8 +105,8 @@ def build_roster(n: int, seed: int = 11, paraphrases: Optional[Dict[str, str]] =
     rng = random.Random(seed)
     combos = [(t, p, c) for t in range(len(TOPICS)) for p in range(len(PEOPLE)) for c in range(len(CITIES))]
     rng.shuffle(combos)
-    records: List[AgentRecord] = []
-    meta: List[Tuple[int, int, int]] = []
+    records: list[AgentRecord] = []
+    meta: list[tuple[int, int, int]] = []
     for t, p, c in combos[:n]:
         word, _, aliases = TOPICS[t]
         age = rng.randint(0, 90)
@@ -120,7 +120,7 @@ def build_roster(n: int, seed: int = 11, paraphrases: Optional[Dict[str, str]] =
             last_used_at=NOW - timedelta(days=age),
         ))
         meta.append((t, p, c))
-    queries: List[Dict] = []
+    queries: list[dict] = []
     pick = random.Random(seed + 1)
     for idx in pick.sample(range(len(records)), min(30, len(records))):
         t, p, c = meta[idx]
@@ -149,7 +149,7 @@ def build_roster(n: int, seed: int = 11, paraphrases: Optional[Dict[str, str]] =
     return records, queries
 
 
-def paraphrase_targets(sizes=SIZES) -> List[Dict[str, str]]:
+def paraphrase_targets(sizes=SIZES) -> list[dict[str, str]]:
     """Every task the paraphrase subset asks about, across all roster sizes, as intent only.
 
     This is the generator's whole input: topic intent, person and city. No card text.
@@ -164,7 +164,7 @@ def paraphrase_targets(sizes=SIZES) -> List[Dict[str, str]]:
     return out
 
 
-def load_paraphrases(path: Path = BLIND_FIXTURE) -> Optional[Dict]:
+def load_paraphrases(path: Path = BLIND_FIXTURE) -> dict | None:
     """The blind-paraphrase fixture as {"author_model", "paraphrases": {key: text}}, or None if absent.
 
     Format (written by make_blind_paraphrases.py):
@@ -177,7 +177,7 @@ def load_paraphrases(path: Path = BLIND_FIXTURE) -> Optional[Dict]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("version") != 1 or not isinstance(data.get("items"), list):
         raise ValueError(f"{path}: expected version 1 with an 'items' list")
-    paraphrases: Dict[str, str] = {}
+    paraphrases: dict[str, str] = {}
     for item in data["items"]:
         key, text = item.get("key"), item.get("text")
         if not isinstance(key, str) or key.count("|") != 2 or not isinstance(text, str) or not text.strip():
@@ -186,15 +186,15 @@ def load_paraphrases(path: Path = BLIND_FIXTURE) -> Optional[Dict]:
     return {"author_model": str(data.get("author_model", "unknown")), "paraphrases": paraphrases, "path": str(path)}
 
 
-def strip_aliases(records: List[AgentRecord]) -> List[AgentRecord]:
+def strip_aliases(records: list[AgentRecord]) -> list[AgentRecord]:
     return [AgentRecord(**{**r.__dict__, "aliases": []}) for r in records]
 
 
-def evaluate(records: List[AgentRecord], queries: List[Dict]) -> Dict:
+def evaluate(records: list[AgentRecord], queries: list[dict]) -> dict:
     """Metrics plus the per-query hit lists (``hits``), so rankers can be compared paired."""
-    hits: Dict[str, List[bool]] = {f"{m}{s}": [] for m in ("@8", "@50") for s in ("", " paraphrase")}
-    new_false: List[bool] = []
-    near_miss_false: List[bool] = []
+    hits: dict[str, list[bool]] = {f"{m}{s}": [] for m in ("@8", "@50") for s in ("", " paraphrase")}
+    new_false: list[bool] = []
+    near_miss_false: list[bool] = []
     times = []
     for q in queries:
         t0 = time.perf_counter()
@@ -212,7 +212,7 @@ def evaluate(records: List[AgentRecord], queries: List[Dict]) -> Dict:
             hits[m].append(hit)
             if q["kind"] == "paraphrase":
                 hits[f"{m} paraphrase"].append(hit)
-    out: Dict = {f"recall{key}": sum(v) / len(v) if v else 0.0 for key, v in hits.items()}
+    out: dict = {f"recall{key}": sum(v) / len(v) if v else 0.0 for key, v in hits.items()}
     out["NEW false-match"] = sum(new_false) / len(new_false)
     out["NEW false-match near-miss"] = sum(near_miss_false) / len(near_miss_false) if near_miss_false else 0.0
     out["p50 ms"] = statistics.median(times)
@@ -225,7 +225,7 @@ def _tokens(text: str) -> int:
     return round(len(text) / 4)  # rough chars-per-token; same estimate on both sides
 
 
-def prompt_tokens(records: List[AgentRecord]) -> Tuple[int, int]:
+def prompt_tokens(records: list[AgentRecord]) -> tuple[int, int]:
     """(old names-only roster, new working set of K lines + footer)."""
     old = _tokens("\n".join(r.name for r in records))
     shown = "\n".join(f"- {r.name}: {r.one_line()} (last active 3d ago)" for r in records[:K])
@@ -233,7 +233,7 @@ def prompt_tokens(records: List[AgentRecord]) -> Tuple[int, int]:
     return old, new
 
 
-def paraphrase_set_label(blind: Optional[Dict]) -> str:
+def paraphrase_set_label(blind: dict | None) -> str:
     if blind is None:
         return ("same-author (written alongside the cards; no blind fixture at "
                 f"`benchmarks/fixtures/{BLIND_FIXTURE.name}`, so this may overstate or understate real wording)")
@@ -241,10 +241,10 @@ def paraphrase_set_label(blind: Optional[Dict]) -> str:
             f"intent only, never the card text (`{Path(blind['path']).name}`)")
 
 
-def run(blind: Optional[Dict] = None) -> Dict[int, Dict]:
+def run(blind: dict | None = None) -> dict[int, dict]:
     """Per N: both rankers' metrics. With ``blind`` (see load_paraphrases) the paraphrase subset uses
     the blind texts, and the same-author results on the same tasks are kept for a paired comparison."""
-    out: Dict[int, Dict] = {}
+    out: dict[int, dict] = {}
     for n in SIZES:
         records, queries = build_roster(n, paraphrases=blind["paraphrases"] if blind else None)
         old, new = prompt_tokens(records)
@@ -266,7 +266,7 @@ RANKERS = ("bm25", "bm25+aliases")
 ALPHA = 0.05
 
 
-def wilson(k: int, n: int, z: float = 1.959964) -> Tuple[float, float]:
+def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     """95% Wilson score interval for k successes out of n (stays inside [0, 1], sane at 0 and n)."""
     if n == 0:
         return 0.0, 1.0
@@ -277,7 +277,7 @@ def wilson(k: int, n: int, z: float = 1.959964) -> Tuple[float, float]:
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
-def mcnemar_exact(a: List[bool], b: List[bool]) -> Tuple[int, int, float]:
+def mcnemar_exact(a: list[bool], b: list[bool]) -> tuple[int, int, float]:
     """Exact two-sided McNemar test on paired outcomes of the same queries.
 
     Returns (a-only hits, b-only hits, p). Only discordant pairs carry information; under H0
@@ -294,12 +294,12 @@ def mcnemar_exact(a: List[bool], b: List[bool]) -> Tuple[int, int, float]:
     return a_only, b_only, min(1.0, 2 * tail)
 
 
-def _cell(hits: List[bool]) -> str:
+def _cell(hits: list[bool]) -> str:
     lo, hi = wilson(sum(hits), len(hits))
     return f"{sum(hits) / len(hits):.2f} [{lo:.2f}, {hi:.2f}]" if hits else "n/a"
 
 
-def comparisons(results: Dict[int, Dict]) -> List[Dict]:
+def comparisons(results: dict[int, dict]) -> list[dict]:
     """Paired bm25 vs bm25+aliases on the same queries, per N and metric."""
     rows = []
     for n, res in results.items():
@@ -319,7 +319,7 @@ def _verdict(a_only: int, b_only: int, p: float) -> str:
     return "significant" if p < ALPHA else f"not significant (p >= {ALPHA})"
 
 
-def markdown(results: Dict[int, Dict]) -> str:
+def markdown(results: dict[int, dict]) -> str:
     label = next(iter(results.values())).get("paraphrase_set", paraphrase_set_label(None))
     lines = [f"Paraphrase set: {label}.", "",
              "Recall cells are the rate with its 95% Wilson interval; each N has 60 routed queries "
@@ -375,14 +375,14 @@ class JevMeter:
     """
 
     def __init__(self) -> None:
-        self.calls: List[Dict] = []
+        self.calls: list[dict] = []
 
     @property
     def spent(self) -> float:
         return sum(c["cost"] for c in self.calls)
 
     @contextlib.contextmanager
-    def attach(self) -> Iterator["JevMeter"]:
+    def attach(self) -> Iterator[JevMeter]:
         original = httpx.AsyncClient.post
         meter = self
 
@@ -413,7 +413,7 @@ class JevMeter:
             httpx.AsyncClient.post = original
 
 
-def percentile(values: List[float], p: float) -> float:
+def percentile(values: list[float], p: float) -> float:
     """Nearest-rank percentile; 0.0 for no values."""
     if not values:
         return 0.0
@@ -421,7 +421,7 @@ def percentile(values: List[float], p: float) -> float:
     return ordered[min(len(ordered) - 1, max(0, math.ceil(p / 100 * len(ordered)) - 1))]
 
 
-async def _rank_once(records: List[AgentRecord], q: Dict, meter: JevMeter) -> Dict:
+async def _rank_once(records: list[AgentRecord], q: dict, meter: JevMeter) -> dict:
     """One query through the real ``rank_agents``; what happened, as a JSON-able dict."""
     before = len(meter.calls)
     t0 = time.perf_counter()
@@ -450,8 +450,8 @@ async def _rank_once(records: List[AgentRecord], q: Dict, meter: JevMeter) -> Di
     return rec
 
 
-async def evaluate_jev(records: List[AgentRecord], queries: List[Dict], meter: JevMeter, max_usd: float,
-                       cache: Optional[Dict[str, Dict]] = None) -> Dict:
+async def evaluate_jev(records: list[AgentRecord], queries: list[dict], meter: JevMeter, max_usd: float,
+                       cache: dict[str, dict] | None = None) -> dict:
     """Run the real two-stage ranker on every query, sequentially (clean latency). ``cache`` (keyed by text and
     expected agent, since two paraphrases can share a text) lets two query sets that share most queries reuse
     calls. Stops with SpendCapReached once the cap is spent."""
@@ -470,7 +470,7 @@ async def evaluate_jev(records: List[AgentRecord], queries: List[Dict], meter: J
     return {"queries": out, "stats": delta, "calls": meter.calls[start_calls:]}
 
 
-def jev_hits(res: Dict) -> Dict[str, List[bool]]:
+def jev_hits(res: dict) -> dict[str, list[bool]]:
     """Per-query outcomes of an ``evaluate_jev`` result, in the same shape the bm25 rows use (True = right)."""
     q = res["queries"]
     routed = [x for x in q if x["kind"] != "new"]
@@ -483,7 +483,7 @@ def jev_hits(res: Dict) -> Dict[str, List[bool]]:
             "NEW correct unrelated": [not x["new_false"] for x in new if not x["near_miss"]]}
 
 
-def stage1_hits(records: List[AgentRecord], queries: List[Dict]) -> Dict[str, List[bool]]:
+def stage1_hits(records: list[AgentRecord], queries: list[dict]) -> dict[str, list[bool]]:
     """The bm25+aliases counterpart of ``jev_hits`` (stage 1 only, score threshold for NEW)."""
     hit8, top1, hit8_para = [], [], []
     new_all, new_near, new_unrel = [], [], []
@@ -504,7 +504,7 @@ def stage1_hits(records: List[AgentRecord], queries: List[Dict]) -> Dict[str, Li
             "NEW correct near-miss": new_near, "NEW correct unrelated": new_unrel}
 
 
-def ambiguous_count(records: List[AgentRecord], queries: List[Dict]) -> int:
+def ambiguous_count(records: list[AgentRecord], queries: list[dict]) -> int:
     """Routed queries whose target cannot be told from other cards: several cards share its topic and person and
     the text names no city. Top-1 cannot reach 1.0 on these, and recall@8 means "among the look-alikes"."""
     pairs = Counter(tuple(r.name.split(" ")[:2]) for r in records)
@@ -517,25 +517,25 @@ def ambiguous_count(records: List[AgentRecord], queries: List[Dict]) -> int:
     return n
 
 
-def run_jev(blind: Optional[Dict], max_usd: float) -> Dict:
+def run_jev(blind: dict | None, max_usd: float) -> dict:
     """Live: both Jev variants (with and without the R8 skip) on every roster size and, if ``blind`` is
     given, also on the same-author paraphrases. Returns raw, JSON-able results plus the real spend."""
     if not jev.available():
         raise SystemExit("Jev is unavailable (no OPENROUTER_API_KEY, or OPENPOKE_JEV=off): refusing to report numbers "
                          "that would silently be stage 1 only")
     meter = JevMeter()
-    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    sizes: Dict[str, Dict] = {}
+    started = datetime.now(UTC).isoformat(timespec="seconds")
+    sizes: dict[str, dict] = {}
     original_min = ranker.JEV_SKIP_MIN_SCORE
     with meter.attach():
         for n in SIZES:
             records, queries = build_roster(n, paraphrases=blind["paraphrases"] if blind else None)
             same_para = [q for q in build_roster(n)[1] if q["kind"] == "paraphrase"] if blind else []
-            entry: Dict = {}
+            entry: dict = {}
             for name, min_score in (("jev", original_min), ("jev_no_skip", float("inf"))):
                 ranker.JEV_SKIP_MIN_SCORE = min_score  # inf: bm25_decisive is never true, so Jev answers every query
                 try:
-                    cache: Dict[str, Dict] = {}
+                    cache: dict[str, dict] = {}
                     entry[name] = asyncio.run(evaluate_jev(records, queries, meter, max_usd, cache))
                     if same_para:
                         entry[name]["same_author_paraphrases"] = asyncio.run(
@@ -556,7 +556,7 @@ def _rate(k: int, n: int) -> str:
     return f"{k / n:.2f} [{lo:.2f}, {hi:.2f}]" if n else "n/a"
 
 
-def jev_markdown(results: Dict[int, Dict], data: Dict) -> str:
+def jev_markdown(results: dict[int, dict], data: dict) -> str:
     """Tables for the Jev row(s), from ``run_jev`` output and the offline results (same queries, paired)."""
     meta = data["meta"]
     lines = [f"## Jev stage (`{meta['jev_model']}`, live, {meta['started']})", "",
@@ -657,12 +657,12 @@ def jev_markdown(results: Dict[int, Dict], data: Dict) -> str:
     return "\n".join(lines)
 
 
-def _blind_texts(results: Dict[int, Dict], n: int) -> Optional[Dict[str, str]]:
+def _blind_texts(results: dict[int, dict], n: int) -> dict[str, str] | None:
     """The blind paraphrases the offline run used (None when same-author), for rebuilding the same queries."""
     return results[n].get("blind_texts")
 
 
-def check_jev_matches(results: Dict[int, Dict], data: Dict) -> None:
+def check_jev_matches(results: dict[int, dict], data: dict) -> None:
     """Saved Jev results must be for the query set that is being rendered, or the pairing is meaningless."""
     for n_key, entry in data["sizes"].items():
         n = int(n_key)
@@ -673,7 +673,7 @@ def check_jev_matches(results: Dict[int, Dict], data: Dict) -> None:
                              f"(fixture or generator changed); re-run with --jev")
 
 
-def main(argv: Optional[List[str]] = None) -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--paraphrases", type=Path, default=BLIND_FIXTURE, help="blind-paraphrase fixture to use if present")
     ap.add_argument("--same-author", action="store_true", help="ignore the blind fixture")

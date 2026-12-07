@@ -24,14 +24,15 @@ import hashlib
 import json
 import re
 import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone, tzinfo
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..logging_config import logger
 
-UTC = timezone.utc
+UTC = UTC
 SOURCES = ("chat", "agent", "gmail", "llm", "trigger")
 DEFAULT_LIMIT = 300
 MAX_LIMIT = 2_000
@@ -56,18 +57,18 @@ class Row:
     object: str = ""
     status: str = "ok"
     summary: str = ""
-    turn: Optional[str] = None
+    turn: str | None = None
     sort: float = 0.0  # ordering key (ts, nudged within a second for coarse logs)
-    detail: Dict[str, Any] = field(default_factory=dict)
+    detail: dict[str, Any] = field(default_factory=dict)
     # Written before turn ids existed (or by a source that cannot carry one): may get a turn by time.
     by_time: bool = False
     # Outside any turn and not part of an agent's work (the importance watcher's inbox polls and
     # classifier calls): hidden from the feed unless asked for.
     background: bool = False
     # For an agent's tool call: the time span the call ran in (previous log line .. its own line).
-    window: Optional[Tuple[float, float]] = None
+    window: tuple[float, float] | None = None
 
-    def public(self) -> Dict[str, Any]:
+    def public(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "ts": iso(self.ts),
@@ -87,10 +88,10 @@ class _Item:
     """One position in a source stream; ``row`` is None when it was folded into another row."""
 
     id: str
-    row: Optional[Row]
+    row: Row | None
 
 
-def iso(ts: Optional[float]) -> Optional[str]:
+def iso(ts: float | None) -> str | None:
     if ts is None:
         return None
     moment = datetime.fromtimestamp(ts, tz=UTC)
@@ -107,7 +108,7 @@ def _line_id(prefix: str, index: int, line_key: str) -> str:
     return f"{prefix}{index}-{digest}"
 
 
-def _line_ts(attrs: Dict[str, str], tz: tzinfo) -> float:
+def _line_ts(attrs: dict[str, str], tz: tzinfo) -> float:
     """A log line's time: the precise ``at`` attribute, else its second-resolution timestamp."""
 
     try:
@@ -116,7 +117,7 @@ def _line_ts(attrs: Dict[str, str], tz: tzinfo) -> float:
         return _parse_log_ts(attrs.get("timestamp", ""), tz) or 0.0
 
 
-def _parse_log_ts(value: str, tz: tzinfo) -> Optional[float]:
+def _parse_log_ts(value: str, tz: tzinfo) -> float | None:
     if not value:
         return None
     try:
@@ -125,7 +126,7 @@ def _parse_log_ts(value: str, tz: tzinfo) -> Optional[float]:
         return None
 
 
-def _parse_iso(value: Optional[str]) -> Optional[float]:
+def _parse_iso(value: str | None) -> float | None:
     if not value:
         return None
     try:
@@ -146,11 +147,11 @@ class ActivitySources:
 
     conversation: Any  # ConversationLog-like: iter_records()
     exec_logs: Any  # ExecutionAgentLogStore-like: list_agents(), iter_records(name)
-    trace_path: Optional[Path] = None
-    prompts_path: Optional[Path] = None
+    trace_path: Path | None = None
+    prompts_path: Path | None = None
     mock: Any = None  # MockGmail, when the Gmail backend is the mock
-    triggers: Callable[[], List[Any]] = field(default=lambda: [])
-    agent_names: Callable[[], List[str]] = field(default=lambda: [])
+    triggers: Callable[[], list[Any]] = field(default=list)
+    agent_names: Callable[[], list[str]] = field(default=list)
     tz: tzinfo = UTC
 
 
@@ -171,8 +172,8 @@ def default_sources() -> ActivitySources:
     except Exception as exc:  # pragma: no cover - the feed works without Gmail
         logger.debug("activity: mock gmail unavailable", extra={"error": str(exc)})
 
-    def agent_names() -> List[str]:
-        names: List[str] = []
+    def agent_names() -> list[str]:
+        names: list[str] = []
         try:
             names.extend(card.name for card in get_agent_directory().all())
         except Exception:  # pragma: no cover - defensive
@@ -200,9 +201,9 @@ class _JsonlTail:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._files: Dict[Path, Tuple[int, int, List[Dict[str, Any]]]] = {}
+        self._files: dict[Path, tuple[int, int, list[dict[str, Any]]]] = {}
 
-    def read(self, path: Optional[Path]) -> List[Dict[str, Any]]:
+    def read(self, path: Path | None) -> list[dict[str, Any]]:
         if path is None:
             return []
         with self._lock:
@@ -239,8 +240,8 @@ _TRACE_CACHE = _JsonlTail()
 _RESULT_LINE = re.compile(r"^\[(SUCCESS|FAILED|ERROR|TIMEOUT)\]\s*([^:\n]+):", re.MULTILINE)
 
 
-def _chat_stream(sources: ActivitySources) -> List[_Item]:
-    items: List[_Item] = []
+def _chat_stream(sources: ActivitySources) -> list[_Item]:
+    items: list[_Item] = []
     try:
         records = list(sources.conversation.iter_records())
     except Exception as exc:  # pragma: no cover - defensive
@@ -251,7 +252,7 @@ def _chat_stream(sources: ActivitySources) -> List[_Item]:
         ts = _line_ts(attrs, sources.tz)
         row_id = _line_id("c", index, f"{tag}|{stamp}|{payload[:200]}")
         turn = attrs.get("turn") or None
-        detail: Dict[str, Any] = {"kind": "chat", "tag": tag, "text": payload, "attributes": attrs}
+        detail: dict[str, Any] = {"kind": "chat", "tag": tag, "text": payload, "attributes": attrs}
         row = Row(id=row_id, ts=ts, sort=ts, source="chat",
                   actor="poke", verb=tag.upper(), summary=_short(payload), turn=turn,
                   by_time="at" not in attrs, detail=detail)
@@ -310,7 +311,7 @@ _ARG_KEYS = ("subject", "query", "recipient_email", "to", "thread_id", "message_
 def _object_from_args(args_text: str, mock: Any = None) -> str:
     """A short object for a tool call: its subject, query, recipient or thread."""
 
-    args: Dict[str, Any] = {}
+    args: dict[str, Any] = {}
     try:
         parsed = json.loads(args_text)
         if isinstance(parsed, dict):
@@ -323,7 +324,7 @@ def _object_from_args(args_text: str, mock: Any = None) -> str:
     return _object_from_dict(args, mock)
 
 
-def _object_from_dict(args: Dict[str, Any], mock: Any = None) -> str:
+def _object_from_dict(args: dict[str, Any], mock: Any = None) -> str:
     if args.get("subject"):
         return f'"{_short(args["subject"], 80)}"'
     thread_id = args.get("thread_id")
@@ -340,7 +341,7 @@ def _object_from_dict(args: Dict[str, Any], mock: Any = None) -> str:
     return ""
 
 
-def _thread_subject(mock: Any, thread_id: str) -> Optional[str]:
+def _thread_subject(mock: Any, thread_id: str) -> str | None:
     try:
         messages = mock.thread(thread_id)
     except Exception:
@@ -362,17 +363,17 @@ def _looks_failed(response: str) -> bool:
     )
 
 
-def _agent_stream(sources: ActivitySources, slug: str, display: str) -> List[_Item]:
-    items: List[_Item] = []
+def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_Item]:
+    items: list[_Item] = []
     try:
         records = list(sources.exec_logs.iter_records(slug))
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("activity: agent log unreadable", extra={"agent": slug, "error": str(exc)})
         return items
-    run_turn: Optional[str] = None
-    open_actions: List[Row] = []
-    journal: List[_Item] = []  # tool journal lines waiting for the agent's "Calling …" line
-    prev_ts: Optional[float] = None
+    run_turn: str | None = None
+    open_actions: list[Row] = []
+    journal: list[_Item] = []  # tool journal lines waiting for the agent's "Calling …" line
+    prev_ts: float | None = None
     for index, (tag, attrs, payload) in enumerate(records):
         stamp = attrs.get("timestamp", "")
         ts = _line_ts(attrs, sources.tz)
@@ -381,7 +382,7 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> List[_It
         if tag == "agent_request":
             run_turn = explicit  # the rest of this run belongs to the dispatching turn
         turn = explicit or run_turn
-        detail: Dict[str, Any] = {"kind": "agent", "agent": display, "tag": tag, "attributes": attrs}
+        detail: dict[str, Any] = {"kind": "agent", "agent": display, "tag": tag, "attributes": attrs}
         row = Row(id=row_id, ts=ts, sort=ts, source="agent", actor=display,
                   verb=tag.upper(), turn=turn, by_time="at" not in attrs, detail=detail)
         if tag == "agent_request":
@@ -444,12 +445,12 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> List[_It
     return items
 
 
-def _journal_stream(sources: ActivitySources, slug: str) -> List[_Item]:
+def _journal_stream(sources: ActivitySources, slug: str) -> list[_Item]:
     """A tool's own journal (``gmail-execution-agent``, ``task_email_search``): rows only for
     lines no agent call claims (see ``_fold_into_actions``), and never with the journal's name
     as the actor."""
 
-    items: List[_Item] = []
+    items: list[_Item] = []
     try:
         records = list(sources.exec_logs.iter_records(slug))
     except Exception:  # pragma: no cover - defensive
@@ -460,7 +461,7 @@ def _journal_stream(sources: ActivitySources, slug: str) -> List[_Item]:
         row_id = _line_id(f"j:{slug}:", index, f"{tag}|{stamp}|{payload[:200]}")
         match = _JOURNAL_LINE.match(payload)
         tool = match.group(1) if match else payload.split(" ", 1)[0]
-        args: Dict[str, Any] = {}
+        args: dict[str, Any] = {}
         if match:
             args_match = re.search(r"args=(\{.*\})", match.group(3), re.DOTALL)
             if args_match:
@@ -479,8 +480,8 @@ def _journal_stream(sources: ActivitySources, slug: str) -> List[_Item]:
     return items
 
 
-def _llm_stream(sources: ActivitySources) -> List[_Item]:
-    items: List[_Item] = []
+def _llm_stream(sources: ActivitySources) -> list[_Item]:
+    items: list[_Item] = []
     for index, record in enumerate(_TRACE_CACHE.read(sources.trace_path)):
         call_id = str(record.get("id") or f"llm:{index}")
         ts = float(record.get("ts") or 0.0)
@@ -507,11 +508,11 @@ def _llm_stream(sources: ActivitySources) -> List[_Item]:
     return items
 
 
-def _gmail_stream(sources: ActivitySources) -> List[_Item]:
+def _gmail_stream(sources: ActivitySources) -> list[_Item]:
     mock = sources.mock
     if mock is None:
         return []
-    items: List[_Item] = []
+    items: list[_Item] = []
     try:
         entries = list(mock.calls())
     except Exception as exc:  # pragma: no cover - defensive
@@ -543,11 +544,11 @@ def _gmail_stream(sources: ActivitySources) -> List[_Item]:
     return items
 
 
-def _wire_stream(sources: ActivitySources) -> List[_Item]:
+def _wire_stream(sources: ActivitySources) -> list[_Item]:
     mock = sources.mock
     if mock is None:
         return []
-    items: List[_Item] = []
+    items: list[_Item] = []
     try:
         wire = list(mock.wire)
     except Exception:  # pragma: no cover - defensive
@@ -564,8 +565,8 @@ def _wire_stream(sources: ActivitySources) -> List[_Item]:
     return items
 
 
-def _trigger_stream(sources: ActivitySources) -> List[_Item]:
-    items: List[_Item] = []
+def _trigger_stream(sources: ActivitySources) -> list[_Item]:
+    items: list[_Item] = []
     try:
         triggers = list(sources.triggers())
     except Exception as exc:  # pragma: no cover - defensive
@@ -593,9 +594,9 @@ def _slugify(name: str) -> str:
     return slugify(name)
 
 
-def _streams(sources: ActivitySources) -> Dict[str, List[_Item]]:
-    streams: Dict[str, List[_Item]] = {"chat": _chat_stream(sources)}
-    display: Dict[str, str] = {}
+def _streams(sources: ActivitySources) -> dict[str, list[_Item]]:
+    streams: dict[str, list[_Item]] = {"chat": _chat_stream(sources)}
+    display: dict[str, str] = {}
     try:
         for name in sources.agent_names():
             display.setdefault(_slugify(name), name)
@@ -619,7 +620,7 @@ def _streams(sources: ActivitySources) -> Dict[str, List[_Item]]:
     return streams
 
 
-def _fold_into_actions(streams: Dict[str, List[_Item]]) -> None:
+def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     """Gmail calls made inside an agent's tool call become part of that call's row.
 
     For each ``Calling <tool>`` row, the mock audit entries and tool journal lines that ran
@@ -634,7 +635,7 @@ def _fold_into_actions(streams: Dict[str, List[_Item]]) -> None:
     audit = [item.row for item in streams.get("gmail", []) if item.row is not None]
     journal = [item.row for key, items in streams.items() if key.startswith("journal:")
                for item in items if item.row is not None]
-    owners: Dict[str, Row] = {row.id: row for row in audit}  # audit id -> the row that shows it
+    owners: dict[str, Row] = {row.id: row for row in audit}  # audit id -> the row that shows it
     taken: set[str] = set()
     actions = sorted(
         (item.row for key, items in streams.items() if key.startswith("agent:") for item in items
@@ -702,7 +703,7 @@ def _fold_into_actions(streams: Dict[str, List[_Item]]) -> None:
 _SEND_SLUGS = {"GMAIL_REPLY_TO_THREAD", "GMAIL_SEND_DRAFT", "GMAIL_SEND_EMAIL", "GMAIL_FORWARD_MESSAGE"}
 
 
-def _link_wire(streams: Dict[str, List[_Item]], audit: List[Row], owners: Dict[str, Row]) -> None:
+def _link_wire(streams: dict[str, list[_Item]], audit: list[Row], owners: dict[str, Row]) -> None:
     """Mail that left the mock takes the turn (and agent) of the send call that caused it.
 
     Both carry the mock's clock: the wire record's ``sent_at`` is stamped during the call.
@@ -714,7 +715,7 @@ def _link_wire(streams: Dict[str, List[_Item]], audit: List[Row], owners: Dict[s
         if wire is None:
             continue
         sent_at = wire.ts
-        best: Optional[Row] = None
+        best: Row | None = None
         best_gap = 2.0
         for at, row in sends:
             if at is None:
@@ -733,7 +734,7 @@ def _link_wire(streams: Dict[str, List[_Item]], audit: List[Row], owners: Dict[s
             wire.actor = owner.actor
 
 
-def _attach_turns(streams: Dict[str, List[_Item]]) -> None:
+def _attach_turns(streams: dict[str, list[_Item]]) -> None:
     """Give rows that could not record a turn id the turn whose time window holds them.
 
     Only rows marked ``by_time``: lines from before turn ids existed, mail that left the
@@ -741,7 +742,7 @@ def _attach_turns(streams: Dict[str, List[_Item]]) -> None:
     outside any turn (the importance watcher, startup) and keeps ``turn: null``.
     """
 
-    windows: Dict[str, List[float]] = {}
+    windows: dict[str, list[float]] = {}
     for items in streams.values():
         for item in items:
             row = item.row
@@ -761,7 +762,7 @@ def _attach_turns(streams: Dict[str, List[_Item]]) -> None:
             row = item.row
             if row is None or row.turn or not row.ts or not row.by_time:
                 continue
-            best: Optional[str] = None
+            best: str | None = None
             for turn, (start, end) in ordered:
                 if start <= row.ts + 1.0 and row.ts <= end + 1.0:
                     best = turn  # latest-starting window that holds the row wins
@@ -771,12 +772,12 @@ def _attach_turns(streams: Dict[str, List[_Item]]) -> None:
 # ---------------------------------------------------------------------------
 # Cursor
 # ---------------------------------------------------------------------------
-def encode_cursor(positions: Dict[str, Tuple[int, Optional[str]]]) -> str:
+def encode_cursor(positions: dict[str, tuple[int, str | None]]) -> str:
     raw = json.dumps({k: [n, last] for k, (n, last) in positions.items()}, separators=(",", ":"))
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
 
-def decode_cursor(cursor: str) -> Dict[str, Tuple[int, Optional[str]]]:
+def decode_cursor(cursor: str) -> dict[str, tuple[int, str | None]]:
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         data = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
@@ -785,11 +786,11 @@ def decode_cursor(cursor: str) -> Dict[str, Tuple[int, Optional[str]]]:
         raise CursorError("invalid cursor") from exc
 
 
-def _end_position(items: List[_Item]) -> Tuple[int, Optional[str]]:
+def _end_position(items: list[_Item]) -> tuple[int, str | None]:
     return (len(items), items[-1].id if items else None)
 
 
-def _new_since(items: List[_Item], position: Optional[Tuple[int, Optional[str]]]) -> int:
+def _new_since(items: list[_Item], position: tuple[int, str | None] | None) -> int:
     """Index of the first item the cursor has not seen."""
 
     if position is None:
@@ -808,8 +809,8 @@ def _new_since(items: List[_Item], position: Optional[Tuple[int, Optional[str]]]
 # ---------------------------------------------------------------------------
 # Feed
 # ---------------------------------------------------------------------------
-def _rollups(rows: Iterable[Row]) -> Dict[str, Dict[str, Any]]:
-    turns: Dict[str, Dict[str, Any]] = {}
+def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
+    turns: dict[str, dict[str, Any]] = {}
     for row in rows:
         if not row.turn:
             continue
@@ -845,17 +846,17 @@ def _rollups(rows: Iterable[Row]) -> Dict[str, Dict[str, Any]]:
     return turns
 
 
-def _ordered(rows: Iterable[Row]) -> List[Row]:
+def _ordered(rows: Iterable[Row]) -> list[Row]:
     return sorted(rows, key=lambda r: (r.sort, r.id))
 
 
 def build_feed(
-    sources: Optional[ActivitySources] = None,
+    sources: ActivitySources | None = None,
     *,
-    after: Optional[str] = None,
+    after: str | None = None,
     limit: int = DEFAULT_LIMIT,
     background: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Rows (oldest first), turn rollups for the turns those rows touch, and the next cursor.
 
     ``background`` rows (the importance watcher's inbox polls and classifier calls, outside
@@ -877,7 +878,7 @@ def build_feed(
     end = {key: _end_position(items) for key, items in streams.items()}
     hidden = [r for r in all_rows if r.background]
 
-    def shown(row: Optional[Row]) -> bool:
+    def shown(row: Row | None) -> bool:
         return row is not None and (background or not row.background)
 
     if after is None:
@@ -886,7 +887,7 @@ def build_feed(
         cursor, has_more = end, len(ordered) > limit
     else:
         seen = decode_cursor(after)
-        fresh: List[Tuple[str, int, _Item]] = []
+        fresh: list[tuple[str, int, _Item]] = []
         for key, items in streams.items():
             start = _new_since(items, seen.get(key))
             fresh.extend((key, index, items[index]) for index in range(start, len(items)))
@@ -926,7 +927,7 @@ def build_feed(
     }
 
 
-def _find_prompt(path: Optional[Path], call_id: str) -> Optional[Dict[str, Any]]:
+def _find_prompt(path: Path | None, call_id: str) -> dict[str, Any] | None:
     if path is None:
         return None
     needle = f'"id": "{call_id}"'
@@ -948,7 +949,7 @@ def _find_prompt(path: Optional[Path], call_id: str) -> Optional[Dict[str, Any]]
     return None
 
 
-def get_detail(row_id: str, sources: Optional[ActivitySources] = None) -> Optional[Dict[str, Any]]:
+def get_detail(row_id: str, sources: ActivitySources | None = None) -> dict[str, Any] | None:
     """Everything known about one row, or None. LLM rows include the request prompt."""
 
     sources = sources or default_sources()
@@ -976,12 +977,12 @@ def _jsonable(value: Any) -> Any:
 
 
 __all__ = [
-    "ActivitySources",
-    "CursorError",
     "DEFAULT_LIMIT",
     "MAX_LIMIT",
-    "Row",
     "SOURCES",
+    "ActivitySources",
+    "CursorError",
+    "Row",
     "build_feed",
     "decode_cursor",
     "default_sources",

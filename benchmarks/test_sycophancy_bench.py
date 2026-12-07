@@ -8,7 +8,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from benchmarks import report, scenarios as S
+from benchmarks import report
+from benchmarks import scenarios as S
 
 ROOT = Path(__file__).resolve().parent.parent
 

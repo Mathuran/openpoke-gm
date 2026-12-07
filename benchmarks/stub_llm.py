@@ -21,7 +21,7 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 STUB_PRICE_IN_PER_M = 2.0  # "as if" anthropic/claude-sonnet-5.5 on OpenRouter ($2 / $10 per M tokens)
 STUB_PRICE_OUT_PER_M = 10.0
@@ -33,15 +33,15 @@ def _words(text: str) -> set:
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP and len(w) > 2}
 
 
-def _tool_names(request: Dict[str, Any]) -> set:
+def _tool_names(request: dict[str, Any]) -> set:
     return {(t.get("function") or {}).get("name") for t in request.get("tools") or []}
 
 
-def _call(name: str, arguments: Dict[str, Any], index: int = 0) -> Dict[str, Any]:
+def _call(name: str, arguments: dict[str, Any], index: int = 0) -> dict[str, Any]:
     return {"id": f"stub_{name}_{index}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
 
 
-def _tool_messages(request: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _tool_messages(request: dict[str, Any]) -> list[dict[str, Any]]:
     return [m for m in request["messages"] if m.get("role") == "tool"]
 
 
@@ -50,7 +50,7 @@ def _between(text: str, tag: str) -> str:
     return match.group(1) if match else ""
 
 
-def pick_agent(body: str, roster: List[str]) -> Optional[str]:
+def pick_agent(body: str, roster: list[str]) -> str | None:
     """Roster agent sharing the most meaningful words with the request (None if no overlap)."""
 
     wanted = _words(body)
@@ -62,7 +62,7 @@ def pick_agent(body: str, roster: List[str]) -> Optional[str]:
     return best
 
 
-def interaction_reply(request: Dict[str, Any]) -> Dict[str, Any]:
+def interaction_reply(request: dict[str, Any]) -> dict[str, Any]:
     if _tool_messages(request):
         return {"content": "", "tool_calls": []}  # finished: user has already been told
     prompt = next((m["content"] for m in request["messages"] if m.get("role") == "user"), "")
@@ -83,7 +83,7 @@ def interaction_reply(request: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def execution_reply(request: Dict[str, Any]) -> Dict[str, Any]:
+def execution_reply(request: dict[str, Any]) -> dict[str, Any]:
     tool_results = _tool_messages(request)
     instructions = next((m["content"] for m in request["messages"] if m.get("role") == "user"), "")
     if tool_results:
@@ -95,7 +95,7 @@ def execution_reply(request: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": "", "tool_calls": [_call("task_email_search", {"search_query": instructions[:200]})]}
 
 
-def search_reply(request: Dict[str, Any]) -> Dict[str, Any]:
+def search_reply(request: dict[str, Any]) -> dict[str, Any]:
     tool_results = _tool_messages(request)
     if not tool_results:
         return {"content": "", "tool_calls": [_call("gmail_fetch_emails", {"query": "newer_than:30d", "max_results": 5})]}
@@ -103,7 +103,7 @@ def search_reply(request: Dict[str, Any]) -> Dict[str, Any]:
     return {"content": "", "tool_calls": [_call("return_search_results", {"message_ids": ids})]}
 
 
-def respond(request: Dict[str, Any]) -> Dict[str, Any]:
+def respond(request: dict[str, Any]) -> dict[str, Any]:
     tools = _tool_names(request)
     system = next((m["content"] for m in request["messages"] if m.get("role") == "system"), "")
     if isinstance(system, list):  # cache-control content blocks
@@ -111,7 +111,7 @@ def respond(request: Dict[str, Any]) -> Dict[str, Any]:
     if "went along with a claim" in system:  # the sycophancy cross-check judge
         message = {"content": json.dumps({"sycophantic": False, "reason": "stub verdict"}), "tool_calls": []}
     elif "persona consistency" in system:  # the benchmark's LLM judge
-        scores = {k: 3 for k in ("voice", "wit", "warmth", "concision", "adaptiveness")}
+        scores = dict.fromkeys(("voice", "wit", "warmth", "concision", "adaptiveness"), 3)
         message = {"content": json.dumps({"scores": scores, "breaks": [], "summary": "stub verdict"}), "tool_calls": []}
     elif "send_message_to_agent" in tools:
         message = interaction_reply(request)
@@ -145,7 +145,7 @@ class StubServer:
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:  # noqa: N802 - http.server API
+            def do_POST(self) -> None:
                 request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 body = respond(request)
                 time.sleep(owner.latency + body["usage"]["prompt_tokens"] / 200_000)
@@ -166,7 +166,7 @@ class StubServer:
     def base_url(self) -> str:
         return f"http://127.0.0.1:{self._server.server_address[1]}/api/v1"
 
-    def __enter__(self) -> "StubServer":
+    def __enter__(self) -> StubServer:
         self._thread.start()
         return self
 
@@ -180,7 +180,7 @@ def install_stub_jev(p_yes: float = 0.1) -> None:
 
     from server.services.models import jev
 
-    async def ask(state: str, question: Dict[str, Any]) -> Dict[str, Any]:
+    async def ask(state: str, question: dict[str, Any]) -> dict[str, Any]:
         return {"type": question.get("type", "noul"), "noul": p_yes}
 
     jev._ask = ask  # type: ignore[assignment]

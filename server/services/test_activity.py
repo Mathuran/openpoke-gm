@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -233,7 +233,7 @@ def _ts(moment):
 def test_legacy_lines_get_a_turn_by_time(env):
     """Lines written before turn ids (no attributes) join the turn whose LLM calls span them."""
 
-    start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)
+    start = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=5)
     env.path.joinpath("llm_trace.jsonl").write_text(
         json.dumps({"id": "llm_a", "ts": start.timestamp() + 0.2, "latency": 3.0, "turn": "t_old",
                     "purpose": "interaction", "model": "m", "tool_calls": [], "reply": "hi", "cost_usd": 0.01}) + "\n"

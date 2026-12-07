@@ -15,18 +15,18 @@ from .processing import EmailTextCleaner, ProcessedEmail, parse_gmail_fetch_resp
 from .seen_store import GmailSeenStore
 
 __all__ = [
+    "EmailTextCleaner",
+    "GmailSeenStore",
+    "ImportantEmailWatcher",
+    "ProcessedEmail",
+    "classify_email_importance",
+    "disconnect_account",
     "execute_gmail_tool",
     "fetch_status",
-    "initiate_connect",
-    "disconnect_account",
     "get_active_gmail_user_id",
+    "get_important_email_watcher",
+    "initiate_connect",
+    "parse_gmail_fetch_response",
     "prepare_gmail_backend",
     "switch_gmail_backend",
-    "classify_email_importance",
-    "ImportantEmailWatcher",
-    "get_important_email_watcher",
-    "EmailTextCleaner",
-    "ProcessedEmail",
-    "parse_gmail_fetch_response",
-    "GmailSeenStore",
 ]

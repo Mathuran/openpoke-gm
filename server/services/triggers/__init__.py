@@ -7,7 +7,6 @@ from .models import TriggerRecord
 from .service import TriggerService
 from .store import TriggerStore
 
-
 _DATA_DIR = data_dir()
 _default_db_path = _DATA_DIR / "triggers.db"
 _trigger_store = TriggerStore(_default_db_path)

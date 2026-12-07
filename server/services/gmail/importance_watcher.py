@@ -3,25 +3,24 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
-from .client import execute_gmail_tool, get_active_gmail_user_id
-from .processing import EmailTextCleaner, ProcessedEmail, parse_gmail_fetch_response
-from .seen_store import GmailSeenStore
-from .importance_classifier import classify_email_importance
 from ...config import data_dir, get_settings
 from ...logging_config import logger
 from ...utils.timezones import convert_to_user_timezone
 from ..runtime_settings import get_watcher_poll_seconds
-
+from .client import execute_gmail_tool, get_active_gmail_user_id
+from .importance_classifier import classify_email_importance
+from .processing import EmailTextCleaner, ProcessedEmail, parse_gmail_fetch_response
+from .seen_store import GmailSeenStore
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 
 
-def _resolve_interaction_runtime() -> "InteractionAgentRuntime":
+def _resolve_interaction_runtime() -> InteractionAgentRuntime:
     from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 
     return InteractionAgentRuntime()
@@ -48,25 +47,25 @@ class ImportantEmailWatcher:
 
     def __init__(
         self,
-        poll_interval_seconds: Optional[float] = None,
+        poll_interval_seconds: float | None = None,
         lookback_minutes: int = DEFAULT_LOOKBACK_MINUTES,
         *,
-        seen_store: Optional[GmailSeenStore] = None,
+        seen_store: GmailSeenStore | None = None,
     ) -> None:
         # None (the app's watcher): follow the watcher_poll_seconds setting, re-read every cycle.
         self._fixed_poll_interval = poll_interval_seconds
         self._lookback_minutes = lookback_minutes
         self._lock = asyncio.Lock()
-        self._task: Optional[asyncio.Task[None]] = None
+        self._task: asyncio.Task[None] | None = None
         self._running = False
         # Set by wake() when a setting changes, so a sleeping watcher re-evaluates its wait at once.
         self._wake = asyncio.Event()
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._owns_seen_store = seen_store is None
         self._seen_store = seen_store or GmailSeenStore(_default_seen_path(), DEFAULT_SEEN_LIMIT)
         self._cleaner = EmailTextCleaner(max_url_length=60)
         self._has_seeded_initial_snapshot = False
-        self._last_poll_timestamp: Optional[datetime] = None
+        self._last_poll_timestamp: datetime | None = None
 
     @property
     def _poll_interval(self) -> float:
@@ -158,7 +157,7 @@ class ImportantEmailWatcher:
                 return
             try:
                 await asyncio.wait_for(self._wake.wait(), timeout=remaining)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return
 
     # Poll Gmail once for new messages and classify them for importance
@@ -167,7 +166,7 @@ class ImportantEmailWatcher:
         self._has_seeded_initial_snapshot = True
 
     async def _poll_once(self) -> None:
-        poll_started_at = datetime.now(timezone.utc)
+        poll_started_at = datetime.now(UTC)
         user_now = convert_to_user_timezone(poll_started_at)
         first_poll = not self._has_seeded_initial_snapshot
         previous_poll_timestamp = self._last_poll_timestamp
@@ -219,7 +218,7 @@ class ImportantEmailWatcher:
             self._complete_poll(user_now)
             return
 
-        unseen_emails: List[ProcessedEmail] = [
+        unseen_emails: list[ProcessedEmail] = [
             email for email in processed_emails if not self._seen_store.is_seen(email.id)
         ]
 
@@ -231,10 +230,10 @@ class ImportantEmailWatcher:
             self._complete_poll(user_now)
             return
 
-        unseen_emails.sort(key=lambda email: email.timestamp or datetime.now(timezone.utc))
+        unseen_emails.sort(key=lambda email: email.timestamp or datetime.now(UTC))
 
-        eligible_emails: List[ProcessedEmail] = []
-        aged_emails: List[ProcessedEmail] = []
+        eligible_emails: list[ProcessedEmail] = []
+        aged_emails: list[ProcessedEmail] = []
 
         for email in unseen_emails:
             email_timestamp = email.timestamp
@@ -263,7 +262,7 @@ class ImportantEmailWatcher:
             return
 
         summaries_sent = 0
-        processed_ids: List[str] = [email.id for email in aged_emails]
+        processed_ids: list[str] = [email.id for email in aged_emails]
 
         for email in eligible_emails:
             summary = await classify_email_importance(email)
@@ -302,7 +301,7 @@ class ImportantEmailWatcher:
             )
 
 
-_watcher_instance: Optional[ImportantEmailWatcher] = None
+_watcher_instance: ImportantEmailWatcher | None = None
 
 
 def get_important_email_watcher() -> ImportantEmailWatcher:

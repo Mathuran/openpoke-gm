@@ -3,17 +3,18 @@
 import inspect
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from html import escape
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any
 
+from ...config import get_settings
+from ...logging_config import logger
+from ...openrouter_client import request_chat_completion
+from ...services.conversation import get_conversation_log, get_working_memory_log
 from . import agent as _agent
 from .agent import build_system_prompt, prepare_message_with_history
 from .tools import ToolResult, get_tool_schemas, handle_tool_call
-from ...config import get_settings
-from ...services.conversation import get_conversation_log, get_working_memory_log
-from ...openrouter_client import request_chat_completion
-from ...logging_config import logger
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...services.conversation.inbox import InboundEvent
@@ -54,10 +55,10 @@ async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> str:
     )
 
 
-def render_event_blocks(events: List["InboundEvent"]) -> str:
+def render_event_blocks(events: list["InboundEvent"]) -> str:
     """Render one grouped turn: user messages and agent-side events as tagged blocks."""
 
-    blocks: List[str] = []
+    blocks: list[str] = []
     for event in events:
         body = event.text.strip()
         if event.kind == "user":
@@ -76,7 +77,7 @@ class InteractionResult:
 
     success: bool
     response: str
-    error: Optional[str] = None
+    error: str | None = None
     execution_agents_used: int = 0
 
 
@@ -84,9 +85,9 @@ class InteractionResult:
 class _ToolCall:
     """Parsed tool invocation from an LLM response."""
 
-    identifier: Optional[str]
+    identifier: str | None
     name: str
-    arguments: Dict[str, Any]
+    arguments: dict[str, Any]
 
 
 @dataclass
@@ -94,10 +95,10 @@ class _LoopSummary:
     """Aggregate information produced by the interaction loop."""
 
     last_assistant_text: str = ""
-    user_messages: List[str] = field(default_factory=list)
-    tool_names: List[str] = field(default_factory=list)
-    execution_agents: Set[str] = field(default_factory=set)
-    shown: Set[str] = field(default_factory=set)  # normalized texts already shown to the user this turn
+    user_messages: list[str] = field(default_factory=list)
+    tool_names: list[str] = field(default_factory=list)
+    execution_agents: set[str] = field(default_factory=set)
+    shown: set[str] = field(default_factory=set)  # normalized texts already shown to the user this turn
     chose_silence: bool = False  # the last tool was ``wait``, with nothing new since
 
 
@@ -122,11 +123,11 @@ class InteractionAgentRuntime:
             )
 
     # Inbox entry point: one turn for a grouped batch of inbound events
-    async def handle_events(self, events: List["InboundEvent"]) -> InteractionResult:
+    async def handle_events(self, events: list["InboundEvent"]) -> InteractionResult:
         """Handle every event the inbox grouped into this turn, with mid-turn steering."""
 
         # Each steered message, with how many tools had run when it arrived.
-        steered: List[Tuple["InboundEvent", int]] = []
+        steered: list[tuple[InboundEvent, int]] = []
         summary = _LoopSummary()
         try:
             transcript_before = self._load_conversation_transcript()
@@ -149,7 +150,7 @@ class InteractionAgentRuntime:
 
             from ...services.conversation.inbox import drain_user_events
 
-            def steer() -> List["InboundEvent"]:
+            def steer() -> list["InboundEvent"]:
                 taken = drain_user_events()
                 steered.extend((event, len(summary.tool_names)) for event in taken)
                 return taken
@@ -173,8 +174,8 @@ class InteractionAgentRuntime:
 
     async def _recover_failed_turn(
         self,
-        events: List["InboundEvent"],
-        steered: List[Tuple["InboundEvent", int]],
+        events: list["InboundEvent"],
+        steered: list[tuple["InboundEvent", int]],
         summary: _LoopSummary,
     ) -> None:
         """Retry what no tool has acted on; tell the user if anything is given up.
@@ -291,9 +292,9 @@ class InteractionAgentRuntime:
     async def _run_interaction_loop(
         self,
         system_prompt: str,
-        messages: List[Dict[str, Any]],
-        steer: Optional[Callable[[], List["InboundEvent"]]] = None,
-        summary: Optional[_LoopSummary] = None,
+        messages: list[dict[str, Any]],
+        steer: Callable[[], list["InboundEvent"]] | None = None,
+        summary: _LoopSummary | None = None,
     ) -> _LoopSummary:
         """Iteratively query the LLM until it issues a final response.
 
@@ -309,7 +310,7 @@ class InteractionAgentRuntime:
             # tool there, the turn fails and the message would be stranded.
             # Left queued, it starts the next turn instead.
             last = iteration == self.MAX_TOOL_ITERATIONS - 1
-            if steer is not None and 0 < iteration and not last:
+            if steer is not None and iteration > 0 and not last:
                 steering = steer()
                 if steering:
                     for event in steering:
@@ -329,7 +330,7 @@ class InteractionAgentRuntime:
             raw_tool_calls = assistant_message.get("tool_calls") or []
             parsed_tool_calls = self._parse_tool_calls(raw_tool_calls)
 
-            assistant_entry: Dict[str, Any] = {
+            assistant_entry: dict[str, Any] = {
                 "role": "assistant",
                 "content": assistant_message.get("content", "") or "",
             }
@@ -409,8 +410,8 @@ class InteractionAgentRuntime:
     async def _make_llm_call(
         self,
         system_prompt: str,
-        messages: List[Dict[str, Any]],
-    ) -> Dict[str, Any]:
+        messages: list[dict[str, Any]],
+    ) -> dict[str, Any]:
         """Make an LLM call via OpenRouter."""
 
         logger.debug(
@@ -426,7 +427,7 @@ class InteractionAgentRuntime:
         )
 
     # Extract the assistant's message from the OpenRouter API response structure
-    def _extract_assistant_message(self, response: Dict[str, Any]) -> Dict[str, Any]:
+    def _extract_assistant_message(self, response: dict[str, Any]) -> dict[str, Any]:
         """Return the assistant message from the raw response payload."""
 
         choice = (response.get("choices") or [{}])[0]
@@ -436,10 +437,10 @@ class InteractionAgentRuntime:
         return message
 
     # Convert raw LLM tool calls into structured _ToolCall objects with validation
-    def _parse_tool_calls(self, raw_tool_calls: List[Dict[str, Any]]) -> List[_ToolCall]:
+    def _parse_tool_calls(self, raw_tool_calls: list[dict[str, Any]]) -> list[_ToolCall]:
         """Normalize tool call payloads from the LLM."""
 
-        parsed: List[_ToolCall] = []
+        parsed: list[_ToolCall] = []
         for raw in raw_tool_calls:
             function_block = raw.get("function") or {}
             name = function_block.get("name")
@@ -468,7 +469,7 @@ class InteractionAgentRuntime:
     # Parse and validate tool arguments from various formats (dict, JSON string, etc.)
     def _parse_tool_arguments(
         self, raw_arguments: Any
-    ) -> tuple[Dict[str, Any], Optional[str]]:
+    ) -> tuple[dict[str, Any], str | None]:
         """Convert tool arguments into a dictionary, reporting errors."""
 
         if raw_arguments is None:
@@ -540,7 +541,7 @@ class InteractionAgentRuntime:
     def _format_tool_result(self, tool_call: _ToolCall, result: ToolResult) -> str:
         """Render a tool execution result back to the LLM."""
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "tool": tool_call.name,
             "status": "success" if result.success else "error",
             "arguments": {
@@ -571,8 +572,8 @@ class InteractionAgentRuntime:
         tool_call: _ToolCall,
         *,
         stage: str,
-        result: Optional[ToolResult] = None,
-        detail: Optional[Dict[str, Any]] = None,
+        result: ToolResult | None = None,
+        detail: dict[str, Any] | None = None,
     ) -> None:
         """Emit structured logs for tool lifecycle events."""
 
@@ -582,7 +583,7 @@ class InteractionAgentRuntime:
             if key != "__invalid_arguments__"
         }
 
-        log_payload: Dict[str, Any] = {
+        log_payload: dict[str, Any] = {
             "tool": tool_call.name,
             "stage": stage,
             "arguments": cleaned_args,

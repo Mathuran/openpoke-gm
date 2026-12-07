@@ -3,13 +3,13 @@ so mail from OpenPoke and mail from simulated people is shaped the same way."""
 
 from __future__ import annotations
 
-from typing import Callable, Optional, Sequence, Tuple
+from collections.abc import Callable, Sequence
 
 from .mime import forward_block, join_html, join_text, quote_block, text_to_html
 from .models import Attachment, Message
 from .store import OutgoingMail
 
-Body = Tuple[Optional[str], Optional[str]]  # (text, html)
+Body = tuple[str | None, str | None]  # (text, html)
 
 
 def reply_subject(subject: str) -> str:
@@ -21,7 +21,7 @@ def forward_subject(subject: str) -> str:
     return subject if lowered.startswith(("fwd:", "fw:")) else f"Fwd: {subject}".strip()
 
 
-def html_for(text: Optional[str], html: Optional[str]) -> Optional[str]:
+def html_for(text: str | None, html: str | None) -> str | None:
     """The HTML part to send: explicit HTML, or plain text converted the way Composio does."""
 
     if html is not None:
@@ -29,7 +29,7 @@ def html_for(text: Optional[str], html: Optional[str]) -> Optional[str]:
     return text_to_html(text) if text else None
 
 
-def with_signature(text: Optional[str], html: Optional[str], signature: Optional[str]) -> Body:
+def with_signature(text: str | None, html: str | None, signature: str | None) -> Body:
     """Append a Gmail-style signature ('-- ' separator) unless the body already ends with it."""
 
     if not signature:
@@ -52,10 +52,10 @@ def reply_mail(
     to: Sequence[str],
     cc: Sequence[str] = (),
     bcc: Sequence[str] = (),
-    text: Optional[str] = None,
-    html: Optional[str] = None,
-    subject: Optional[str] = None,
-    signature: Optional[str] = None,
+    text: str | None = None,
+    html: str | None = None,
+    subject: str | None = None,
+    signature: str | None = None,
     attachments: Sequence[Attachment] = (),
     tz_label: str = "UTC",
 ) -> OutgoingMail:
@@ -84,8 +84,8 @@ def forward_mail(
     to: Sequence[str],
     cc: Sequence[str] = (),
     bcc: Sequence[str] = (),
-    note: Optional[str] = None,
-    signature: Optional[str] = None,
+    note: str | None = None,
+    signature: str | None = None,
     new_attachment_id: Callable[[], str],
 ) -> OutgoingMail:
     """A forward of `original`: Fwd: subject, note + signature, the forwarded block, copied attachments."""

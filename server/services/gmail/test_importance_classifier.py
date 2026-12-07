@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +15,7 @@ from server.services.gmail.processing import ProcessedEmail
 def _email() -> ProcessedEmail:
     return ProcessedEmail(
         id="m1", thread_id="t1", query="q", subject="Hello", sender="a@b.test", recipient="me@x.test",
-        timestamp=datetime.now(timezone.utc), label_ids=[], clean_text="body", has_attachments=False,
+        timestamp=datetime.now(UTC), label_ids=[], clean_text="body", has_attachments=False,
         attachment_count=0, attachment_filenames=[],
     )
 

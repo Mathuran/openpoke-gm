@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
-from typing import Any, Callable, Dict, List
+from typing import Any
 
 from server.services.execution import get_execution_agent_logs
 from server.services.execution.history import search_entries
 
 from ..agent import truncate_middle
 
-_SCHEMAS: List[Dict[str, Any]] = [
+_SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
@@ -30,11 +31,11 @@ _SCHEMAS: List[Dict[str, Any]] = [
 ]
 
 
-def get_schemas() -> List[Dict[str, Any]]:
+def get_schemas() -> list[dict[str, Any]]:
     return _SCHEMAS
 
 
-def search_agent_history(agent_name: str, query: str, limit: int = 5) -> Dict[str, Any]:
+def search_agent_history(agent_name: str, query: str, limit: int = 5) -> dict[str, Any]:
     entries = list(get_execution_agent_logs().iter_entries(agent_name))
     hits = search_entries(entries, query, k=max(1, min(int(limit or 5), 10)))
     return {
@@ -46,5 +47,5 @@ def search_agent_history(agent_name: str, query: str, limit: int = 5) -> Dict[st
     }
 
 
-def build_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:
+def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:
     return {"search_agent_history": partial(search_agent_history, agent_name)}

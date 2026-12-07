@@ -9,7 +9,7 @@ use, so OpenPoke sees exactly what the tester did. View helpers live in inbox.py
 from __future__ import annotations
 
 import html
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Union
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
@@ -66,10 +66,10 @@ async def mock_gmail_consent(connection_id: str) -> HTMLResponse:
 # ----------------------------------------------------------------------
 # QA inbox API
 # ----------------------------------------------------------------------
-Addresses = Union[str, List[str]]
+Addresses = Union[str, list[str]]
 
 
-def _addresses(value: Optional[Addresses], field: str, *, required: bool = False) -> List[str]:
+def _addresses(value: Addresses | None, field: str, *, required: bool = False) -> list[str]:
     raw = [value] if isinstance(value, str) else list(value or [])
     result = split_addresses(raw)
     if required and not result:
@@ -80,7 +80,7 @@ def _addresses(value: Optional[Addresses], field: str, *, required: bool = False
     return result
 
 
-def _sender(value: Optional[str]) -> Optional[str]:
+def _sender(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
     if "@" not in address_of(value):
@@ -90,8 +90,8 @@ def _sender(value: Optional[str]) -> Optional[str]:
 
 class ComposeRequest(BaseModel):
     frm: str = Field(alias="from", description="The user's address, or an outside sender such as 'Alice Chen <alice@acme.test>'")
-    to: Optional[Addresses] = None
-    cc: Optional[Addresses] = None
+    to: Addresses | None = None
+    cc: Addresses | None = None
     subject: str = ""
     body: str = ""
     category: str = "primary"
@@ -113,7 +113,7 @@ class ComposeRequest(BaseModel):
 
 
 class ReplyRequest(BaseModel):
-    frm: Optional[str] = Field(default=None, alias="from", description="Omit (or the user's address) to reply as the user")
+    frm: str | None = Field(default=None, alias="from", description="Omit (or the user's address) to reply as the user")
     body: str = ""
     reply_all: bool = False
 
@@ -121,23 +121,23 @@ class ReplyRequest(BaseModel):
 
 
 class ForwardRequest(BaseModel):
-    frm: Optional[str] = Field(default=None, alias="from")
-    to: Optional[Addresses] = None
-    body: Optional[str] = None
+    frm: str | None = Field(default=None, alias="from")
+    to: Addresses | None = None
+    body: str | None = None
 
     _from = field_validator("frm")(classmethod(lambda cls, value: _sender(value)))
 
 
 class MarkRequest(BaseModel):
-    read: Optional[bool] = None
-    starred: Optional[bool] = None
-    important: Optional[bool] = None
-    archived: Optional[bool] = None
-    spam: Optional[bool] = None
-    trash: Optional[bool] = None
-    add_labels: List[str] = Field(default_factory=list)
-    remove_labels: List[str] = Field(default_factory=list)
-    mailbox: Optional[str] = None
+    read: bool | None = None
+    starred: bool | None = None
+    important: bool | None = None
+    archived: bool | None = None
+    spam: bool | None = None
+    trash: bool | None = None
+    add_labels: list[str] = Field(default_factory=list)
+    remove_labels: list[str] = Field(default_factory=list)
+    mailbox: str | None = None
     whole_thread: bool = Field(default=False, description="Apply to every message of the message's thread (Gmail UI style)")
 
 
@@ -145,7 +145,7 @@ def _unprocessable(message: str) -> HTTPException:
     return HTTPException(status_code=422, detail=message)
 
 
-def _mailbox(mock: MockGmail, email: Optional[str]) -> Mailbox:
+def _mailbox(mock: MockGmail, email: str | None) -> Mailbox:
     try:
         return mock.mailbox(email or None)
     except KeyError:
@@ -159,7 +159,7 @@ def _message(box: Mailbox, message_id: str) -> Message:
     return message
 
 
-def _sent_payload(mock: MockGmail, result: SendResult) -> Dict[str, Any]:
+def _sent_payload(mock: MockGmail, result: SendResult) -> dict[str, Any]:
     message = result.sent
     assert message is not None, "the user always has a mailbox"
     return {
@@ -170,13 +170,13 @@ def _sent_payload(mock: MockGmail, result: SendResult) -> Dict[str, Any]:
     }
 
 
-def _received_payload(mock: MockGmail, message: Message) -> Dict[str, Any]:
+def _received_payload(mock: MockGmail, message: Message) -> dict[str, Any]:
     owner = owner_of(mock, message)
     return {"mailbox": owner, "message": message_detail(mock.mailbox(owner), message)}
 
 
 @router.get("/mailboxes")
-def get_mailboxes() -> Dict[str, Any]:
+def get_mailboxes() -> dict[str, Any]:
     """The user's mailbox and every simulated person (persona) with their own mailbox."""
 
     mock = get_mock_gmail()
@@ -196,7 +196,7 @@ def get_mailboxes() -> Dict[str, Any]:
 
 
 @router.get("/folders")
-def get_folders(mailbox: Optional[str] = None) -> Dict[str, Any]:
+def get_folders(mailbox: str | None = None) -> dict[str, Any]:
     mock = get_mock_gmail()
     with mock.store.lock:
         box = _mailbox(mock, mailbox)
@@ -205,12 +205,12 @@ def get_folders(mailbox: Optional[str] = None) -> Dict[str, Any]:
 
 @router.get("/threads")
 def get_threads(
-    mailbox: Optional[str] = None,
+    mailbox: str | None = None,
     folder: str = "INBOX",
-    q: Optional[str] = None,
+    q: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     mock = get_mock_gmail()
     with mock.store.lock:
         box = _mailbox(mock, mailbox)
@@ -233,7 +233,7 @@ def get_threads(
 
 
 @router.get("/threads/{thread_id}")
-def get_thread(thread_id: str, mailbox: Optional[str] = None) -> Dict[str, Any]:
+def get_thread(thread_id: str, mailbox: str | None = None) -> dict[str, Any]:
     mock = get_mock_gmail()
     with mock.store.lock:
         box = _mailbox(mock, mailbox)
@@ -249,7 +249,7 @@ def get_thread(thread_id: str, mailbox: Optional[str] = None) -> Dict[str, Any]:
 
 
 @router.post("/compose")
-def compose(request: ComposeRequest) -> Dict[str, Any]:
+def compose(request: ComposeRequest) -> dict[str, Any]:
     """Send new mail: as the user (when `from` is the user's address) or as an outside person."""
 
     mock = get_mock_gmail()
@@ -278,7 +278,7 @@ def compose(request: ComposeRequest) -> Dict[str, Any]:
 
 
 @router.post("/messages/{message_id}/reply")
-def reply(message_id: str, request: ReplyRequest) -> Dict[str, Any]:
+def reply(message_id: str, request: ReplyRequest) -> dict[str, Any]:
     """Reply to a message in the user's mailbox, as the user or as a persona."""
 
     mock = get_mock_gmail()
@@ -292,7 +292,7 @@ def reply(message_id: str, request: ReplyRequest) -> Dict[str, Any]:
 
 
 @router.post("/messages/{message_id}/forward")
-def forward(message_id: str, request: ForwardRequest) -> Dict[str, Any]:
+def forward(message_id: str, request: ForwardRequest) -> dict[str, Any]:
     """Forward a message in the user's mailbox, as the user (to `to`) or as a persona (to the user by default)."""
 
     mock = get_mock_gmail()
@@ -310,7 +310,7 @@ def forward(message_id: str, request: ForwardRequest) -> Dict[str, Any]:
 
 
 @router.post("/messages/{message_id}/mark")
-def mark(message_id: str, request: MarkRequest) -> Dict[str, Any]:
+def mark(message_id: str, request: MarkRequest) -> dict[str, Any]:
     """Act on a message as its owner would in Gmail: read, star, archive, trash, label."""
 
     mock = get_mock_gmail()
@@ -328,7 +328,7 @@ def mark(message_id: str, request: MarkRequest) -> Dict[str, Any]:
 
 
 @router.get("/drafts")
-def get_drafts(mailbox: Optional[str] = None) -> Dict[str, Any]:
+def get_drafts(mailbox: str | None = None) -> dict[str, Any]:
     mock = get_mock_gmail()
     with mock.store.lock:
         box = _mailbox(mock, mailbox)
@@ -342,7 +342,7 @@ def get_drafts(mailbox: Optional[str] = None) -> Dict[str, Any]:
 
 
 @router.get("/audit")
-def get_audit(limit: int = Query(100, ge=1, le=1000)) -> Dict[str, Any]:
+def get_audit(limit: int = Query(100, ge=1, le=1000)) -> dict[str, Any]:
     """The agent's Gmail tool calls (what OpenPoke did to the mailbox), newest first."""
 
     calls = list(reversed(get_mock_gmail().calls()))
@@ -350,7 +350,7 @@ def get_audit(limit: int = Query(100, ge=1, le=1000)) -> Dict[str, Any]:
 
 
 @router.get("/wire")
-def get_wire(limit: int = Query(100, ge=1, le=1000)) -> Dict[str, Any]:
+def get_wire(limit: int = Query(100, ge=1, le=1000)) -> dict[str, Any]:
     """Mail that left the mock system (recipients without a mock mailbox), newest first."""
 
     wire = list(reversed(get_mock_gmail().wire))
@@ -358,7 +358,7 @@ def get_wire(limit: int = Query(100, ge=1, le=1000)) -> Dict[str, Any]:
 
 
 @router.post("/reset")
-def reset() -> Dict[str, Any]:
+def reset() -> dict[str, Any]:
     """Wipe all mail, personas, audit and wire (connections are kept)."""
 
     mock = get_mock_gmail()
@@ -367,7 +367,7 @@ def reset() -> Dict[str, Any]:
 
 
 @router.post("/seed/demo")
-def seed_demo(reset: bool = False) -> Dict[str, Any]:
+def seed_demo(reset: bool = False) -> dict[str, Any]:
     """Add the demo inbox (Alice's overdue invoice, Bob's lunch, a newsletter, CI mail, spam...)."""
 
     mock = get_mock_gmail()

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC
+
 import pytest
 
 from server.agents.interaction_agent import tools
-from server.services.models import jev as _jev
 from server.services.execution.directory import AgentDirectory
+from server.services.models import jev as _jev
 
 
 @pytest.fixture
@@ -70,9 +72,9 @@ async def test_creates_then_guards_then_forces(directory):
 
 
 async def test_find_agents_includes_archived(directory):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     directory.touch_request("Dentist booking", "book a cleaning with dr park", now=now - timedelta(days=30))
     directory.touch_request("Gym", "plan workouts")
     directory.archive_idle(now, 14)
@@ -213,9 +215,9 @@ def _many(directory, n=60):
 
 
 async def test_find_agents_asks_jev_over_archived_too_and_returns_top5(directory, jev_on):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     directory.touch_request("Dentist booking", "book a cleaning with dr park", now=now - timedelta(days=30))
     _many(directory)
     directory.archive_idle(now, 14)

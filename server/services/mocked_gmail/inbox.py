@@ -8,9 +8,10 @@ compose helpers the Composio tools use and sent through the facade's store.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict, is_dataclass
 from email.utils import parseaddr
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from .compose import forward_mail, html_for, reply_mail, with_signature
 from .mime import snippet
@@ -19,7 +20,7 @@ from .simulator import MockGmail
 from .store import OutgoingMail, SendResult
 
 # Folder id -> display name, in Gmail's sidebar order. "ALL" is All mail (not a label).
-SYSTEM_FOLDERS: List[Tuple[str, str]] = [
+SYSTEM_FOLDERS: list[tuple[str, str]] = [
     ("INBOX", "Inbox"),
     ("STARRED", "Starred"),
     ("IMPORTANT", "Important"),
@@ -65,7 +66,7 @@ def in_folder(message: Message, folder: str) -> bool:
     return folder == "ALL" or message.has_label(folder)
 
 
-def visible_in_thread(thread: Sequence[Message], folder: str) -> List[Message]:
+def visible_in_thread(thread: Sequence[Message], folder: str) -> list[Message]:
     """The messages a thread shows when opened from `folder` (Gmail hides trashed ones elsewhere)."""
 
     if folder in _HIDDEN:
@@ -73,8 +74,8 @@ def visible_in_thread(thread: Sequence[Message], folder: str) -> List[Message]:
     return [m for m in thread if not any(m.has_label(h) for h in _HIDDEN)]
 
 
-def _threads(box: Mailbox) -> Dict[str, List[Message]]:
-    threads: Dict[str, List[Message]] = {}
+def _threads(box: Mailbox) -> dict[str, list[Message]]:
+    threads: dict[str, list[Message]] = {}
     for message in box.messages.values():
         threads.setdefault(message.thread_id, []).append(message)
     for msgs in threads.values():
@@ -82,7 +83,7 @@ def _threads(box: Mailbox) -> Dict[str, List[Message]]:
     return threads
 
 
-def folder_counts(box: Mailbox, folder: str) -> Dict[str, int]:
+def folder_counts(box: Mailbox, folder: str) -> dict[str, int]:
     matching = [m for m in box.messages.values() if in_folder(m, folder)]
     thread_ids = {m.thread_id for m in matching}
     unread_threads = {m.thread_id for m in matching if m.has_label("UNREAD")}
@@ -94,7 +95,7 @@ def folder_counts(box: Mailbox, folder: str) -> Dict[str, int]:
     }
 
 
-def list_folders(box: Mailbox) -> List[Dict[str, Any]]:
+def list_folders(box: Mailbox) -> list[dict[str, Any]]:
     folders = []
     for fid, name in SYSTEM_FOLDERS:
         folders.append({"id": fid, "name": name, "type": "system", **folder_counts(box, fid)})
@@ -104,25 +105,25 @@ def list_folders(box: Mailbox) -> List[Dict[str, Any]]:
     return folders
 
 
-def person(value: str) -> Dict[str, str]:
+def person(value: str) -> dict[str, str]:
     name, addr = parseaddr(value or "")
     return {"name": name or addr, "email": addr.lower()}
 
 
-def label_names(box: Mailbox, label_ids: Sequence[str]) -> List[str]:
+def label_names(box: Mailbox, label_ids: Sequence[str]) -> list[str]:
     return [box.labels[lid].name if lid in box.labels else lid for lid in label_ids]
 
 
-def thread_summary(box: Mailbox, thread_id: str, messages: Sequence[Message]) -> Dict[str, Any]:
+def thread_summary(box: Mailbox, thread_id: str, messages: Sequence[Message]) -> dict[str, Any]:
     first, last = messages[0], messages[-1]
-    participants: List[Dict[str, str]] = []
+    participants: list[dict[str, str]] = []
     seen = set()
     for message in messages:
         p = person(message.sender)
         if p["email"] not in seen:
             seen.add(p["email"])
             participants.append(p)
-    labels: List[str] = []
+    labels: list[str] = []
     for message in messages:
         for lid in message.label_ids:
             if lid not in labels:
@@ -144,8 +145,8 @@ def thread_summary(box: Mailbox, thread_id: str, messages: Sequence[Message]) ->
 
 
 def list_threads(
-    mock: MockGmail, box: Mailbox, folder: str, query: Optional[str] = None
-) -> List[Dict[str, Any]]:
+    mock: MockGmail, box: Mailbox, folder: str, query: str | None = None
+) -> list[dict[str, Any]]:
     """Threads with at least one message in `folder` (and matching `query`), newest first."""
 
     allowed = None
@@ -164,7 +165,7 @@ def list_threads(
     return summaries
 
 
-def message_detail(box: Mailbox, message: Message) -> Dict[str, Any]:
+def message_detail(box: Mailbox, message: Message) -> dict[str, Any]:
     own = address_of(message.sender) == box.email
     return {
         "id": message.id,
@@ -218,11 +219,11 @@ def plain(value: Any) -> Any:
 # ----------------------------------------------------------------------
 # The user acting by hand
 # ----------------------------------------------------------------------
-def is_user(mock: MockGmail, address: Optional[str]) -> bool:
+def is_user(mock: MockGmail, address: str | None) -> bool:
     return not address or address_of(address) == mock.user
 
 
-def send_as_user(mock: MockGmail, mail: OutgoingMail, *, thread_hint: Optional[str] = None) -> SendResult:
+def send_as_user(mock: MockGmail, mail: OutgoingMail, *, thread_hint: str | None = None) -> SendResult:
     return mock.store.send(mail, thread_hint=thread_hint)
 
 
@@ -235,13 +236,13 @@ def user_compose(
     return send_as_user(mock, mail)
 
 
-def _reply_recipients(target: Message, me: str, reply_all: bool) -> Tuple[List[str], List[str]]:
+def _reply_recipients(target: Message, me: str, reply_all: bool) -> tuple[list[str], list[str]]:
     if address_of(target.sender) == me:
         to = list(target.to)
     else:
         to = [target.reply_to or target.sender]
     taken = {me, *(address_of(a) for a in to)}
-    cc: List[str] = []
+    cc: list[str] = []
     if reply_all:
         for addr in [*target.to, *target.cc]:
             if address_of(addr) not in taken:
@@ -257,7 +258,7 @@ def user_reply(mock: MockGmail, target: Message, *, body: str, reply_all: bool =
     return send_as_user(mock, mail, thread_hint=target.thread_id)
 
 
-def user_forward(mock: MockGmail, target: Message, *, to: Sequence[str], body: Optional[str]) -> SendResult:
+def user_forward(mock: MockGmail, target: Message, *, to: Sequence[str], body: str | None) -> SendResult:
     box = mock.mailbox()
     with mock.store.mutate():
         mail = forward_mail(

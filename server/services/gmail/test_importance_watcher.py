@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -16,7 +16,7 @@ from server.services.gmail.seen_store import GmailSeenStore
 def _email(i: int) -> ProcessedEmail:
     return ProcessedEmail(
         id=f"m{i}", thread_id=None, query="q", subject=f"s{i}", sender="a@b.test", recipient="me@x.test",
-        timestamp=datetime.now(timezone.utc), label_ids=[], clean_text="x", has_attachments=False,
+        timestamp=datetime.now(UTC), label_ids=[], clean_text="x", has_attachments=False,
         attachment_count=0, attachment_filenames=[],
     )
 

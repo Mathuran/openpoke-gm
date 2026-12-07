@@ -3,10 +3,10 @@ from .gmail import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPaylo
 from .meta import HealthResponse, RootResponse, SetTimezoneRequest, SetTimezoneResponse
 
 __all__ = [
+    "ChatHistoryClearResponse",
+    "ChatHistoryResponse",
     "ChatMessage",
     "ChatRequest",
-    "ChatHistoryResponse",
-    "ChatHistoryClearResponse",
     "GmailConnectPayload",
     "GmailDisconnectPayload",
     "GmailStatusPayload",

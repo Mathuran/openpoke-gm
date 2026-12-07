@@ -11,11 +11,12 @@ import base64
 import hashlib
 import json
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from email.utils import getaddresses, parseaddr
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from jsonschema import validators
 
@@ -37,22 +38,22 @@ class ToolError(Exception):
 class ToolContext:
     store: MailStore
     mailbox: Mailbox
-    warnings: List[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
-Handler = Callable[[ToolContext, Dict[str, Any]], Dict[str, Any]]
+Handler = Callable[[ToolContext, dict[str, Any]], dict[str, Any]]
 
 
 # ----------------------------------------------------------------------
 # Schema validation
 # ----------------------------------------------------------------------
-@lru_cache(maxsize=None)
-def load_schema(slug: str) -> Dict[str, Any]:
+@cache
+def load_schema(slug: str) -> dict[str, Any]:
     path = SCHEMA_DIR / f"{slug}.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def validate_arguments(slug: str, arguments: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str], List[str]]:
+def validate_arguments(slug: str, arguments: dict[str, Any]) -> tuple[dict[str, Any], list[str], list[str]]:
     """Return (arguments with schema defaults applied, errors, unknown keys)."""
 
     schema = load_schema(slug)["input_schema"]
@@ -61,7 +62,7 @@ def validate_arguments(slug: str, arguments: Dict[str, Any]) -> Tuple[Dict[str, 
     unknown = sorted(k for k in arguments if k not in properties and k != "user_id")
     known = {k: v for k, v in arguments.items() if k in properties}
 
-    errors: List[str] = []
+    errors: list[str] = []
     missing = [k for k in schema.get("required", []) if k not in known]
     if missing:
         errors.append(f"Following fields are missing: {set(missing)}")
@@ -83,7 +84,7 @@ def validate_arguments(slug: str, arguments: Dict[str, Any]) -> Tuple[Dict[str, 
 # ----------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------
-def check_user_id(mailbox: Mailbox, user_id: Optional[str]) -> None:
+def check_user_id(mailbox: Mailbox, user_id: str | None) -> None:
     """Gmail's `user_id` must be 'me' or the mailbox's own address."""
 
     if (user_id or "me").strip().lower() not in ("me", mailbox.email):
@@ -95,7 +96,7 @@ def _valid_address(value: str) -> bool:
     return "@" in addr and "." in addr.split("@", 1)[1]
 
 
-def _recipients(ctx: ToolContext, values: List[str], field_name: str) -> List[str]:
+def _recipients(ctx: ToolContext, values: list[str], field_name: str) -> list[str]:
     result = []
     for value in values or []:
         if not value:
@@ -109,10 +110,10 @@ def _recipients(ctx: ToolContext, values: List[str], field_name: str) -> List[st
     return result
 
 
-def _addressees(ctx: ToolContext, args: Dict[str, Any], *to_fields: str) -> Tuple[List[str], List[str], List[str]]:
+def _addressees(ctx: ToolContext, args: dict[str, Any], *to_fields: str) -> tuple[list[str], list[str], list[str]]:
     """(to, cc, bcc) from the given 'To' argument names plus `cc`/`bcc`, validated."""
 
-    to: List[str] = []
+    to: list[str] = []
     for name in to_fields:
         value = args.get(name)
         to += _recipients(ctx, [value] if isinstance(value, str) else value or [], name)
@@ -121,11 +122,11 @@ def _addressees(ctx: ToolContext, args: Dict[str, Any], *to_fields: str) -> Tupl
     return to, cc, bcc
 
 
-def _signature(ctx: ToolContext, args: Dict[str, Any]) -> Optional[str]:
+def _signature(ctx: ToolContext, args: dict[str, Any]) -> str | None:
     return ctx.mailbox.signature if args.get("include_signature", True) else None
 
 
-def _attachments(ctx: ToolContext, raw: Any) -> List[Attachment]:
+def _attachments(ctx: ToolContext, raw: Any) -> list[Attachment]:
     items = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
     return [
         Attachment(
@@ -138,7 +139,7 @@ def _attachments(ctx: ToolContext, raw: Any) -> List[Attachment]:
     ]
 
 
-def _body(args: Dict[str, Any], key: str) -> Tuple[Optional[str], Optional[str]]:
+def _body(args: dict[str, Any], key: str) -> tuple[str | None, str | None]:
     body = args.get(key)
     if body is None:
         return None, None
@@ -147,7 +148,7 @@ def _body(args: Dict[str, Any], key: str) -> Tuple[Optional[str], Optional[str]]
     return body, text_to_html(body)
 
 
-def _latest_delivered(box: Mailbox, thread_id: str) -> Optional[Message]:
+def _latest_delivered(box: Mailbox, thread_id: str) -> Message | None:
     delivered = [m for m in box.thread_messages(thread_id) if not m.has_label("DRAFT")]
     return delivered[-1] if delivered else None
 
@@ -157,7 +158,7 @@ def _encode_token(offset: int, key: str) -> str:
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _decode_token(token: Optional[str], key: str) -> int:
+def _decode_token(token: str | None, key: str) -> int:
     if not token:
         return 0
     try:
@@ -170,7 +171,7 @@ def _decode_token(token: Optional[str], key: str) -> int:
         raise ToolError(f"Invalid pageToken: {token!r}") from exc
 
 
-def _paginate(items: List[Any], token: Optional[str], key: str, page_size: int) -> Tuple[List[Any], Optional[str]]:
+def _paginate(items: list[Any], token: str | None, key: str, page_size: int) -> tuple[list[Any], str | None]:
     offset = _decode_token(token, key)
     page = items[offset : offset + page_size]
     next_offset = offset + page_size
@@ -184,7 +185,7 @@ def _key(*parts: Any) -> str:
 # ----------------------------------------------------------------------
 # Profile & search
 # ----------------------------------------------------------------------
-def get_profile(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def get_profile(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     return {
         "emailAddress": box.email,
@@ -195,7 +196,7 @@ def get_profile(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def fetch_emails(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def fetch_emails(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     query = args.get("query")
     for op in unknown_operators(query):
         ctx.warnings.append(f"Unknown search operator treated as text: {op}:")
@@ -231,7 +232,7 @@ def fetch_emails(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
 # ----------------------------------------------------------------------
 # Drafts
 # ----------------------------------------------------------------------
-def create_email_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def create_email_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     to, cc, bcc = _addressees(ctx, args, "recipient_email", "extra_recipients")
     text, html = _body(args, "body")
@@ -278,7 +279,7 @@ def _require_draft(box, draft_id: str):
     return draft
 
 
-def _draft_response(draft_id: str, message, render) -> Dict[str, Any]:
+def _draft_response(draft_id: str, message, render) -> dict[str, Any]:
     """``render`` shapes the message; its display_url belongs beside it, not inside."""
 
     body = render(message)
@@ -286,7 +287,7 @@ def _draft_response(draft_id: str, message, render) -> Dict[str, Any]:
     return {"id": draft_id, "message": body, "display_url": display_url(message)}
 
 
-def update_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def update_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     """Replace what is given; recipients, subject, body and attachments left out are kept.
 
     As on real Gmail, the draft stays in its conversation only if ``thread_id`` is given.
@@ -307,13 +308,13 @@ def update_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     return _draft_response(draft.id, message, gmail_message_ref)
 
 
-def get_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def get_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     draft = _require_draft(box, args["draft_id"])
     return _draft_response(draft.id, box.messages[draft.message_id], composio_message_body)
 
 
-def send_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def send_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     with ctx.store.mutate():
         draft = _require_draft(box, args["draft_id"])
@@ -328,13 +329,13 @@ def send_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     return gmail_message_ref(result.sent)
 
 
-def delete_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def delete_draft(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     if not ctx.store.delete_draft(ctx.mailbox, args["draft_id"]):
         raise ToolError(NOT_FOUND)
     return {"success": True}
 
 
-def list_drafts(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def list_drafts(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     drafts = sorted(
         box.drafts.values(),
@@ -351,7 +352,7 @@ def list_drafts(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
             entries.append({"id": draft.id, "message": body})
         else:
             entries.append({"id": draft.id, "message": {"id": message.id, "threadId": message.thread_id}})
-    data: Dict[str, Any] = {"drafts": entries, "display_url": "https://mail.google.com/mail/u/0/#drafts"}
+    data: dict[str, Any] = {"drafts": entries, "display_url": "https://mail.google.com/mail/u/0/#drafts"}
     if next_token:
         data["next_page_token"] = next_token
     return data
@@ -360,7 +361,7 @@ def list_drafts(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
 # ----------------------------------------------------------------------
 # Reply & forward
 # ----------------------------------------------------------------------
-def reply_to_thread(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def reply_to_thread(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     thread_id = args["thread_id"]
     for prefix in ("msg-f:", "thread-f:"):
@@ -392,7 +393,7 @@ def reply_to_thread(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     return gmail_message_ref(result.sent)
 
 
-def forward_message(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def forward_message(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     original = box.messages.get(args["message_id"])
     if original is None:
@@ -419,8 +420,8 @@ def forward_message(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
 _OTHER_CONTACT_FIELDS = {"emailAddresses", "metadata", "names", "phoneNumbers"}
 
 
-def _person(contact: Contact, person_fields: Optional[str] = None) -> Dict[str, Any]:
-    person: Dict[str, Any] = {
+def _person(contact: Contact, person_fields: str | None = None) -> dict[str, Any]:
+    person: dict[str, Any] = {
         "resourceName": contact.resource_name,
         "etag": f"%Mock{zlib.crc32(contact.resource_name.encode()):08x}",
         "names": [
@@ -443,11 +444,11 @@ def _person(contact: Contact, person_fields: Optional[str] = None) -> Dict[str, 
     return person
 
 
-def other_contacts(box: Mailbox) -> List[Contact]:
+def other_contacts(box: Mailbox) -> list[Contact]:
     """People the user has corresponded with but not saved (Google's 'Other contacts')."""
 
     saved = {email.lower() for c in box.contacts.values() for email in c.emails}
-    found: Dict[str, Contact] = {}
+    found: dict[str, Contact] = {}
     for message in sorted(box.messages.values(), key=lambda m: m.internal_date):
         for name, addr in getaddresses([message.sender, *message.to, *message.cc]):
             addr = addr.lower()
@@ -464,7 +465,7 @@ def _self_contact(box: Mailbox) -> Contact:
     return Contact(resource_name="people/me", display_name=box.display_name, emails=[box.email])
 
 
-def get_contacts(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def get_contacts(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     saved = sorted(box.contacts.values(), key=lambda c: c.display_name.lower())
     others = other_contacts(box) if args.get("include_other_contacts") else []
@@ -480,14 +481,14 @@ def get_contacts(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def get_people(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def get_people(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     fields = args.get("person_fields")
     if args.get("other_contacts"):
         others = other_contacts(box)
         page_size = int(args.get("page_size") or 100)
         page, next_token = _paginate(others, args.get("page_token"), _key("others"), page_size)
-        payload: Dict[str, Any] = {"otherContacts": [_person(c, fields) for c in page], "totalSize": len(others)}
+        payload: dict[str, Any] = {"otherContacts": [_person(c, fields) for c in page], "totalSize": len(others)}
         if next_token:
             payload["nextPageToken"] = next_token
         return {"other_contacts": payload, "people_data": {}, "display_url": "https://contacts.google.com/other"}
@@ -502,7 +503,7 @@ def get_people(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     return {"people_data": _person(contact, fields), "other_contacts": {}, "display_url": "https://contacts.google.com/"}
 
 
-def search_people(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+def search_people(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     box = ctx.mailbox
     query = (args.get("query") or "").strip().lower()
     pool = list(box.contacts.values())
@@ -521,7 +522,7 @@ def search_people(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     return {"results": results, "display_url": "https://contacts.google.com/"}
 
 
-HANDLERS: Dict[str, Handler] = {
+HANDLERS: dict[str, Handler] = {
     "GMAIL_GET_PROFILE": get_profile,
     "GMAIL_FETCH_EMAILS": fetch_emails,
     "GMAIL_CREATE_EMAIL_DRAFT": create_email_draft,
@@ -538,7 +539,7 @@ HANDLERS: Dict[str, Handler] = {
 }
 
 
-def contact_from(address: str, *, phone: Optional[str] = None, organization: Optional[str] = None, resource_id: Optional[int] = None) -> Contact:
+def contact_from(address: str, *, phone: str | None = None, organization: str | None = None, resource_id: int | None = None) -> Contact:
     name, addr = parseaddr(address)
     given, _, family = name.partition(" ")
     resource = f"people/c{resource_id if resource_id is not None else zlib.crc32(addr.lower().encode())}"

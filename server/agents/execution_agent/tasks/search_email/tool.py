@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from collections.abc import Callable, Sequence
+from typing import Any
 
 from server.config import get_settings
 from server.logging_config import logger
@@ -16,14 +17,15 @@ from server.services.gmail import (
     get_active_gmail_user_id,
     parse_gmail_fetch_response,
 )
+
 from .gmail_internal import GMAIL_FETCH_EMAILS_SCHEMA
 from .schemas import (
-    GmailSearchEmail,
-    EmailSearchToolResult,
-    TaskEmailSearchPayload,
     COMPLETE_TOOL_NAME,
     SEARCH_TOOL_NAME,
     TASK_TOOL_NAME,
+    EmailSearchToolResult,
+    GmailSearchEmail,
+    TaskEmailSearchPayload,
     get_completion_schema,
 )
 from .system_prompt import get_system_prompt
@@ -50,31 +52,31 @@ _EMAIL_CLEANER = EmailTextCleaner(max_url_length=40)
 
 
 # Create standardized error response for tool calls
-def _create_error_response(call_id: str, query: Optional[str], error: str) -> Tuple[str, str]:
+def _create_error_response(call_id: str, query: str | None, error: str) -> tuple[str, str]:
     """Create standardized error response for tool calls."""
     result = EmailSearchToolResult(status="error", query=query, error=error)
     return (call_id, _safe_json_dumps(result.model_dump(exclude_none=True)))
 
 
 # Create standardized success response for tool calls
-def _create_success_response(call_id: str, data: Dict[str, Any]) -> Tuple[str, str]:
+def _create_success_response(call_id: str, data: dict[str, Any]) -> tuple[str, str]:
     """Create standardized success response for tool calls."""
     return (call_id, _safe_json_dumps(data))
 
 
-def _validate_search_query(search_query: str) -> Optional[str]:
+def _validate_search_query(search_query: str) -> str | None:
     """Validate search query and return error message if invalid."""
     if not (search_query or "").strip():
         return ERROR_EMPTY_QUERY
     return None
 
 
-def _validate_gmail_connection() -> Optional[str]:
+def _validate_gmail_connection() -> str | None:
     """Validate Gmail connection and return user ID or None."""
     return get_active_gmail_user_id()
 
 
-def _validate_openrouter_config() -> Tuple[Optional[str], Optional[str]]:
+def _validate_openrouter_config() -> tuple[str | None, str | None]:
     """Validate OpenRouter configuration and return (api_key, model) or (None, error)."""
     settings = get_settings()
     api_key = settings.openrouter_api_key
@@ -84,7 +86,7 @@ def _validate_openrouter_config() -> Tuple[Optional[str], Optional[str]]:
 
 
 # Return task tool callables
-def build_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:  # noqa: ARG001
+def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:  # noqa: ARG001
     """Return task tool callables."""
 
     return {
@@ -96,23 +98,23 @@ def build_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:  # noqa: A
 async def task_email_search(search_query: str) -> Any:
     """Run an agentic Gmail search for the provided query."""
     logger.info(f"[EMAIL_SEARCH] Starting search for: '{search_query}'")
-    
+
     # Validate inputs
     cleaned_query = (search_query or "").strip()
     if error := _validate_search_query(cleaned_query):
         logger.error(f"[EMAIL_SEARCH] Invalid query: {error}")
         return {"error": error}
-    
+
     composio_user_id = _validate_gmail_connection()
     if not composio_user_id:
-        logger.error(f"[EMAIL_SEARCH] Gmail not connected")
+        logger.error("[EMAIL_SEARCH] Gmail not connected")
         return {"error": ERROR_GMAIL_NOT_CONNECTED}
-    
+
     api_key, model_or_error = _validate_openrouter_config()
     if not api_key:
         logger.error(f"[EMAIL_SEARCH] OpenRouter not configured: {model_or_error}")
         return {"error": model_or_error}
-    
+
     try:
         result = await _run_email_search(
             search_query=cleaned_query,
@@ -134,21 +136,21 @@ async def _run_email_search(
     composio_user_id: str,
     model: str,
     api_key: str,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Execute the main email search orchestration loop."""
-    messages: List[Dict[str, Any]] = [
+    messages: list[dict[str, Any]] = [
         {"role": "user", "content": _render_user_message(search_query)}
     ]
-    queries: List[str] = []
-    emails: Dict[str, GmailSearchEmail] = {}
-    selected_ids: Optional[List[str]] = None
-    
+    queries: list[str] = []
+    emails: dict[str, GmailSearchEmail] = {}
+    selected_ids: list[str] | None = None
+
     for iteration in range(MAX_LLM_ITERATIONS):
         logger.debug(
             "[task_email_search] LLM iteration",
             extra={"iteration": iteration + 1, "tool": TASK_TOOL_NAME},
         )
-        
+
         # Get LLM response
         response = await request_chat_completion(
             model=model,
@@ -157,11 +159,11 @@ async def _run_email_search(
             api_key=api_key,
             tools=[GMAIL_FETCH_EMAILS_SCHEMA, _COMPLETION_TOOL_SCHEMA],
         )
-        
+
         # Process assistant response
         assistant = _extract_assistant_message(response)
         tool_calls = assistant.get("tool_calls") or []
-        
+
         # Add assistant message to conversation
         assistant_entry = {
             "role": "assistant",
@@ -170,13 +172,13 @@ async def _run_email_search(
         if tool_calls:
             assistant_entry["tool_calls"] = tool_calls
         messages.append(assistant_entry)
-        
+
         # Handle case where LLM doesn't make tool calls
         if not tool_calls:
-            logger.info(f"[EMAIL_SEARCH] LLM completed search - no more queries needed")
+            logger.info("[EMAIL_SEARCH] LLM completed search - no more queries needed")
             selected_ids = []
             break
-        
+
         # Execute tool calls and process responses
         tool_responses, completed_ids = await _execute_tool_calls(
             tool_calls=tool_calls,
@@ -184,7 +186,7 @@ async def _run_email_search(
             emails=emails,
             composio_user_id=composio_user_id,
         )
-        
+
         # Add tool responses to conversation
         for call_id, content in tool_responses:
             messages.append({
@@ -192,7 +194,7 @@ async def _run_email_search(
                 "tool_call_id": call_id,
                 "content": content,
             })
-        
+
         # Check if search is complete
         if completed_ids is not None:
             logger.info(f"[EMAIL_SEARCH] Search completed - selected {len(completed_ids)} emails")
@@ -201,7 +203,7 @@ async def _run_email_search(
     else:
         logger.error(f"[EMAIL_SEARCH] {ERROR_ITERATION_LIMIT}")
         raise RuntimeError(ERROR_ITERATION_LIMIT)
-    
+
     final_result = _build_response(queries, emails, selected_ids or [])
     unique_queries = list(dict.fromkeys(queries))
     logger.info(f"[EMAIL_SEARCH] Completed - {len(unique_queries)} queries executed, {len(final_result)} emails selected")
@@ -219,13 +221,13 @@ def _render_user_message(search_query: str) -> str:
 # Execute tool calls from LLM and process search/completion responses
 async def _execute_tool_calls(
     *,
-    tool_calls: List[Dict[str, Any]],
-    queries: List[str],
-    emails: Dict[str, GmailSearchEmail],
+    tool_calls: list[dict[str, Any]],
+    queries: list[str],
+    emails: dict[str, GmailSearchEmail],
     composio_user_id: str,
-) -> Tuple[List[Tuple[str, str]], Optional[List[str]]]:
-    responses: List[Tuple[str, str]] = []
-    completion_ids: Optional[List[str]] = None
+) -> tuple[list[tuple[str, str]], list[str] | None]:
+    responses: list[tuple[str, str]] = []
+    completion_ids: list[str] | None = None
 
     for call in tool_calls:
         call_id = call.get("id") or SEARCH_TOOL_NAME
@@ -253,7 +255,7 @@ async def _execute_tool_calls(
             # Handle Gmail search tool
             search_query = arguments.get("query", "<unknown>")
             logger.info(f"[SEARCH_QUERY] LLM generated query: '{search_query}'")
-            
+
             already_shown = set(emails)
             result_model = await _perform_search(
                 arguments=arguments,
@@ -262,13 +264,13 @@ async def _execute_tool_calls(
                 composio_user_id=composio_user_id,
             )
             response_data = _preview(result_model.model_dump(exclude_none=True), already_shown)
-            
+
             if result_model.status == "success":
                 count = result_model.result_count or 0
                 logger.info(f"[SEARCH_RESULT] Query '{search_query}' → {count} emails found")
             else:
                 logger.warning(f"[SEARCH_RESULT] Query '{search_query}' → FAILED: {result_model.error}")
-            
+
             responses.append(_create_success_response(call_id, response_data))
 
         else:
@@ -281,7 +283,7 @@ async def _execute_tool_calls(
     return responses, completion_ids
 
 
-def _preview(result: Dict[str, Any], already_shown: set) -> Dict[str, Any]:
+def _preview(result: dict[str, Any], already_shown: set) -> dict[str, Any]:
     """Shorten one search result before it goes into the search model's context."""
     for message in result.get("messages", []):
         text = message.get("clean_text", "")
@@ -295,14 +297,14 @@ def _preview(result: Dict[str, Any], already_shown: set) -> Dict[str, Any]:
 # Perform Gmail search using Composio and process results
 async def _perform_search(
     *,
-    arguments: Dict[str, Any],
-    queries: List[str],
-    emails: Dict[str, GmailSearchEmail],
+    arguments: dict[str, Any],
+    queries: list[str],
+    emails: dict[str, GmailSearchEmail],
     composio_user_id: str,
 ) -> EmailSearchToolResult:
     query = (arguments.get("query") or "").strip()
     if not query:
-        logger.warning(f"[EMAIL_SEARCH] Search called with empty query")
+        logger.warning("[EMAIL_SEARCH] Search called with empty query")
         return EmailSearchToolResult(
             status="error",
             error=ERROR_QUERY_REQUIRED,
@@ -310,7 +312,7 @@ async def _perform_search(
 
     # Use LLM-provided max_results or default to 10
     max_results = arguments.get("max_results", 10)
-    
+
     composio_arguments = {
         "query": query,
         "max_results": max_results,  # Use LLM-provided value or default 10
@@ -361,25 +363,25 @@ async def _perform_search(
 
 # Build final response with selected emails and logging
 def _build_response(
-    queries: List[str],
-    emails: Dict[str, GmailSearchEmail],
+    queries: list[str],
+    emails: dict[str, GmailSearchEmail],
     selected_ids: Sequence[str],
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     # Deduplicate queries while preserving order
     unique_queries = list(dict.fromkeys(queries))
-    
+
     # Deduplicate and filter valid email IDs efficiently
     valid_ids = [id.strip() for id in selected_ids if id and id.strip()]
     unique_ids = list(dict.fromkeys(valid_ids))
     selected_emails = [emails[id] for id in unique_ids if id in emails]
-    
+
     # Log any missing email IDs
     missing_ids = [id for id in unique_ids if id not in emails]
     if missing_ids:
         logger.warning(f"[EMAIL_SEARCH] {len(missing_ids)} selected email IDs not found")
-    
+
     payload = TaskEmailSearchPayload(emails=selected_emails)
-    
+
     _LOG_STORE.record_action(
         TASK_TOOL_NAME,
         description=(
@@ -387,16 +389,16 @@ def _build_response(
             f"| emails={len(selected_emails)}"
         ),
     )
-    
+
     return [email.model_dump(exclude_none=True) for email in payload.emails]
 
 
-def _extract_assistant_message(response: Dict[str, Any]) -> Dict[str, Any]:
+def _extract_assistant_message(response: dict[str, Any]) -> dict[str, Any]:
     """Extract assistant message from OpenRouter API response."""
     return response.get("choices", [{}])[0].get("message", {})
 
 
-def _parse_arguments(raw_arguments: Any) -> Tuple[Dict[str, Any], Optional[str]]:
+def _parse_arguments(raw_arguments: Any) -> tuple[dict[str, Any], str | None]:
     """Parse tool arguments with proper error handling."""
     if isinstance(raw_arguments, dict):
         return raw_arguments, None
@@ -411,17 +413,17 @@ def _parse_arguments(raw_arguments: Any) -> Tuple[Dict[str, Any], Optional[str]]
 
 
 
-def _handle_completion_tool(arguments: Dict[str, Any]) -> Tuple[Optional[List[str]], Dict[str, Any]]:
+def _handle_completion_tool(arguments: dict[str, Any]) -> tuple[list[str] | None, dict[str, Any]]:
     """Handle completion tool call, parsing message IDs and returning response."""
     raw_ids = arguments.get("message_ids")
     if raw_ids is None:
         return None, {"status": "error", "error": ERROR_MESSAGE_IDS_REQUIRED}
     if not isinstance(raw_ids, list):
         return None, {"status": "error", "error": ERROR_MESSAGE_IDS_MUST_BE_LIST}
-    
+
     # Filter out empty/invalid IDs efficiently
     message_ids = [str(value).strip() for value in raw_ids if str(value).strip()]
-    
+
     return message_ids, {"status": "success", "message_ids": message_ids}
 
 
@@ -456,8 +458,8 @@ def _processed_to_schema(email: ProcessedEmail) -> GmailSearchEmail:
 
 
 __all__ = [
-    "GmailSearchEmail",
     "EmailSearchToolResult",
+    "GmailSearchEmail",
     "build_registry",
     "task_email_search",
 ]

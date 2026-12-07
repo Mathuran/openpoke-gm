@@ -1,13 +1,11 @@
 """Execution Agent implementation."""
 
 import os
+from collections.abc import Sequence
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ...services.execution import get_agent_directory, get_execution_agent_logs, split_aliases
-from ...logging_config import logger
-
 
 # Load system prompt template from file
 _prompt_path = Path(__file__).parent / "system_prompt.md"
@@ -51,7 +49,7 @@ TOOL_OUTPUT_CHARS = 1200  # ~300 tokens: enough for ids/addresses at either end 
 TOOL_HEAD_CHARS = 800
 TOOL_LOG_CHARS = 4000  # what the log keeps per tool result (was a hard cut at 500)
 
-Entry = Tuple[str, str, str]
+Entry = tuple[str, str, str]
 
 
 def estimate_tokens(text: str) -> int:
@@ -93,7 +91,7 @@ def _latest_exchange_start(entries: Sequence[Entry]) -> int:
     return requests[-1] if requests else len(entries) - 1
 
 
-def select_history(entries: Sequence[Entry], budget_tokens: int) -> Tuple[List[str], int]:
+def select_history(entries: Sequence[Entry], budget_tokens: int) -> tuple[list[str], int]:
     """(rendered lines, hidden count): newest entries within ``budget_tokens``.
 
     Everything from the latest exchange on is kept even over budget; older
@@ -123,8 +121,8 @@ class ExecutionAgent:
     def __init__(
         self,
         name: str,
-        conversation_limit: Optional[int] = None,
-        history_tokens: Optional[int] = None,
+        conversation_limit: int | None = None,
+        history_tokens: int | None = None,
     ):
         """
         Initialize an execution agent.
@@ -198,7 +196,7 @@ class ExecutionAgent:
         return "\n".join(parts)
 
     # Format current instruction as user message for LLM consumption
-    def build_messages_for_llm(self, current_instruction: str) -> List[Dict[str, str]]:
+    def build_messages_for_llm(self, current_instruction: str) -> list[dict[str, str]]:
         """
         Build message array for LLM call.
 

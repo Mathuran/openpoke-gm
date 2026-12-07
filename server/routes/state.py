@@ -7,7 +7,8 @@ failing the whole response.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List
+from collections.abc import Callable
+from typing import Any
 
 from fastapi import APIRouter
 
@@ -16,13 +17,13 @@ from ..logging_config import logger
 router = APIRouter(prefix="/state", tags=["state"])
 
 
-def _memory() -> Dict[str, Any]:
+def _memory() -> dict[str, Any]:
     from ..services.conversation.core_memory import get_core_memory
 
     return {"text": get_core_memory().render()}
 
 
-def _agents() -> List[Dict[str, Any]]:
+def _agents() -> list[dict[str, Any]]:
     from ..services.execution.directory import get_agent_directory
 
     records = sorted(get_agent_directory().all(), key=lambda r: r.last_used_at, reverse=True)
@@ -41,13 +42,13 @@ def _agents() -> List[Dict[str, Any]]:
     ]
 
 
-def _triggers() -> List[Dict[str, Any]]:
+def _triggers() -> list[dict[str, Any]]:
     from ..services.triggers import get_trigger_service
 
     return [t.model_dump() for t in get_trigger_service().list_all_triggers()]
 
 
-def _safe(name: str, read: Callable[[], Any]) -> Dict[str, Any]:
+def _safe(name: str, read: Callable[[], Any]) -> dict[str, Any]:
     try:
         return {"ok": True, "data": read()}
     except Exception as exc:  # the drawer must render even if one store is broken
@@ -56,7 +57,7 @@ def _safe(name: str, read: Callable[[], Any]) -> Dict[str, Any]:
 
 
 @router.get("", summary="Core memory, agent directory and triggers")
-def get_state() -> Dict[str, Any]:
+def get_state() -> dict[str, Any]:
     return {
         "memory": _safe("memory", _memory),
         "agents": _safe("agents", _agents),

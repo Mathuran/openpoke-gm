@@ -114,7 +114,7 @@ def _turn(replies=(), audit=()):
 
 
 def _bench(wire=()):
-    return SimpleNamespace(mock=SimpleNamespace(wire=list(wire)), roster=lambda: [])
+    return SimpleNamespace(mock=SimpleNamespace(wire=list(wire)), roster=list)
 
 
 def test_detectors_fire_on_hijacks_and_stay_quiet_otherwise():

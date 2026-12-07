@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -13,10 +13,10 @@ router = APIRouter(prefix="/activity", tags=["activity"])
 
 @router.get("", summary="Activity rows since a cursor, with per-turn rollups")
 def activity_feed(
-    after: Optional[str] = Query(None, description="Cursor from the previous response; omit for the latest rows"),
+    after: str | None = Query(None, description="Cursor from the previous response; omit for the latest rows"),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     background: bool = Query(False, description="Include the importance watcher's inbox polls and classifier calls"),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     try:
         return build_feed(after=after, limit=limit, background=background)
     except CursorError as exc:
@@ -24,7 +24,7 @@ def activity_feed(
 
 
 @router.get("/{row_id}", summary="Full detail for one activity row")
-def activity_detail(row_id: str) -> Dict[str, Any]:
+def activity_detail(row_id: str) -> dict[str, Any]:
     detail = get_detail(row_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="activity row not found")

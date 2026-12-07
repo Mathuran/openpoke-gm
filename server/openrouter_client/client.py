@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import httpx
 
@@ -17,7 +17,7 @@ class OpenRouterError(RuntimeError):
     """Raised when the OpenRouter API returns an error response."""
 
 
-def _headers(*, api_key: Optional[str] = None) -> Dict[str, str]:
+def _headers(*, api_key: str | None = None) -> dict[str, str]:
     settings = get_settings()
     key = (api_key or settings.openrouter_api_key or "").strip()
     if not key:
@@ -46,8 +46,8 @@ def prompt_cache_enabled(model: str) -> bool:
 
 
 def _build_messages(
-    messages: List[Dict[str, Any]], system: Optional[str], cache: bool = False
-) -> List[Dict[str, Any]]:
+    messages: list[dict[str, Any]], system: str | None, cache: bool = False
+) -> list[dict[str, Any]]:
     if not system:
         return messages
     if cache:
@@ -70,7 +70,7 @@ def _handle_response_error(exc: httpx.HTTPStatusError) -> None:
     raise OpenRouterError(f"OpenRouter request failed ({response.status_code}): {detail}") from exc
 
 
-async def _post_chat_completion(url: str, payload: Dict[str, object], api_key: Optional[str]) -> Dict[str, Any]:
+async def _post_chat_completion(url: str, payload: dict[str, object], api_key: str | None) -> dict[str, Any]:
     async with httpx.AsyncClient() as client:
         try:
             response = await client.post(
@@ -95,12 +95,12 @@ async def _post_chat_completion(url: str, payload: Dict[str, object], api_key: O
 async def request_chat_completion(
     *,
     model: str,
-    messages: List[Dict[str, str]],
-    system: Optional[str] = None,
-    api_key: Optional[str] = None,
-    tools: Optional[List[Dict[str, Any]]] = None,
-    base_url: Optional[str] = None,
-) -> Dict[str, Any]:
+    messages: list[dict[str, str]],
+    system: str | None = None,
+    api_key: str | None = None,
+    tools: list[dict[str, Any]] | None = None,
+    base_url: str | None = None,
+) -> dict[str, Any]:
     """Request a chat completion and return the raw JSON payload.
 
     The base URL can be redirected with OPENROUTER_BASE_URL (the benchmarks point it at a stub).
@@ -114,7 +114,7 @@ async def request_chat_completion(
     """
 
     cache = prompt_cache_enabled(model)
-    payload: Dict[str, object] = {
+    payload: dict[str, object] = {
         "model": model,
         "messages": _build_messages(messages, system, cache=cache),
         "stream": False,
@@ -139,4 +139,4 @@ async def request_chat_completion(
     return data
 
 
-__all__ = ["OpenRouterError", "request_chat_completion", "OpenRouterBaseURL"]
+__all__ = ["OpenRouterBaseURL", "OpenRouterError", "request_chat_completion"]

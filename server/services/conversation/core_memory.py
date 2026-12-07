@@ -17,10 +17,11 @@ import os
 import re
 import tempfile
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Callable, Optional
+
 from ...config import data_dir
 from ...logging_config import logger
 
@@ -36,14 +37,14 @@ OPS = ("add", "replace", "remove")
 IDENTITY_CONTRADICTION_P = 0.7
 
 # (anchor, proposed identity) -> P(contradiction), or None when the check can't run.
-IdentityCheck = Callable[[str, str], Optional[float]]
+IdentityCheck = Callable[[str, str], float | None]
 
 
 class MemoryError(ValueError):
     """Rejected memory edit (bad section/op, over cap, text not found)."""
 
 
-def jev_identity_check(anchor: str, proposed: str) -> Optional[float]:
+def jev_identity_check(anchor: str, proposed: str) -> float | None:
     """Ask Jev whether ``proposed`` contradicts ``anchor``. None if Jev is off or fails.
 
     ``update_memory`` is a sync tool called from the async turn loop, so the Jev
@@ -54,7 +55,7 @@ def jev_identity_check(anchor: str, proposed: str) -> Optional[float]:
     if not jev.available():
         return None
 
-    def run() -> Optional[float]:
+    def run() -> float | None:
         question = jev.yes_no(
             state=f"Anchor identity (fixed):\n{anchor}\n\nProposed identity after the edit:\n{proposed}",
             instructions="Does the proposed identity contradict the anchor identity?",
@@ -97,10 +98,10 @@ class CoreMemory:
     def __init__(
         self,
         path: Path,
-        log_path: Optional[Path] = None,
+        log_path: Path | None = None,
         seed_identity: bool = True,
-        identity_check: Optional[IdentityCheck] = jev_identity_check,
-        anchor_path: Optional[Path] = None,
+        identity_check: IdentityCheck | None = jev_identity_check,
+        anchor_path: Path | None = None,
     ):
         self._path = path
         self._log_path = log_path or path.with_suffix(".log")
@@ -188,7 +189,7 @@ class CoreMemory:
                     f"{SECTIONS[section]} would exceed {CAPS[section]} bytes; remove or replace something first"
                 )
             entry = {
-                "at": datetime.now(timezone.utc).isoformat(),
+                "at": datetime.now(UTC).isoformat(),
                 "section": section,
                 "op": op,
                 "text": text,
@@ -211,7 +212,7 @@ class CoreMemory:
             self._log(entry)
             return self._sections[section]
 
-    def _check_identity(self, proposed: str) -> Optional[float]:
+    def _check_identity(self, proposed: str) -> float | None:
         if self._identity_check is None or not self.anchor:
             return None
         try:
@@ -226,7 +227,7 @@ class CoreMemory:
 
 
 _DATA_DIR = data_dir()
-_core_memory: Optional[CoreMemory] = None
+_core_memory: CoreMemory | None = None
 
 
 def get_core_memory() -> CoreMemory:

@@ -16,9 +16,10 @@ Unknown operators are treated as free text (as Gmail does) and reported.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from typing import Callable, List, Optional, Sequence, Set, Union
+from datetime import UTC, datetime, timedelta
+from typing import Union
 
 from dateutil.relativedelta import relativedelta
 
@@ -43,24 +44,24 @@ _LABEL_SCOPE = {
 # ----------------------------------------------------------------------
 @dataclass
 class Term:
-    op: Optional[str]
+    op: str | None
     value: str
     phrase: bool = False
 
 
 @dataclass
 class Not:
-    node: "Node"
+    node: Node
 
 
 @dataclass
 class And:
-    nodes: List["Node"] = field(default_factory=list)
+    nodes: list[Node] = field(default_factory=list)
 
 
 @dataclass
 class Or:
-    nodes: List["Node"] = field(default_factory=list)
+    nodes: list[Node] = field(default_factory=list)
 
 
 Node = Union[Term, Not, And, Or]
@@ -91,8 +92,8 @@ class _Tok:
     value: str
 
 
-def tokenize(query: str) -> List[_Tok]:
-    tokens: List[_Tok] = []
+def tokenize(query: str) -> list[_Tok]:
+    tokens: list[_Tok] = []
     pos = 0
     while pos < len(query):
         match = _TOKEN_RE.match(query, pos)
@@ -113,11 +114,11 @@ def tokenize(query: str) -> List[_Tok]:
 # Parser
 # ----------------------------------------------------------------------
 class _Parser:
-    def __init__(self, tokens: List[_Tok]) -> None:
+    def __init__(self, tokens: list[_Tok]) -> None:
         self.tokens = tokens
         self.pos = 0
 
-    def peek(self) -> Optional[_Tok]:
+    def peek(self) -> _Tok | None:
         return self.tokens[self.pos] if self.pos < len(self.tokens) else None
 
     def take(self) -> _Tok:
@@ -131,7 +132,7 @@ class _Parser:
             self.take()
         return node
 
-    def parse_or(self, default_op: Optional[str], stop: Set[str]) -> Node:
+    def parse_or(self, default_op: str | None, stop: set[str]) -> Node:
         nodes = [self.parse_and(default_op, stop)]
         while (tok := self.peek()) and tok.kind == "word" and tok.value == "OR":
             self.take()
@@ -139,8 +140,8 @@ class _Parser:
         nodes = [n for n in nodes if not _is_empty(n)]
         return nodes[0] if len(nodes) == 1 else Or(nodes)
 
-    def parse_and(self, default_op: Optional[str], stop: Set[str]) -> Node:
-        nodes: List[Node] = []
+    def parse_and(self, default_op: str | None, stop: set[str]) -> Node:
+        nodes: list[Node] = []
         while (tok := self.peek()) is not None:
             if tok.kind in stop or (tok.kind == "word" and tok.value == "OR"):
                 break
@@ -152,7 +153,7 @@ class _Parser:
                 nodes.append(node)
         return nodes[0] if len(nodes) == 1 else And(nodes)
 
-    def parse_unary(self, default_op: Optional[str], stop: Set[str]) -> Optional[Node]:
+    def parse_unary(self, default_op: str | None, stop: set[str]) -> Node | None:
         tok = self.peek()
         if tok is None:
             return None
@@ -171,7 +172,7 @@ class _Parser:
             return Not(inner) if inner is not None else None
         return self.parse_primary(default_op, stop)
 
-    def parse_primary(self, default_op: Optional[str], stop: Set[str]) -> Optional[Node]:
+    def parse_primary(self, default_op: str | None, stop: set[str]) -> Node | None:
         tok = self.take()
         if tok.kind == "lparen":
             return self._paren_group(default_op)
@@ -207,17 +208,17 @@ class _Parser:
         if (nxt := self.peek()) and nxt.kind == kind:
             self.take()
 
-    def _paren_group(self, op: Optional[str]) -> Optional[Node]:
+    def _paren_group(self, op: str | None) -> Node | None:
         """`( a b )`: terms ANDed, applying `op` to each when it is `op:( ... )`."""
 
         node = self.parse_or(op, {"rparen"})
         self._close("rparen")
         return node
 
-    def _brace_group(self, op: Optional[str]) -> Node:
+    def _brace_group(self, op: str | None) -> Node:
         """`{ a b }`: terms ORed, applying `op` to each when it is `op:{ ... }`."""
 
-        nodes: List[Node] = []
+        nodes: list[Node] = []
         while (nxt := self.peek()) and nxt.kind != "rbrace":
             inner = self.parse_unary(op, {"rbrace"})
             if inner is not None:
@@ -230,11 +231,11 @@ def _is_empty(node: Node) -> bool:
     return isinstance(node, (And, Or)) and not node.nodes
 
 
-def parse_query(query: Optional[str]) -> Node:
+def parse_query(query: str | None) -> Node:
     return _Parser(tokenize(query or "")).parse()
 
 
-def unknown_operators(query: Optional[str]) -> List[str]:
+def unknown_operators(query: str | None) -> list[str]:
     """Operators in the query that Gmail would treat as plain text."""
 
     found = []
@@ -308,7 +309,7 @@ def _full_text(message: Message) -> str:
     )
 
 
-def _label_id_for(name: str, mailbox: Mailbox) -> Optional[str]:
+def _label_id_for(name: str, mailbox: Mailbox) -> str | None:
     lowered = name.lower()
     if lowered in _LABEL_SCOPE:
         return _LABEL_SCOPE[lowered]
@@ -323,21 +324,21 @@ def _label_id_for(name: str, mailbox: Mailbox) -> Optional[str]:
     return None
 
 
-def _parse_date(value: str) -> Optional[datetime]:
+def _parse_date(value: str) -> datetime | None:
     value = value.strip()
     if re.fullmatch(r"\d{9,}", value):
-        return datetime.fromtimestamp(int(value), tz=timezone.utc)
+        return datetime.fromtimestamp(int(value), tz=UTC)
     match = re.fullmatch(r"(\d{4})[/-](\d{1,2})[/-](\d{1,2})", value)
     if match:
         year, month, day = (int(g) for g in match.groups())
         try:
-            return datetime(year, month, day, tzinfo=timezone.utc)
+            return datetime(year, month, day, tzinfo=UTC)
         except ValueError:
             return None
     return None
 
 
-def _parse_relative(value: str) -> Optional[Callable[[datetime], datetime]]:
+def _parse_relative(value: str) -> Callable[[datetime], datetime] | None:
     """Gmail's older_than/newer_than units: d (days), m (MONTHS), y (years). 'h' is accepted too."""
 
     match = re.fullmatch(r"(\d+)([dmyh])", value.strip().lower())
@@ -353,7 +354,7 @@ def _parse_relative(value: str) -> Optional[Callable[[datetime], datetime]]:
     return lambda now: now - relativedelta(years=amount)
 
 
-def _parse_size(value: str) -> Optional[int]:
+def _parse_size(value: str) -> int | None:
     match = re.fullmatch(r"(\d+)([kKmM]?)", value.strip())
     if not match:
         return None
@@ -438,12 +439,12 @@ def _match_term(term: Term, message: Message, ctx: EvalContext) -> bool:
 
 def search(
     mailbox: Mailbox,
-    query: Optional[str],
+    query: str | None,
     *,
     now: datetime,
-    label_ids: Optional[Sequence[str]] = None,
+    label_ids: Sequence[str] | None = None,
     include_spam_trash: bool = False,
-) -> List[Message]:
+) -> list[Message]:
     """Return matching messages, newest first (Gmail's messages.list order)."""
 
     node = parse_query(query)
@@ -462,9 +463,9 @@ def search(
 
 
 __all__ = [
+    "KNOWN_OPS",
     "And",
     "EvalContext",
-    "KNOWN_OPS",
     "Not",
     "Or",
     "QueryError",

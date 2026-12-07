@@ -34,7 +34,6 @@ import random
 import sys
 import tempfile
 import time
-from pathlib import Path
 from unittest import mock
 
 LLM_LATENCY = 0.3

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import List
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -11,13 +10,13 @@ from server.agents.execution_agent.tasks.search_email import tool as search_tool
 from server.agents.execution_agent.tools import gmail as gmail_tools
 from server.services.gmail import importance_watcher
 from server.services.gmail.client import get_active_gmail_user_id
-from server.services.mocked_gmail import MockGmail
 from server.services.gmail.seen_store import GmailSeenStore
+from server.services.mocked_gmail import MockGmail
 
 
 class _NullJournal:
     def __init__(self) -> None:
-        self.actions: List[str] = []
+        self.actions: list[str] = []
 
     def record_action(self, agent_name: str, description: str) -> None:
         self.actions.append(description)
@@ -114,12 +113,12 @@ async def test_email_search_parses_every_mime_shape(mock_gmail: MockGmail, alice
 
 
 async def test_watcher_surfaces_only_new_important_mail(mock_gmail: MockGmail, clock, tmp_path, monkeypatch) -> None:
-    clock.set(datetime.now(timezone.utc))  # the watcher reads the real clock
+    clock.set(datetime.now(UTC))  # the watcher reads the real clock
     mock_gmail.deliver(frm="old@ext.test", subject="Already here", text="before the watcher started")
     mock_gmail.deliver(frm="ancient@ext.test", subject="URGENT but old", text="x", at="-30m")
 
-    classified: List[str] = []
-    surfaced: List[str] = []
+    classified: list[str] = []
+    surfaced: list[str] = []
 
     async def fake_classifier(email):
         classified.append(email.subject)
@@ -142,7 +141,7 @@ async def test_watcher_surfaces_only_new_important_mail(mock_gmail: MockGmail, c
 
     # New mail arrives after the previous poll. Timestamps have 1s resolution (as in Gmail),
     # so arrivals in the same second as a poll would count as "aged".
-    clock.set(datetime.now(timezone.utc) + timedelta(seconds=2))
+    clock.set(datetime.now(UTC) + timedelta(seconds=2))
     mock_gmail.deliver(frm="ops@corp.test", subject="URGENT: prod is down", text="pager")
     mock_gmail.deliver(frm="news@weekly.test", subject="Weekly digest", text="links", category="promotions")
     await watcher._poll_once()

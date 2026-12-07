@@ -7,10 +7,10 @@ from .roster import AgentRoster, get_agent_roster
 __all__ = [
     "AgentDirectory",
     "AgentRecord",
-    "get_agent_directory",
-    "split_aliases",
-    "ExecutionAgentLogStore",
-    "get_execution_agent_logs",
     "AgentRoster",
+    "ExecutionAgentLogStore",
+    "get_agent_directory",
     "get_agent_roster",
+    "get_execution_agent_logs",
+    "split_aliases",
 ]

@@ -15,16 +15,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import dataclasses
-import subprocess
 import json
 import logging
 import os
+import subprocess
 import sys
 import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from benchmarks.harness import configure_env
 
@@ -37,7 +37,7 @@ CALIBRATION_CANDIDATES = [CHEAP_MODEL, "openai/gpt-6-luna", "deepseek/deepseek-v
 ROLES = ["interaction_agent_model", "execution_agent_model", "execution_agent_search_model", "summarizer_model", "email_classifier_model"]
 
 
-def parse_args(argv: List[str]) -> argparse.Namespace:
+def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", nargs="?", choices=["run", "calibrate", "plan", "combine", "credits"], default="run")
     p.add_argument("--profile", choices=["stub", "cheap", "prod"], help="default: stub (cheap for calibrate)")
@@ -71,7 +71,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def repeats(args: argparse.Namespace) -> Dict[str, int]:
+def repeats(args: argparse.Namespace) -> dict[str, int]:
     """Per-suite repetitions: defaults, overridden by `--repeat 2` (all suites) or `--repeat workload=3,injection=1`."""
 
     out = dict(DEFAULT_REPEAT)
@@ -84,7 +84,7 @@ def repeats(args: argparse.Namespace) -> Dict[str, int]:
     return out
 
 
-def apply_models(settings: Any, model: Optional[str]) -> Dict[str, str]:
+def apply_models(settings: Any, model: str | None) -> dict[str, str]:
     if model:
         for role in ROLES:
             setattr(settings, role, model)
@@ -99,8 +99,8 @@ async def execute(args: argparse.Namespace) -> int:
         stub = StubServer(latency=args.stub_latency)
         stub.__enter__()
         os.environ["OPENROUTER_BASE_URL"] = stub.base_url
-    from server.config import PROD_MODEL, get_settings  # noqa: E402  (after configure_env)
-    from server.openrouter_client.metering import BudgetExceeded  # noqa: E402
+    from server.config import PROD_MODEL, get_settings
+    from server.openrouter_client.metering import BudgetExceeded
 
     settings = get_settings()
     if args.profile == "stub":
@@ -138,8 +138,8 @@ async def execute(args: argparse.Namespace) -> int:
                 return await calibrate(bench, cfg, settings, args)
             model = args.model or (CHEAP_MODEL if args.profile == "cheap" else None)
             models = apply_models(settings, model)
-            results: Dict[str, Any] = {}
-            stopped: List[str] = []
+            results: dict[str, Any] = {}
+            stopped: list[str] = []
             started = datetime.now().isoformat(timespec="seconds")
             suites = [s.strip() for s in args.suite.split(",") if s.strip()]
             for name in suites:
@@ -202,7 +202,7 @@ async def calibrate(bench: Any, cfg: Any, settings: Any, args: argparse.Namespac
     return 0
 
 
-def pin_openpoke() -> Dict[str, Any]:
+def pin_openpoke() -> dict[str, Any]:
     """Which OpenPoke was measured: commit, and what changed under server/ since before the benchmark hooks (should be hooks only)."""
 
     def git(*cmd: str) -> str:
@@ -214,10 +214,10 @@ def pin_openpoke() -> Dict[str, Any]:
     return {"git_sha": git("rev-parse", "--short", "HEAD"), "server_diff_vs_pre_benchmark": git("diff", "--stat", BASELINE_COMMIT, "--", "server/").splitlines()[-1:] or ["unknown"]}
 
 
-def merge_results(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
+def merge_results(parts: list[dict[str, Any]]) -> dict[str, Any]:
     """Concatenate shard results: lists extend, dicts update; spend adds up."""
 
-    merged: Dict[str, Any] = {}
+    merged: dict[str, Any] = {}
     for part in parts:
         for key, value in part.items():
             if key == "meta":
@@ -353,7 +353,7 @@ def plan(args: argparse.Namespace) -> int:
     return 0
 
 
-def _env_file_value(name: str, path: Optional[Path] = None) -> Optional[str]:
+def _env_file_value(name: str, path: Path | None = None) -> str | None:
     """``name`` from the repo's .env, read the way server/config.py reads it (without touching os.environ).
 
     The server loads .env on import, but `credits` runs before any server import, so
@@ -370,7 +370,7 @@ def _env_file_value(name: str, path: Optional[Path] = None) -> Optional[str]:
     return None
 
 
-def credits() -> Optional[float]:
+def credits() -> float | None:
     """OpenRouter balance in USD (total bought minus used), or None if it can't be read. Free call, no LLM."""
 
     import urllib.request
@@ -391,9 +391,9 @@ def combine(args: argparse.Namespace) -> int:
 
     Each part is `results.json:suite,suite`; a suite may be limited to scripts/tasks with `suite/id1+id2` (kept) or `suite/-id` (dropped)."""
 
-    chosen: Dict[str, Any] = {}
-    repeat: Dict[str, int] = {}
-    parts: List[Dict[str, Any]] = []
+    chosen: dict[str, Any] = {}
+    repeat: dict[str, int] = {}
+    parts: list[dict[str, Any]] = []
     for spec in args.parts:
         path, _, names = spec.partition(":")
         data = json.loads(Path(path).read_text())
@@ -431,7 +431,7 @@ def combine(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
     if args.profile == "stub":  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait

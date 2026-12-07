@@ -8,8 +8,9 @@ OpenPoke only touches two parts of the SDK:
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
 
 from .models import Connection
 from .simulator import TOOLKIT_SLUG, MockGmail
@@ -24,11 +25,11 @@ class FakeConnectedAccount:
     id: str
     user_id: str
     status: str
-    auth_config_id: Optional[str]
-    toolkit: Dict[str, str] = field(default_factory=lambda: {"slug": TOOLKIT_SLUG})
+    auth_config_id: str | None
+    toolkit: dict[str, str] = field(default_factory=lambda: {"slug": TOOLKIT_SLUG})
 
     @classmethod
-    def from_connection(cls, connection: Connection) -> "FakeConnectedAccount":
+    def from_connection(cls, connection: Connection) -> FakeConnectedAccount:
         return cls(
             id=connection.id,
             user_id=connection.user_id,
@@ -36,7 +37,7 @@ class FakeConnectedAccount:
             auth_config_id=connection.auth_config_id,
         )
 
-    def model_dump(self) -> Dict[str, Any]:
+    def model_dump(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "user_id": self.user_id,
@@ -55,15 +56,15 @@ class FakeConnectionRequest:
 
 @dataclass
 class FakeListResult:
-    data: List[FakeConnectedAccount]
-    items: List[FakeConnectedAccount]
+    data: list[FakeConnectedAccount]
+    items: list[FakeConnectedAccount]
 
 
 class FakeConnectedAccounts:
     def __init__(self, mock: MockGmail) -> None:
         self._mock = mock
 
-    def link(self, user_id: str, auth_config_id: Optional[str] = None, **_: Any) -> FakeConnectionRequest:
+    def link(self, user_id: str, auth_config_id: str | None = None, **_: Any) -> FakeConnectionRequest:
         connection = self._mock.link(user_id, auth_config_id)
         return FakeConnectionRequest(
             id=connection.id,
@@ -79,7 +80,7 @@ class FakeConnectedAccounts:
             raise FakeComposioNotFound(f"Connected account {nanoid} not found")
         return FakeConnectedAccount.from_connection(connection)
 
-    def wait_for_connection(self, id: str, timeout: Optional[float] = None, **_: Any) -> FakeConnectedAccount:  # noqa: A002
+    def wait_for_connection(self, id: str, timeout: float | None = None, **_: Any) -> FakeConnectedAccount:  # noqa: A002
         deadline = time.monotonic() + (timeout or 0)
         while True:
             account = self.get(id)
@@ -91,9 +92,9 @@ class FakeConnectedAccounts:
 
     def list(
         self,
-        user_ids: Optional[Sequence[str]] = None,
-        toolkit_slugs: Optional[Sequence[str]] = None,
-        statuses: Optional[Sequence[str]] = None,
+        user_ids: Sequence[str] | None = None,
+        toolkit_slugs: Sequence[str] | None = None,
+        statuses: Sequence[str] | None = None,
         **_: Any,
     ) -> FakeListResult:
         if toolkit_slugs and TOOLKIT_SLUG not in {s.lower() for s in toolkit_slugs}:
@@ -101,7 +102,7 @@ class FakeConnectedAccounts:
         accounts = [FakeConnectedAccount.from_connection(c) for c in self._mock.connections(user_ids, statuses)]
         return FakeListResult(data=accounts, items=accounts)
 
-    def delete(self, nanoid: str, **_: Any) -> Dict[str, Any]:
+    def delete(self, nanoid: str, **_: Any) -> dict[str, Any]:
         if not self._mock.disconnect(nanoid):
             raise FakeComposioNotFound(f"Connected account {nanoid} not found")
         return {"success": True}
@@ -111,7 +112,7 @@ class FakeTools:
     def __init__(self, mock: MockGmail) -> None:
         self._mock = mock
 
-    def execute(self, slug: str, *, user_id: str, arguments: Optional[Dict[str, Any]] = None, **_: Any) -> Dict[str, Any]:
+    def execute(self, slug: str, *, user_id: str, arguments: dict[str, Any] | None = None, **_: Any) -> dict[str, Any]:
         return self._mock.execute(slug, user_id, arguments or {})
 
 

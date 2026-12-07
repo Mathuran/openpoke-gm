@@ -87,7 +87,7 @@ async def test_handle_events_renders_grouped_blocks(runtime, monkeypatch):
     runtime._make_llm_call = fake_llm
     import server.services.conversation.inbox as inbox_mod
 
-    monkeypatch.setattr(inbox_mod, "drain_user_events", lambda: [])
+    monkeypatch.setattr(inbox_mod, "drain_user_events", list)
     events = [
         InboundEvent(kind="agent", text="[SUCCESS] A: sent"),
         InboundEvent(kind="trigger", text="[SUCCESS] B: reminded"),
@@ -109,13 +109,13 @@ async def test_handle_events_renders_grouped_blocks(runtime, monkeypatch):
 
 
 # ---- async Jev working set --------------------------------------------------
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from server.agents.interaction_agent import agent as agent_mod
 from server.services.execution import ranker
 from server.services.execution.directory import AgentRecord
 
-NOW = datetime(2026, 12, 4, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 4, tzinfo=UTC)
 
 
 def _rec(name, desc):
@@ -172,7 +172,7 @@ async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkey
     monkeypatch.setattr(ranker.jev, "available", lambda: False)
     import server.services.conversation.inbox as inbox_mod
 
-    monkeypatch.setattr(inbox_mod, "drain_user_events", lambda: [])
+    monkeypatch.setattr(inbox_mod, "drain_user_events", list)
     captured = {}
 
     async def fake_llm(system_prompt, messages):

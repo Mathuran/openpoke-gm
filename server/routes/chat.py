@@ -37,7 +37,7 @@ async def chat_typing() -> None:
 
 @router.delete("/history", response_model=ChatHistoryClearResponse)
 def clear_history() -> ChatHistoryClearResponse:
-    from ..services import get_execution_agent_logs, get_agent_roster
+    from ..services import get_agent_roster, get_execution_agent_logs
 
     # Clear conversation log
     log = get_conversation_log()

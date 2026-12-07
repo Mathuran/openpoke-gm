@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
-from .processing import ProcessedEmail
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import OpenRouterError, request_chat_completion
+from .processing import ProcessedEmail
 
 
 class Importance(str):
@@ -20,14 +20,14 @@ class Importance(str):
 
     urgent: bool = True
 
-    def __new__(cls, summary: str, urgent: bool = True) -> "Importance":
+    def __new__(cls, summary: str, urgent: bool = True) -> Importance:
         obj = super().__new__(cls, summary)
         obj.urgent = urgent
         return obj
 
 
 _TOOL_NAME = "mark_email_importance"
-_TOOL_SCHEMA: Dict[str, Any] = {
+_TOOL_SCHEMA: dict[str, Any] = {
     "type": "function",
     "function": {
         "name": _TOOL_NAME,
@@ -104,7 +104,7 @@ def _format_email_payload(email: ProcessedEmail) -> str:
     )
 
 
-async def classify_email_importance(email: ProcessedEmail) -> Optional[Importance]:
+async def classify_email_importance(email: ProcessedEmail) -> Importance | None:
     """Return the summary (an ``Importance`` str with ``.urgent``) when the email
     should be surfaced; otherwise None. One LLM call decides both."""
 
@@ -133,7 +133,7 @@ async def classify_email_importance(email: ProcessedEmail) -> Optional[Importanc
             extra={"message_id": email.id, "error": str(exc)},
         )
         return None
-    except Exception as exc:  # pragma: no cover - defensive
+    except Exception:  # pragma: no cover - defensive
         logger.exception(
             "Unexpected error during importance classification",
             extra={"message_id": email.id},
@@ -182,7 +182,7 @@ async def classify_email_importance(email: ProcessedEmail) -> Optional[Importanc
     return None
 
 
-def _coerce_arguments(raw: Any) -> Optional[Dict[str, Any]]:
+def _coerce_arguments(raw: Any) -> dict[str, Any] | None:
     if raw is None:
         return {}
     if isinstance(raw, dict):

@@ -11,13 +11,13 @@ import json
 import re
 import sqlite3
 import threading
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Iterable, Optional
 
-from ...logging_config import logger
 from ...config import data_dir
+from ...logging_config import logger
 
 DESCRIPTION_CHARS = 240
 SUMMARY_CHARS = 200
@@ -29,7 +29,7 @@ _SUBJECT_RE = re.compile(r"subject[\"']?\s*[:=]\s*[\"']?([^\"'\n]{3,80})", re.IG
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -124,7 +124,7 @@ class AgentRecord:
 class AgentDirectory:
     """In-memory index with SQLite write-through."""
 
-    def __init__(self, db_path: Optional[Path], roster_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None, roster_path: Path | None = None):
         self._db_path = db_path
         self._lock = threading.RLock()
         self._records: dict[str, AgentRecord] = {}
@@ -220,7 +220,7 @@ class AgentDirectory:
             pass
 
     # --- API ---------------------------------------------------------
-    def get(self, name: str) -> Optional[AgentRecord]:
+    def get(self, name: str) -> AgentRecord | None:
         return self._records.get(name)
 
     def all(self, include_archived: bool = True) -> list[AgentRecord]:
@@ -231,7 +231,7 @@ class AgentDirectory:
     def names(self) -> list[str]:
         return [r.name for r in self.all(include_archived=False)]
 
-    def touch_request(self, name: str, instructions: str, now: Optional[datetime] = None) -> AgentRecord:
+    def touch_request(self, name: str, instructions: str, now: datetime | None = None) -> AgentRecord:
         """Create or revive the card and mark it used."""
         now = now or _utcnow()
         with self._lock:
@@ -252,7 +252,7 @@ class AgentDirectory:
         self,
         name: str,
         response: str,
-        tool_args: Optional[list[str]] = None,
+        tool_args: list[str] | None = None,
         grounding: Iterable[str] = (),
     ) -> None:
         """Update summary, aliases and entities from an execution result.
@@ -278,7 +278,7 @@ class AgentDirectory:
             rec.entities = extract_entities([" ".join(rec.entities), clean, *(tool_args or [])])
             self._write(rec)
 
-    def archive_idle(self, now: datetime, idle_days: int = 14, keep: Optional[set[str]] = None) -> list[str]:
+    def archive_idle(self, now: datetime, idle_days: int = 14, keep: set[str] | None = None) -> list[str]:
         keep = keep or set()
         cutoff = now - timedelta(days=idle_days)
         archived: list[str] = []
@@ -299,7 +299,7 @@ class AgentDirectory:
 
 
 _DATA_DIR = data_dir()
-_directory: Optional[AgentDirectory] = None
+_directory: AgentDirectory | None = None
 
 
 def get_agent_directory() -> AgentDirectory:

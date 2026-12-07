@@ -6,13 +6,11 @@ import threading
 from datetime import datetime
 from html import escape, unescape
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 from ....config import data_dir
 from ....logging_config import logger
 from ....utils.timezones import now_in_user_timezone
 from .state import LogEntry, SummaryState
-
 
 _DATA_DIR = data_dir()
 _WORKING_MEMORY_LOG_PATH = _DATA_DIR / "conversation" / "poke_working_memory.log"
@@ -28,7 +26,7 @@ def _decode_payload(payload: str) -> str:
     return unescape(payload).replace("\\n", "\n")
 
 
-def _format_line(tag: str, payload: str, timestamp: Optional[str] = None) -> str:
+def _format_line(tag: str, payload: str, timestamp: str | None = None) -> str:
     encoded = _encode_payload(payload)
     if timestamp:
         return f"<{tag} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
@@ -81,7 +79,7 @@ class WorkingMemoryLog:
             )
             raise
 
-    def append_entry(self, tag: str, payload: str, timestamp: Optional[str] = None) -> None:
+    def append_entry(self, tag: str, payload: str, timestamp: str | None = None) -> None:
         sanitized_timestamp = timestamp or _current_timestamp()
         line = _format_line(tag, str(payload), sanitized_timestamp)
         with self._lock:
@@ -110,8 +108,8 @@ class WorkingMemoryLog:
 
         summary_text = ""
         last_index = -1
-        updated_at: Optional[datetime] = None
-        entries: List[LogEntry] = []
+        updated_at: datetime | None = None
+        entries: list[LogEntry] = []
 
         for raw_line in lines:
             parsed = self._parse_line(raw_line)
@@ -179,9 +177,9 @@ class WorkingMemoryLog:
                     except Exception:  # pragma: no cover - defensive cleanup
                         pass
 
-    def render_transcript(self, state: Optional[SummaryState] = None) -> str:
+    def render_transcript(self, state: SummaryState | None = None) -> str:
         snapshot = state or self.load_summary_state()
-        parts: List[str] = []
+        parts: list[str] = []
 
         summary_text = (snapshot.summary_text or "").strip()
         if summary_text:
@@ -213,7 +211,7 @@ class WorkingMemoryLog:
                 self._ensure_directory()
                 self._initialize_file_locked()
 
-    def _parse_line(self, line: str) -> Optional[Tuple[str, Optional[str], str]]:
+    def _parse_line(self, line: str) -> tuple[str, str | None, str] | None:
         stripped = line.strip()
         if not stripped.startswith("<") or "</" not in stripped:
             return None
@@ -241,7 +239,7 @@ class WorkingMemoryLog:
         return tag, timestamp, _decode_payload(payload)
 
 
-_working_memory_log: Optional[WorkingMemoryLog] = None
+_working_memory_log: WorkingMemoryLog | None = None
 _factory_lock = threading.Lock()
 
 

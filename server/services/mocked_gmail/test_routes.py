@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -22,21 +22,21 @@ def api(mock_gmail: MockGmail) -> TestClient:
     return TestClient(app)
 
 
-def _ok(response) -> Dict[str, Any]:
+def _ok(response) -> dict[str, Any]:
     assert response.status_code == 200, response.text
     return response.json()
 
 
-def _folders(api: TestClient, mailbox: str = "") -> Dict[str, Dict[str, Any]]:
+def _folders(api: TestClient, mailbox: str = "") -> dict[str, dict[str, Any]]:
     params = {"mailbox": mailbox} if mailbox else {}
     return {f["id"]: f for f in _ok(api.get(f"{BASE}/folders", params=params))["folders"]}
 
 
-def _inbox(api: TestClient, folder: str = "INBOX", **params) -> Dict[str, Any]:
+def _inbox(api: TestClient, folder: str = "INBOX", **params) -> dict[str, Any]:
     return _ok(api.get(f"{BASE}/threads", params={"folder": folder, **params}))
 
 
-def _alice_writes(api: TestClient, subject: str = "Budget review", body: str = "Can we meet Friday?") -> Dict[str, Any]:
+def _alice_writes(api: TestClient, subject: str = "Budget review", body: str = "Can we meet Friday?") -> dict[str, Any]:
     return _ok(api.post(f"{BASE}/compose", json={"from": ALICE, "subject": subject, "body": body}))
 
 

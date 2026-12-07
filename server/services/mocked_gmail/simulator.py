@@ -8,11 +8,12 @@ import mimetypes
 import threading
 import time
 import uuid
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from email.utils import parseaddr
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
+from typing import Any, Union
 
 from ...logging_config import logger
 from ...utils.turn_context import current_turn
@@ -46,17 +47,17 @@ class AuditEntry:
     at: datetime
     slug: str
     user_id: str
-    arguments: Dict[str, Any]
+    arguments: dict[str, Any]
     successful: bool
-    error: Optional[str] = None
-    warnings: List[str] = field(default_factory=list)
+    error: str | None = None
+    warnings: list[str] = field(default_factory=list)
     data: Any = None
     id: str = field(default_factory=lambda: "gm_" + uuid.uuid4().hex[:16])
     wall: float = field(default_factory=time.time)
-    turn: Optional[str] = field(default_factory=current_turn)
+    turn: str | None = field(default_factory=current_turn)
 
     def to_record(self) -> AuditRecord:
-        preview: Optional[str] = None
+        preview: str | None = None
         if self.data is not None:
             try:
                 preview = json.dumps(self.data, default=str)
@@ -79,7 +80,7 @@ class AuditEntry:
         )
 
     @classmethod
-    def from_record(cls, record: AuditRecord) -> "AuditEntry":
+    def from_record(cls, record: AuditRecord) -> AuditEntry:
         """A persisted call, after a restart (only a preview of its result survives)."""
 
         return cls(
@@ -97,7 +98,7 @@ class AuditEntry:
         )
 
 
-AttachmentSpec = Union[Attachment, Dict[str, Any], tuple]
+AttachmentSpec = Union[Attachment, dict[str, Any], tuple]
 When = Union[None, datetime, DurationLike]
 
 
@@ -109,8 +110,8 @@ class MockGmail:
         *,
         user_email: str = "me@openpoke.test",
         user_name: str = "OpenPoke Tester",
-        clock: Optional[Clock] = None,
-        state_path: Optional[Path] = None,
+        clock: Clock | None = None,
+        state_path: Path | None = None,
         strict: bool = False,
         auto_connect: bool = True,
         public_url: str = "http://localhost:8001",
@@ -122,7 +123,7 @@ class MockGmail:
         self.user = self.store.ensure_mailbox(user_email, user_name).email
         # Every tool call this process made, plus the persisted ones from before
         # a restart. The store keeps the last AUDIT_CAP of them on disk.
-        self.audit: List[AuditEntry] = [AuditEntry.from_record(r) for r in self.store.state.audit]
+        self.audit: list[AuditEntry] = [AuditEntry.from_record(r) for r in self.store.state.audit]
         self._audit_lock = threading.Lock()
 
     # ------------------------------------------------------------------
@@ -132,7 +133,7 @@ class MockGmail:
     def clock(self) -> Clock:
         return self.store.clock
 
-    def mailbox(self, email: Optional[str] = None) -> Mailbox:
+    def mailbox(self, email: str | None = None) -> Mailbox:
         return self.store.require_mailbox(email or self.user)
 
     def reset(self, *, keep_connections: bool = True) -> None:
@@ -155,7 +156,7 @@ class MockGmail:
         with self.store.mutate() as state:
             state.audit.clear()
 
-    def audit_records(self) -> List[AuditRecord]:
+    def audit_records(self) -> list[AuditRecord]:
         """The persisted audit (last AUDIT_CAP calls), oldest first."""
 
         with self.store.lock:
@@ -176,7 +177,7 @@ class MockGmail:
     # ------------------------------------------------------------------
     # Connections (Composio connected accounts)
     # ------------------------------------------------------------------
-    def link(self, user_id: str, auth_config_id: Optional[str] = None) -> Connection:
+    def link(self, user_id: str, auth_config_id: str | None = None) -> Connection:
         with self.store.mutate() as state:
             if user_id in state.disconnected_user_ids:
                 state.disconnected_user_ids.remove(user_id)
@@ -202,10 +203,10 @@ class MockGmail:
             connection.status = "ACTIVE"
             return connection
 
-    def connection(self, connection_id: str) -> Optional[Connection]:
+    def connection(self, connection_id: str) -> Connection | None:
         return self.store.state.connections.get(connection_id)
 
-    def connections(self, user_ids: Optional[Sequence[str]] = None, statuses: Optional[Sequence[str]] = None) -> List[Connection]:
+    def connections(self, user_ids: Sequence[str] | None = None, statuses: Sequence[str] | None = None) -> list[Connection]:
         if self.auto_connect:
             for user_id in user_ids or []:
                 self._auto_connection(user_id)
@@ -226,7 +227,7 @@ class MockGmail:
                 state.disconnected_user_ids.append(connection.user_id)
             return True
 
-    def _auto_connection(self, user_id: str) -> Optional[Connection]:
+    def _auto_connection(self, user_id: str) -> Connection | None:
         state = self.store.state
         for connection in state.connections.values():
             if connection.user_id == user_id and connection.status == "ACTIVE":
@@ -246,7 +247,7 @@ class MockGmail:
     # ------------------------------------------------------------------
     # Tool execution (what FakeComposio.tools.execute calls)
     # ------------------------------------------------------------------
-    def execute(self, slug: str, user_id: str, arguments: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def execute(self, slug: str, user_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         arguments = dict(arguments or {})
         box = self.mailbox_for_user(user_id)  # raises like the SDK when not connected
         entry = AuditEntry(at=self.clock.now(), slug=slug, user_id=user_id, arguments=arguments, successful=False)
@@ -279,20 +280,20 @@ class MockGmail:
         self._persist_audit(entry)
         return envelope
 
-    def calls(self, slug: Optional[str] = None) -> List[AuditEntry]:
+    def calls(self, slug: str | None = None) -> list[AuditEntry]:
         with self._audit_lock:
             return [e for e in self.audit if slug is None or e.slug == slug]
 
     # ------------------------------------------------------------------
     # Simulating the outside world
     # ------------------------------------------------------------------
-    def persona(self, address: str, *, signature: Optional[str] = None) -> str:
+    def persona(self, address: str, *, signature: str | None = None) -> str:
         """Create (or update) a simulated person with their own mailbox. Returns their address."""
 
         name, addr = parseaddr(address)
         return self.store.ensure_mailbox(addr, name or None, signature).email
 
-    def add_contact(self, address: str, *, phone: Optional[str] = None, organization: Optional[str] = None, owner: Optional[str] = None) -> None:
+    def add_contact(self, address: str, *, phone: str | None = None, organization: str | None = None, owner: str | None = None) -> None:
         box = self.mailbox(owner)
         with self.store.mutate():
             contact = contact_from(address, phone=phone, organization=organization, resource_id=self.store._next_counter())
@@ -312,7 +313,7 @@ class MockGmail:
             return box.from_header
         return address
 
-    def _attachments(self, specs: Optional[Iterable[AttachmentSpec]]) -> List[Attachment]:
+    def _attachments(self, specs: Iterable[AttachmentSpec] | None) -> list[Attachment]:
         result = []
         for spec in specs or []:
             if isinstance(spec, Attachment):
@@ -341,24 +342,24 @@ class MockGmail:
         *,
         frm: str,
         subject: str,
-        text: Optional[str] = None,
-        html: Optional[str] = None,
-        to: Optional[Sequence[str]] = None,
+        text: str | None = None,
+        html: str | None = None,
+        to: Sequence[str] | None = None,
         cc: Sequence[str] = (),
         bcc: Sequence[str] = (),
-        attachments: Optional[Iterable[AttachmentSpec]] = None,
+        attachments: Iterable[AttachmentSpec] | None = None,
         category: str = "primary",
         labels: Sequence[str] = (),
         unread: bool = True,
         spam: bool = False,
         at: When = None,
-        headers: Optional[Dict[str, str]] = None,
-        in_reply_to: Optional[Message] = None,
+        headers: dict[str, str] | None = None,
+        in_reply_to: Message | None = None,
     ) -> Message:
         """Mail arrives from `frm` (a persona or any outside address). Returns the user's copy."""
 
         recipients = list(to) if to else [self.mailbox().from_header]
-        references: List[str] = []
+        references: list[str] = []
         if in_reply_to is not None:
             references = [*in_reply_to.references, in_reply_to.rfc822_id]
         mail = OutgoingMail(
@@ -385,7 +386,7 @@ class MockGmail:
         unread: bool = True,
         spam: bool = False,
         at: When = None,
-        thread_hint: Optional[str] = None,
+        thread_hint: str | None = None,
     ) -> Message:
         system = [l.upper() for l in labels if l.upper() in self.mailbox().labels]
         user_labels = [l for l in labels if l.upper() not in self.mailbox().labels]
@@ -414,7 +415,7 @@ class MockGmail:
                 return email
         raise KeyError(message.id)
 
-    def _find(self, message_or_id: Union[Message, str], owner: Optional[str] = None) -> Message:
+    def _find(self, message_or_id: Message | str, owner: str | None = None) -> Message:
         message_id = message_or_id.id if isinstance(message_or_id, Message) else message_or_id
         box = self.mailbox(owner)
         message = box.messages.get(message_id)
@@ -429,11 +430,11 @@ class MockGmail:
         self,
         *,
         as_: str,
-        to_message: Union[Message, str],
-        text: Optional[str] = None,
-        html: Optional[str] = None,
+        to_message: Message | str,
+        text: str | None = None,
+        html: str | None = None,
         reply_all: bool = False,
-        attachments: Optional[Iterable[AttachmentSpec]] = None,
+        attachments: Iterable[AttachmentSpec] | None = None,
         at: When = None,
     ) -> Message:
         """A persona replies to a message (or the latest message of a thread) in the user's mailbox."""
@@ -467,9 +468,9 @@ class MockGmail:
         self,
         *,
         as_: str,
-        message: Union[Message, str],
-        to: Optional[Sequence[str]] = None,
-        note: Optional[str] = None,
+        message: Message | str,
+        to: Sequence[str] | None = None,
+        note: str | None = None,
         at: When = None,
     ) -> Message:
         """A persona forwards a message (from the user's mailbox) to the user, or to `to`."""
@@ -487,24 +488,24 @@ class MockGmail:
 
     def mark(
         self,
-        message: Union[Message, str],
+        message: Message | str,
         *,
-        read: Optional[bool] = None,
-        starred: Optional[bool] = None,
-        important: Optional[bool] = None,
-        archived: Optional[bool] = None,
-        spam: Optional[bool] = None,
-        trash: Optional[bool] = None,
+        read: bool | None = None,
+        starred: bool | None = None,
+        important: bool | None = None,
+        archived: bool | None = None,
+        spam: bool | None = None,
+        trash: bool | None = None,
         add_labels: Sequence[str] = (),
         remove_labels: Sequence[str] = (),
-        owner: Optional[str] = None,
+        owner: str | None = None,
     ) -> Message:
         """Act on a message as its owner would in the Gmail UI."""
 
         box = self.mailbox(owner)
         target = self._find(message, owner)
-        add: List[str] = []
-        remove: List[str] = []
+        add: list[str] = []
+        remove: list[str] = []
         if read is not None:
             (remove if read else add).append("UNREAD")
         if starred is not None:
@@ -531,18 +532,18 @@ class MockGmail:
     # ------------------------------------------------------------------
     # Inspection
     # ------------------------------------------------------------------
-    def messages(self, query: Optional[str] = None, *, owner: Optional[str] = None, include_spam_trash: bool = True) -> List[Message]:
+    def messages(self, query: str | None = None, *, owner: str | None = None, include_spam_trash: bool = True) -> list[Message]:
         return search(self.mailbox(owner), query, now=self.clock.now(), include_spam_trash=include_spam_trash)
 
-    def thread(self, thread_id: str, *, owner: Optional[str] = None) -> List[Message]:
+    def thread(self, thread_id: str, *, owner: str | None = None) -> list[Message]:
         return self.mailbox(owner).thread_messages(thread_id)
 
-    def drafts(self, *, owner: Optional[str] = None) -> List[Message]:
+    def drafts(self, *, owner: str | None = None) -> list[Message]:
         box = self.mailbox(owner)
         return [box.messages[d.message_id] for d in box.drafts.values()]
 
     @property
-    def wire(self) -> List[WireRecord]:
+    def wire(self) -> list[WireRecord]:
         return list(self.store.state.wire)
 
     # ------------------------------------------------------------------

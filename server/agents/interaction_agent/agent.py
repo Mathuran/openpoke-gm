@@ -1,10 +1,10 @@
 """Interaction agent helpers for prompt construction."""
 
 import re
-from datetime import datetime, timezone
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Union
 
 from ...logging_config import logger
 from ...services.execution import get_agent_directory
@@ -48,9 +48,9 @@ def prepare_message_with_history(
     latest_text: str,
     transcript: str,
     message_type: str = "user",
-    active_agents: Optional[str] = None,
-    current_turn: Optional[str] = None,
-) -> List[Dict[str, str]]:
+    active_agents: str | None = None,
+    current_turn: str | None = None,
+) -> list[dict[str, str]]:
     """Compose a message that bundles history, roster, and the latest turn.
 
     ``active_agents``, when given, is used verbatim inside ``<active_agents>``
@@ -58,7 +58,7 @@ def prepare_message_with_history(
     already-tagged blocks of a grouped turn and replaces the single tag built from
     ``latest_text`` and ``message_type``.
     """
-    sections: List[str] = []
+    sections: list[str] = []
 
     sections.append(_render_conversation_history(transcript))
     roster = active_agents if active_agents is not None else _render_active_agents(latest_text)
@@ -85,14 +85,14 @@ def _render_active_agents(latest_text: str = "") -> str:
     return render_working_set(active, query, now, pinned)
 
 
-def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, datetime, List[str]]:
+def working_set_inputs(latest_text: str = "") -> tuple[list[AgentRecord], str, datetime, list[str]]:
     """(active, query, now, pinned) for this turn; runs the lazy archive sweep.
 
     ``pinned`` is ordered by priority (see ``rank_pins``); render keeps the first
     ``MAX_PINS``.
     """
     directory = get_agent_directory()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
         triggered = _agents_with_triggers()
     except Exception:  # pragma: no cover - defensive
@@ -112,7 +112,7 @@ def working_set_inputs(latest_text: str = "") -> tuple[List[AgentRecord], str, d
 
 def recall_archived(
     records: Sequence[AgentRecord], active: Sequence[AgentRecord], query: str, now: datetime
-) -> List[AgentRecord]:
+) -> list[AgentRecord]:
     """Archived agents that are strong stage-1 matches for ``query`` (see ARCHIVED_RECALL_*)."""
 
     archived = [r for r in records if r.status == "archived"]
@@ -132,11 +132,11 @@ def rank_pins(
     results: Iterable[str],
     in_flight: Iterable[str],
     triggered: Iterable[str],
-) -> List[str]:
+) -> list[str]:
     """Pinned names by priority: a result in this batch > work in flight > an
     active trigger; most recently used first within a tier. Inactive names drop."""
     recent = sorted(active, key=lambda r: (r.last_used_at, r.name), reverse=True)
-    out: Dict[str, None] = {}
+    out: dict[str, None] = {}
     for tier in (set(results), set(in_flight), set(triggered)):
         for rec in recent:
             if rec.name in tier:
@@ -149,9 +149,9 @@ def render_working_set(
     query: str,
     now: datetime,
     pinned: Iterable[str] = (),
-    likely: Union[str, Iterable[str], None] = None,
-    p_new: Optional[float] = None,
-    ranked: Optional[Sequence[tuple[AgentRecord, float]]] = None,
+    likely: str | Iterable[str] | None = None,
+    p_new: float | None = None,
+    ranked: Sequence[tuple[AgentRecord, float]] | None = None,
 ) -> str:
     """Pinned first, then top K by rank, capped; footer with the hidden count.
 
@@ -172,7 +172,7 @@ def render_working_set(
     # A list/tuple is taken as priority order (rank_pins); a bare set is sorted by name.
     pin_order = list(dict.fromkeys(pinned)) if isinstance(pinned, (list, tuple)) else sorted(set(pinned))
     max_pins = min(MAX_PINS, WORKING_SET_CAP - MIN_RANKED_SLOTS)
-    chosen: List[AgentRecord] = [by_name[n] for n in pin_order if n in by_name][:max_pins]
+    chosen: list[AgentRecord] = [by_name[n] for n in pin_order if n in by_name][:max_pins]
     pinned_set = {r.name for r in chosen}  # pins over the limit can still earn a ranked slot
     if ranked is None:
             ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
@@ -186,7 +186,7 @@ def render_working_set(
             chosen.append(rec)
             extra += 1
 
-    lines: List[str] = []
+    lines: list[str] = []
     for rec in chosen:
         attrs = [f'name="{escape(rec.name, quote=True)}"', f'last_active="{_ago(rec.last_used_at, now)}"']
         if rec.name in pinned_set:
@@ -214,7 +214,7 @@ def _ago(when: datetime, now: datetime) -> str:
     return f"{secs // 86400}d ago"
 
 
-def _turn_context(latest_text: str) -> tuple[str, List[str]]:
+def _turn_context(latest_text: str) -> tuple[str, list[str]]:
     """Query = this turn's events + last 2 user messages; batch = agent messages since our last reply."""
     from ...services.conversation import get_conversation_log
 
@@ -222,14 +222,14 @@ def _turn_context(latest_text: str) -> tuple[str, List[str]]:
         entries = list(get_conversation_log().iter_entries())
     except Exception:  # pragma: no cover - defensive
         entries = []
-    batch: List[str] = []
+    batch: list[str] = []
     for tag, _, payload in reversed(entries):
         if tag in ("poke_reply", "wait"):
             break
         if tag == "agent_message":
             batch.append(payload)
     users = [payload for tag, _, payload in entries if tag == "user_message"][-2:]
-    pending_users: List[str] = []
+    pending_users: list[str] = []
     for tag, _, payload in reversed(entries):
         if tag in ("poke_reply", "wait"):
             break
