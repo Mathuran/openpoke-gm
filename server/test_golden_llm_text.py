@@ -73,9 +73,9 @@ def _conversation_transcript(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     log = conversation_log_module.ConversationLog(tmp_path / "conversation.log")
     monkeypatch.setattr(log, "_notify_summarization", lambda: None)
     log.record_user_message("email Sam about <the> plan & budget")
-    log.record_agent_message("[SUCCESS] Email Sam: drafted", kind="agent")
-    log.record_agent_message("Trigger fired", kind="trigger")
-    log.record_agent_message("Important email watcher notification:\nfrom Sam", kind="watcher")
+    log.record_execution_message("[SUCCESS] Email Sam: drafted", kind="execution")
+    log.record_execution_message("Trigger fired", kind="trigger")
+    log.record_execution_message("Important email watcher notification:\nfrom Sam", kind="watcher")
     log.record_reply("On it.\nI will tell you when it is sent.")
     log.record_wait("nothing new")
     return log.load_transcript()
@@ -158,8 +158,8 @@ async def _history_search_prompt(monkeypatch: pytest.MonkeyPatch) -> dict[str, A
 async def collect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     transcript = _conversation_transcript(tmp_path, monkeypatch)
     events = [
-        InboundEvent(kind=kind, text=f"{kind} <text> & more")
-        for kind in ("user", "agent", "trigger", "watcher", "heartbeat")
+        InboundEvent(kind=kind, text=f"{'agent' if kind == 'execution' else kind} <text> & more")
+        for kind in ("user", "execution", "trigger", "watcher", "heartbeat")
     ]
     working_set = interaction_agent.render_working_set(_records(), "alice invoice", NOW, pinned=["Weekly digest"])
     monkeypatch.setattr(search_prompt, "datetime", _FrozenDatetime)
@@ -177,8 +177,8 @@ async def collect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     )
     entries = [
         LogEntry(tag="user_message", payload="email Sam", index=4),
-        LogEntry(tag="agent_message", payload="[SUCCESS] Email Sam: sent", index=5),
-        LogEntry(tag="poke_reply", payload="Sent.", index=6),
+        LogEntry(tag="execution_message", payload="[SUCCESS] Email Sam: sent", index=5),
+        LogEntry(tag="assistant_reply", payload="Sent.", index=6),
         LogEntry(tag="wait", payload="", index=7),
     ]
     summary_prompt = prompt_builder.build_summarization_prompt("Old summary", entries)
@@ -193,7 +193,7 @@ async def collect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
             "email Sam", transcript, "user", working_set=working_set
         ),
         "interaction.message_agent_turn": interaction_agent.prepare_message_with_history(
-            "[SUCCESS] Email Sam: sent", transcript, "agent", working_set="None"
+            "[SUCCESS] Email Sam: sent", transcript, "execution", working_set="None"
         ),
         "interaction.message_grouped_turn": interaction_agent.prepare_message_with_history(
             "", transcript, working_set="None", current_turn=interaction_runtime.render_event_blocks(events)

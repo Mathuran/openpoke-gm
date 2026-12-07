@@ -7,7 +7,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-TASK_TOOL_NAME = "task_email_search"
+from server import wire
+
+TASK_TOOL_NAME = wire.SEARCH_EMAIL
 SEARCH_TOOL_NAME = "gmail_fetch_emails"
 COMPLETE_TOOL_NAME = "return_search_results"
 

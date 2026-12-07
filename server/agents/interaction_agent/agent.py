@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
 
+from ... import wire
 from ...logging_config import logger
 from ...services.execution import get_agent_directory
 from ...services.execution.directory import AgentRecord
@@ -53,7 +54,7 @@ def prepare_message_with_history(
 ) -> list[dict[str, str]]:
     """Compose a message that bundles history, the working set, and the latest turn.
 
-    ``working_set``, when given, is used verbatim inside ``<active_agents>``
+    ``working_set``, when given, is used verbatim inside ``<working_set>``
     (the async Jev path renders it itself). ``current_turn``, when given, is the
     already-tagged blocks of a grouped turn and replaces the single tag built from
     ``latest_text`` and ``message_type``.
@@ -62,7 +63,7 @@ def prepare_message_with_history(
 
     sections.append(_render_conversation_history(transcript))
     block = working_set if working_set is not None else _current_working_set(latest_text)
-    sections.append(f"<active_agents>\n{block}\n</active_agents>")
+    sections.append(f"<{wire.WORKING_SET}>\n{block}\n</{wire.WORKING_SET}>")
     sections.append(current_turn if current_turn is not None else _render_current_turn(latest_text, message_type))
 
     content = "\n\n".join(sections)
@@ -228,16 +229,16 @@ def _turn_context(latest_text: str) -> tuple[str, list[str]]:
         entries = []
     batch: list[str] = []
     for tag, _, payload in reversed(entries):
-        if tag in ("poke_reply", "wait"):
+        if tag in (wire.ASSISTANT_REPLY, "wait"):
             break
-        if tag == "agent_message":
+        if tag == wire.EXECUTION_MESSAGE:
             batch.append(payload)
-    users = [payload for tag, _, payload in entries if tag == "user_message"][-2:]
+    users = [payload for tag, _, payload in entries if tag == wire.USER_MESSAGE][-2:]
     pending_users: list[str] = []
     for tag, _, payload in reversed(entries):
-        if tag in ("poke_reply", "wait"):
+        if tag in (wire.ASSISTANT_REPLY, "wait"):
             break
-        if tag == "user_message":
+        if tag == wire.USER_MESSAGE:
             pending_users.append(payload)
     query = " ".join([latest_text, *batch, *users, *pending_users])
     return query, [latest_text, *batch]
@@ -269,6 +270,6 @@ def _agents_with_triggers() -> set[str]:
 
 # Wrap the current message in appropriate XML tags based on sender type
 def _render_current_turn(latest_text: str, message_type: str) -> str:
-    tag = "new_agent_message" if message_type == "agent" else "new_user_message"
+    tag = wire.NEW_EXECUTION_MESSAGE if message_type == wire.EXECUTION_KIND else wire.NEW_USER_MESSAGE
     body = latest_text.strip()
     return f"<{tag}>\n{body}\n</{tag}>"

@@ -29,7 +29,7 @@ def make(settle=0.05, hold=0.0):
 async def test_burst_of_results_becomes_one_turn():
     event_queue, rec = make(settle=0.1)
     for i in range(10):
-        await event_queue.submit(InboundEvent(kind="agent", text=f"r{i}"))
+        await event_queue.submit(InboundEvent(kind="execution", text=f"r{i}"))
         await asyncio.sleep(0.005)
     await asyncio.sleep(0.3)
     assert len(rec.turns) == 1
@@ -39,11 +39,11 @@ async def test_burst_of_results_becomes_one_turn():
 
 async def test_user_message_is_not_delayed_and_takes_pending_results():
     event_queue, rec = make(settle=5.0)
-    await event_queue.submit(InboundEvent(kind="agent", text="result"))
+    await event_queue.submit(InboundEvent(kind="execution", text="result"))
     await asyncio.sleep(0.01)
     await event_queue.submit(InboundEvent(kind="user", text="hi"))
     await asyncio.sleep(0.05)  # far less than the 5 s settle window
-    assert rec.turns == [[("agent", "result"), ("user", "hi")]]
+    assert rec.turns == [[("execution", "result"), ("user", "hi")]]
     await event_queue.close()
 
 
@@ -61,9 +61,9 @@ async def test_only_one_turn_runs_at_a_time_and_order_is_kept():
         active -= 1
 
     event_queue._runner = runner
-    await event_queue.submit(InboundEvent(kind="agent", text="a"))
+    await event_queue.submit(InboundEvent(kind="execution", text="a"))
     await asyncio.sleep(0.01)
-    await event_queue.submit(InboundEvent(kind="agent", text="b"))
+    await event_queue.submit(InboundEvent(kind="execution", text="b"))
     await event_queue.submit(InboundEvent(kind="trigger", text="c"))
     await asyncio.sleep(0.2)
     assert peak == 1
@@ -87,11 +87,11 @@ async def test_running_turn_drains_user_messages_and_consumer_skips_them():
     await event_queue.submit(InboundEvent(kind="user", text="email Sam"))
     await asyncio.sleep(0.01)
     await event_queue.submit(InboundEvent(kind="user", text="no wait, it's Sarah"))
-    await event_queue.submit(InboundEvent(kind="agent", text="late result"))
+    await event_queue.submit(InboundEvent(kind="execution", text="late result"))
     await asyncio.sleep(0.2)
     assert rec.steered == ["no wait, it's Sarah"]
     # The steered message is not replayed; the result waits for the next turn.
-    assert rec.turns == [[("user", "email Sam")], [("agent", "late result")]]
+    assert rec.turns == [[("user", "email Sam")], [("execution", "late result")]]
     await event_queue.close()
 
 
@@ -131,7 +131,7 @@ async def test_event_goes_to_exactly_one_place():
     """Drained by steering → never also in the next batch; and vice versa."""
 
     event_queue, rec = make(settle=0.0, hold=0.05)
-    await event_queue.submit(InboundEvent(kind="agent", text="result"))
+    await event_queue.submit(InboundEvent(kind="execution", text="result"))
     await asyncio.sleep(0.01)
     await event_queue.submit(InboundEvent(kind="user", text="steer me"))
     await asyncio.sleep(0.15)
@@ -175,7 +175,7 @@ async def test_lone_result_waits_only_the_quiet_gap():
 
     event_queue = EventQueue(runner=runner, settle_seconds=1.5, quiet_seconds=0.05)
     t0 = asyncio.get_running_loop().time()
-    await event_queue.submit(InboundEvent(kind="agent", text="lone"))
+    await event_queue.submit(InboundEvent(kind="execution", text="lone"))
     await asyncio.sleep(0.3)
     assert len(turns) == 1
     assert started[0] - t0 < 0.3  # far below the 1.5 s cap
@@ -190,7 +190,7 @@ async def test_steady_burst_is_capped_by_settle_window():
 
     event_queue = EventQueue(runner=runner, settle_seconds=0.2, quiet_seconds=0.05)
     for i in range(12):  # one event every 30 ms, never a 50 ms gap, for 360 ms
-        await event_queue.submit(InboundEvent(kind="agent", text=f"r{i}"))
+        await event_queue.submit(InboundEvent(kind="execution", text=f"r{i}"))
         await asyncio.sleep(0.03)
     await asyncio.sleep(0.3)
     assert len(turns) >= 2  # the cap closed the window mid-burst
@@ -225,41 +225,41 @@ async def test_result_waits_for_a_running_sibling_so_the_interaction_agent_answe
     # again. Each result then started its own turn and the user heard it twice.
     running = Running(1)
     event_queue, rec = build_with_agents(running)
-    await event_queue.submit(InboundEvent(kind="agent", text="first result"))
+    await event_queue.submit(InboundEvent(kind="execution", text="first result"))
     await asyncio.sleep(0.15)
     assert rec.turns == []  # held: A is still working on the second request
     running.n = 0
-    await event_queue.submit(InboundEvent(kind="agent", text="second result"))
+    await event_queue.submit(InboundEvent(kind="execution", text="second result"))
     await asyncio.sleep(0.1)
-    assert rec.turns == [[("agent", "first result"), ("agent", "second result")]]
+    assert rec.turns == [[("execution", "first result"), ("execution", "second result")]]
     await event_queue.close()
 
 
 async def test_result_with_nothing_running_is_not_delayed():
     event_queue, rec = build_with_agents(Running(0), wait=5.0)
-    await event_queue.submit(InboundEvent(kind="agent", text="r"))
+    await event_queue.submit(InboundEvent(kind="execution", text="r"))
     await asyncio.sleep(0.05)
-    assert rec.turns == [[("agent", "r")]]
+    assert rec.turns == [[("execution", "r")]]
     await event_queue.close()
 
 
 async def test_wait_is_capped():
     event_queue, rec = build_with_agents(Running(1), wait=0.2)  # the agent never finishes
-    await event_queue.submit(InboundEvent(kind="agent", text="r"))
+    await event_queue.submit(InboundEvent(kind="execution", text="r"))
     await asyncio.sleep(0.1)
     assert rec.turns == []
     await asyncio.sleep(0.25)
-    assert rec.turns == [[("agent", "r")]]
+    assert rec.turns == [[("execution", "r")]]
     await event_queue.close()
 
 
 async def test_user_message_ends_the_wait():
     event_queue, rec = build_with_agents(Running(1), wait=5.0)
-    await event_queue.submit(InboundEvent(kind="agent", text="r"))
+    await event_queue.submit(InboundEvent(kind="execution", text="r"))
     await asyncio.sleep(0.05)
     await event_queue.submit(InboundEvent(kind="user", text="hi"))
     await asyncio.sleep(0.15)
-    assert rec.turns == [[("agent", "r"), ("user", "hi")]]
+    assert rec.turns == [[("execution", "r"), ("user", "hi")]]
     await event_queue.close()
 
 
@@ -321,7 +321,7 @@ async def test_demo_sequence_with_the_real_batch_manager(monkeypatch):
 
     assert turns == [
         [("user", "reply to alice")],
-        [("agent", "[SUCCESS] A: research"), ("agent", "[SUCCESS] A: address")],
+        [("execution", "[SUCCESS] A: research"), ("execution", "[SUCCESS] A: address")],
     ]
     await event_queue.close()
 
@@ -371,9 +371,9 @@ async def test_typing_also_holds_an_agent_result(monkeypatch):
     monkeypatch.setattr(event_queue_module, "TYPING_SECONDS", 0.2)
     event_queue, rec = writing()
     event_queue.note_typing()
-    await event_queue.submit(InboundEvent(kind="agent", text="result"))
+    await event_queue.submit(InboundEvent(kind="execution", text="result"))
     await asyncio.sleep(0.1)
     assert rec.turns == []
     await asyncio.sleep(0.25)
-    assert rec.turns == [[("agent", "result")]]
+    assert rec.turns == [[("execution", "result")]]
     await event_queue.close()

@@ -55,7 +55,7 @@ from ...config import env
 from ...logging_config import logger
 from ...utils.turn_context import turn_scope
 
-EventKind = Literal["user", "agent", "trigger", "watcher", "heartbeat"]
+EventKind = Literal["user", "execution", "trigger", "watcher", "heartbeat"]
 
 
 def _now() -> datetime:
@@ -228,7 +228,7 @@ class EventQueue:
 
     def _only_agent_results(self) -> bool:
         urgent = [e for e in self._pending if e.urgent]
-        return bool(urgent) and all(e.kind == "agent" for e in urgent)
+        return bool(urgent) and all(e.kind == "execution" for e in urgent)
 
     def _queued_agents(self) -> set:
         return {name for e in self._pending for name in e.agents}

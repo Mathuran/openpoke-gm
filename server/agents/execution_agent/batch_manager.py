@@ -58,9 +58,9 @@ class ExecutionBatchManager:
     """Run execution agents and deliver their combined outcome."""
 
     # Initialize batch manager with timeout and coordination state for execution agents
-    def __init__(self, timeout_seconds: int = 90, kind: str = "agent") -> None:
+    def __init__(self, timeout_seconds: int = 90, kind: str = "execution") -> None:
         self.timeout_seconds = timeout_seconds
-        self.kind = kind  # "agent" or "trigger": the kind of the event this manager queues
+        self.kind = kind  # "execution" or "trigger": the kind of the event this manager queues
         self._pending: dict[str, PendingExecution] = {}
         self._batches: dict[str, _BatchState] = {}
 

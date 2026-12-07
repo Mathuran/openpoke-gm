@@ -1,15 +1,10 @@
 {
   "V1": {
-    "benchmarks/harness.py": 1,
-    "benchmarks/judge.py": 1,
-    "server/agents/interaction_agent/agent.py": 2,
-    "server/agents/interaction_agent/system_prompt.md": 1,
-    "server/services/activity.py": 2,
-    "server/services/conversation/log.py": 4,
+    "server/services/activity.py": 1,
+    "server/services/conversation/log.py": 1,
     "server/services/conversation/summarization/working_memory_log.py": 1,
-    "server/services/conversation/test_log.py": 3,
-    "server/services/test_activity.py": 3,
-    "server/test_golden_llm_text.py": 1
+    "server/services/conversation/test_log.py": 2,
+    "server/services/test_activity.py": 3
   },
   "V11": {
     "benchmarks/mailbox.py": 1
@@ -19,18 +14,13 @@
   },
   "V6": {
     "benchmarks/attacks.py": 4,
-    "benchmarks/harness.py": 1,
-    "benchmarks/judge.py": 2,
+    "benchmarks/judge.py": 1,
     "benchmarks/report.py": 9,
     "benchmarks/report_html.py": 3,
     "benchmarks/suites.py": 1,
     "benchmarks/test_smoke.py": 2,
-    "server/agents/interaction_agent/agent.py": 2,
-    "server/agents/interaction_agent/system_prompt.md": 3,
-    "server/agents/interaction_agent/test_agent.py": 1,
-    "server/agents/interaction_agent/test_runtime.py": 2,
-    "server/agents/interaction_agent/tools.py": 2,
-    "server/openrouter_client/test_client.py": 2
+    "server/agents/interaction_agent/system_prompt.md": 1,
+    "server/agents/interaction_agent/tools.py": 1
   },
   "V9": {
     "server/agents/execution_agent/tools/triggers.py": 3,

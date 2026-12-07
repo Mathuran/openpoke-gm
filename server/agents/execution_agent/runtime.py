@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+from ... import wire
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import request_chat_completion
@@ -30,11 +31,11 @@ CHANGE_TOOLS = {
     "gmail_create_draft": "saved a draft",
     "gmail_update_draft": "edited a draft",
     "gmail_delete_draft": "deleted a draft",
-    "gmail_execute_draft": "sent an email",
+    wire.GMAIL_SEND_DRAFT: "sent an email",
     "gmail_forward_email": "forwarded an email",
     "gmail_reply_to_thread": "sent a reply",
-    "createTrigger": "set a reminder",
-    "updateTrigger": "changed a reminder",
+    wire.CREATE_TRIGGER: "set a reminder",
+    wire.UPDATE_TRIGGER: "changed a reminder",
 }
 
 

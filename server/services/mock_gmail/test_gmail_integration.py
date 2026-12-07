@@ -53,7 +53,7 @@ def test_agent_draft_confirm_send_flow(mock_gmail: MockGmail, alice: str, ok) ->
     listed = gmail_tools.gmail_list_drafts(max_results=5, verbose=True)
     assert listed["data"]["drafts"][0]["id"] == draft["id"]
 
-    ok(gmail_tools.gmail_execute_draft(draft_id=draft["id"]))
+    ok(gmail_tools.gmail_send_draft(draft_id=draft["id"]))
     assert any("Thursday" in (m.text or "") for m in mock_gmail.messages(owner=alice))
 
 

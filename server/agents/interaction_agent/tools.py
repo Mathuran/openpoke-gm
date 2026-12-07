@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC
 from typing import Any
 
+from ... import wire
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
 from ...services.execution import get_agent_directory, get_execution_agent_log_store, history_search
@@ -80,7 +81,7 @@ TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
-            "name": "send_draft",
+            "name": wire.SHOW_DRAFT,
             "description": "Record an email draft so the user can review the exact text.",
             "parameters": {
                 "type": "object",
@@ -141,7 +142,7 @@ TOOL_SCHEMAS += [
         "type": "function",
         "function": {
             "name": "find_agents",
-            "description": "Search every execution agent, including ones not shown in <active_agents> and archived ones, by your own words (people, companies, topics). Returns the top 5 cards. Use before creating an agent when the right one might exist but isn't listed.",
+            "description": "Search every execution agent, including ones not shown in <working_set> and archived ones, by your own words (people, companies, topics). Returns the top 5 cards. Use before creating an agent when the right one might exist but isn't listed.",
             "parameters": {
                 "type": "object",
                 "properties": {"query": {"type": "string", "description": "What the agent would be about."}},
@@ -329,7 +330,7 @@ def send_message_to_user(message: str) -> ToolResult:
 
 
 # Format and record email draft for user review
-def send_draft(
+def show_draft(
     to: str,
     subject: str,
     body: str,
@@ -392,8 +393,8 @@ async def handle_tool_call(name: str, arguments: Any) -> ToolResult:
             return await send_message_to_agent(**args)
         if name == "send_message_to_user":
             return send_message_to_user(**args)
-        if name == "send_draft":
-            return send_draft(**args)
+        if name == wire.SHOW_DRAFT:
+            return show_draft(**args)
         if name == "wait":
             return wait(**args)
         if name == "stop_agent_work":

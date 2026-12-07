@@ -128,7 +128,7 @@ def test_prepare_uses_the_given_working_set(monkeypatch):
 
     monkeypatch.setattr(agent, "_current_working_set", boom)
     msg = agent.prepare_message_with_history("", "", working_set='<agent name="X" />')
-    assert '<active_agents>\n<agent name="X" />\n</active_agents>' in msg[0]["content"]
+    assert '<working_set>\n<agent name="X" />\n</working_set>' in msg[0]["content"]
     assert msg[0]["content"].endswith("<new_user_message>\n\n</new_user_message>")
 
 

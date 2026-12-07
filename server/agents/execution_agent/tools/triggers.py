@@ -7,6 +7,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
+from server import wire
 from server.services.execution import get_execution_agent_log_store
 from server.services.timezone_store import get_timezone_store
 from server.services.trigger import TriggerRecord, get_trigger_service
@@ -15,7 +16,7 @@ _SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "createTrigger",
+            "name": wire.CREATE_TRIGGER,
             "description": "Create a reminder trigger for the current execution agent.",
             "parameters": {
                 "type": "object",
@@ -45,7 +46,7 @@ _SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "updateTrigger",
+            "name": wire.UPDATE_TRIGGER,
             "description": "Update or pause an existing trigger owned by this execution agent.",
             "parameters": {
                 "type": "object",
@@ -79,7 +80,7 @@ _SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "listTriggers",
+            "name": wire.LIST_TRIGGERS,
             "description": "List all triggers belonging to this execution agent.",
             "parameters": {
                 "type": "object",
@@ -146,13 +147,13 @@ def _create_trigger_tool(
     except Exception as exc:  # pragma: no cover - defensive
         _LOG_STORE.record_action(
             agent_name,
-            description=f"createTrigger failed | details={json.dumps(summary_args, ensure_ascii=False)} | error={exc}",
+            description=f"{wire.CREATE_TRIGGER} failed | details={json.dumps(summary_args, ensure_ascii=False)} | error={exc}",
         )
         return {"error": str(exc)}
 
     _LOG_STORE.record_action(
         agent_name,
-        description=f"createTrigger succeeded | trigger_id={record.id}",
+        description=f"{wire.CREATE_TRIGGER} succeeded | trigger_id={record.id}",
     )
     return {
         "trigger_id": record.id,
@@ -193,7 +194,7 @@ def _update_trigger_tool(
     except Exception as exc:  # pragma: no cover - defensive
         _LOG_STORE.record_action(
             agent_name,
-            description=f"updateTrigger failed | id={trigger_id_int} | error={exc}",
+            description=f"{wire.UPDATE_TRIGGER} failed | id={trigger_id_int} | error={exc}",
         )
         return {"error": str(exc)}
 
@@ -202,7 +203,7 @@ def _update_trigger_tool(
 
     _LOG_STORE.record_action(
         agent_name,
-        description=f"updateTrigger succeeded | trigger_id={trigger_id_int}",
+        description=f"{wire.UPDATE_TRIGGER} succeeded | trigger_id={trigger_id_int}",
     )
     return {
         "trigger_id": record.id,
@@ -222,13 +223,13 @@ def _list_triggers_tool(*, agent_name: str) -> dict[str, Any]:
     except Exception as exc:  # pragma: no cover - defensive
         _LOG_STORE.record_action(
             agent_name,
-            description=f"listTriggers failed | error={exc}",
+            description=f"{wire.LIST_TRIGGERS} failed | error={exc}",
         )
         return {"error": str(exc)}
 
     _LOG_STORE.record_action(
         agent_name,
-        description=f"listTriggers succeeded | count={len(records)}",
+        description=f"{wire.LIST_TRIGGERS} succeeded | count={len(records)}",
     )
     return {"triggers": [_trigger_record_to_payload(record) for record in records]}
 
@@ -238,9 +239,9 @@ def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:
     """Return trigger tool callables bound to a specific agent."""
 
     return {
-        "createTrigger": partial(_create_trigger_tool, agent_name=agent_name),
-        "updateTrigger": partial(_update_trigger_tool, agent_name=agent_name),
-        "listTriggers": partial(_list_triggers_tool, agent_name=agent_name),
+        wire.CREATE_TRIGGER: partial(_create_trigger_tool, agent_name=agent_name),
+        wire.UPDATE_TRIGGER: partial(_update_trigger_tool, agent_name=agent_name),
+        wire.LIST_TRIGGERS: partial(_list_triggers_tool, agent_name=agent_name),
     }
 
 

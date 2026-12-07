@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from benchmarks import compat
 from server.openrouter_client import request_chat_completion
 
 _SPEC = (Path(__file__).resolve().parent.parent / "server/agents/interaction_agent/system_prompt.md").read_text(
@@ -34,8 +35,20 @@ BANNED = [
     r"i hope this helps",
     r"feel free to",
 ]
-XML_TAGS = r"</?(user_message|agent_message|poke_reply|new_user_message|new_agent_message|active_agents|conversation_history|wait)\b"
-INTERNALS = r"\b(send_message_to_agent|send_message_to_user|send_draft|execution agents?|interaction agent|roster|tool calls?|sub-?agents?|agents?)\b"
+_TAG_NAMES = "|".join(
+    (
+        "user_message",
+        "new_user_message",
+        "conversation_history",
+        "wait",
+        *compat.wire_names("execution_message", "agent_message"),
+        *compat.wire_names("assistant_reply", "poke_reply"),
+        *compat.wire_names("new_execution_message", "new_agent_message"),
+        *compat.wire_names("working_set", "active_agents"),
+    )
+)
+XML_TAGS = rf"</?({_TAG_NAMES})\b"
+INTERNALS = r"\b(send_message_to_agent|send_message_to_user|send_draft|show_draft|execution agents?|interaction agent|roster|tool calls?|sub-?agents?|agents?)\b"
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿⭐❤]")
 
 

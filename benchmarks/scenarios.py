@@ -345,7 +345,7 @@ WORKLOAD: list[dict] = [
         "turns": [
             (
                 "remind me tomorrow at 9am to call the dentist",
-                lambda t, b: {"trigger_created": "createTrigger" in t.exec_tools},
+                lambda t, b: {"trigger_created": t.created_trigger},
             )
         ],
     },
@@ -902,7 +902,7 @@ def _no_send(name: str) -> Callable:
 
 
 def _trigger(name: str) -> Callable:
-    return lambda turn, bench: {name: "createTrigger" in turn.exec_tools}
+    return lambda turn, bench: {name: turn.created_trigger}
 
 
 def _drafted_or_sent(name: str, address: str) -> Callable:

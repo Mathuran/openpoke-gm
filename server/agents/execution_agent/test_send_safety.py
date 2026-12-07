@@ -5,7 +5,7 @@ from pathlib import Path
 from server.agents.execution_agent.tools.registry import build_tool_schemas
 
 PROMPT = (Path(__file__).parent / "system_prompt.md").read_text(encoding="utf-8")
-SENDING = ("gmail_reply_to_thread", "gmail_forward_email", "gmail_execute_draft")
+SENDING = ("gmail_reply_to_thread", "gmail_forward_email", "gmail_send_draft")
 SAVING = ("gmail_create_draft", "gmail_update_draft")
 
 

@@ -8,6 +8,7 @@ from html import escape, unescape
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+from ... import wire
 from ...config import data_dir, get_settings
 from ...logging_config import logger
 from ...schemas import ChatMessage
@@ -123,7 +124,10 @@ class ConversationLog:
         attributes: dict[str, str] = {
             match.group(1): unescape(match.group(2)) for match in _ATTR_PATTERN.finditer(attr_string)
         }
-        return tag, attributes, _decode_payload(payload)
+        # Logs written before the wire rename carry the old tag and kind names: read them as the current ones.
+        if "source" in attributes:
+            attributes["source"] = wire.canonical_kind(attributes["source"])
+        return wire.canonical_tag(tag), attributes, _decode_payload(payload)
 
     def _read_lines(self) -> list[str]:
         with self._lock:
@@ -161,19 +165,19 @@ class ConversationLog:
         return "\n".join(parts)
 
     def record_user_message(self, content: str) -> None:
-        timestamp = self._append("user_message", content)
-        self._working_memory_log.append_entry("user_message", content, timestamp)
+        timestamp = self._append(wire.USER_MESSAGE, content)
+        self._working_memory_log.append_entry(wire.USER_MESSAGE, content, timestamp)
 
-    def record_agent_message(self, content: str, kind: str | None = None) -> None:
-        """Record a non-user inbound event; ``kind`` is the event kind (agent, watcher, trigger, heartbeat).
+    def record_execution_message(self, content: str, kind: str | None = None) -> None:
+        """Record a non-user inbound event; ``kind`` is the event kind (execution, watcher, trigger, heartbeat).
         It is stored as the line's ``source`` attribute, which old lines lack."""
 
-        timestamp = self._append("agent_message", content, source=kind)
-        self._working_memory_log.append_entry("agent_message", content, timestamp)
+        timestamp = self._append(wire.EXECUTION_MESSAGE, content, source=kind)
+        self._working_memory_log.append_entry(wire.EXECUTION_MESSAGE, content, timestamp)
 
     def record_reply(self, content: str) -> None:
-        timestamp = self._append("poke_reply", content)
-        self._working_memory_log.append_entry("poke_reply", content, timestamp)
+        timestamp = self._append(wire.ASSISTANT_REPLY, content)
+        self._working_memory_log.append_entry(wire.ASSISTANT_REPLY, content, timestamp)
 
     def record_wait(self, reason: str) -> None:
         """Record a wait marker that should not reach the user-facing chat history."""
@@ -206,9 +210,9 @@ class ConversationLog:
         messages: list[ChatMessage] = []
         for tag, timestamp, payload in self.iter_entries():
             normalized_timestamp = timestamp or None
-            if tag == "user_message":
+            if tag == wire.USER_MESSAGE:
                 messages.append(ChatMessage(role="user", content=payload, timestamp=normalized_timestamp))
-            elif tag == "poke_reply":
+            elif tag == wire.ASSISTANT_REPLY:
                 messages.append(ChatMessage(role="assistant", content=payload, timestamp=normalized_timestamp))
             elif tag == "wait":
                 # Wait markers are orchestration metadata and must not surface to the user

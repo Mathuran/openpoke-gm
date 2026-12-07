@@ -31,23 +31,23 @@ def log(tmp_path, monkeypatch):
 
 
 def test_source_is_written_as_an_attribute_and_round_trips(log):
-    log.record_agent_message("[SUCCESS] Alice-invoices: replied", kind="agent")
-    log.record_agent_message("Important email from Bob", kind="watcher")
-    log.record_agent_message("no source given")
+    log.record_execution_message("[SUCCESS] Alice-invoices: replied", kind="execution")
+    log.record_execution_message("Important email from Bob", kind="watcher")
+    log.record_execution_message("no source given")
 
     lines = log._path.read_text().splitlines()
-    assert re.match(r'<agent_message source="agent" at="\d+\.\d{6}" timestamp="[^"]+">', lines[0])
-    assert re.match(r'<agent_message source="watcher" at="[\d.]+" timestamp="', lines[1])
-    assert re.match(r'<agent_message at="[\d.]+" timestamp="', lines[2])
+    assert re.match(r'<execution_message source="execution" at="\d+\.\d{6}" timestamp="[^"]+">', lines[0])
+    assert re.match(r'<execution_message source="watcher" at="[\d.]+" timestamp="', lines[1])
+    assert re.match(r'<execution_message at="[\d.]+" timestamp="', lines[2])
 
     records = list(log.iter_records())
-    assert [attrs.get("source") for _, attrs, _ in records] == ["agent", "watcher", None]
+    assert [attrs.get("source") for _, attrs, _ in records] == ["execution", "watcher", None]
     assert [payload for _, _, payload in records][1] == "Important email from Bob"
     # iter_entries keeps its 3-tuple shape for every existing caller.
     assert [(tag, payload) for tag, _, payload in log.iter_entries()] == [
-        ("agent_message", "[SUCCESS] Alice-invoices: replied"),
-        ("agent_message", "Important email from Bob"),
-        ("agent_message", "no source given"),
+        ("execution_message", "[SUCCESS] Alice-invoices: replied"),
+        ("execution_message", "Important email from Bob"),
+        ("execution_message", "no source given"),
     ]
     # The working memory log (summarizer input) gets the same entries as before.
     assert [(t, p) for t, p, _ in log.memory.entries] == [(t, p) for t, _, p in log.iter_entries()]
@@ -57,7 +57,7 @@ def test_turn_id_is_recorded_inside_a_turn_only(log):
     log.record_user_message("outside")
     with turn_scope("t_abc") as tid:
         log.record_user_message("inside")
-        log.record_agent_message("result", kind="trigger")
+        log.record_execution_message("result", kind="trigger")
     attrs = [a for _, a, _ in log.iter_records()]
     assert "turn" not in attrs[0]
     assert attrs[1]["turn"] == tid == "t_abc"
@@ -74,8 +74,8 @@ def test_legacy_lines_without_attributes_still_parse(log):
     )
     assert list(log.iter_entries()) == [
         ("user_message", "2026-12-01 09:00:00", "hi & hello"),
-        ("agent_message", "2026-12-01 09:00:05", "[SUCCESS] A: done\nline 2"),
-        ("poke_reply", "", "no timestamp"),
+        ("execution_message", "2026-12-01 09:00:05", "[SUCCESS] A: done\nline 2"),
+        ("assistant_reply", "", "no timestamp"),
     ]
     assert [m.content for m in log.to_chat_messages()] == ["hi & hello", "no timestamp"]
 
@@ -83,7 +83,7 @@ def test_legacy_lines_without_attributes_still_parse(log):
 def test_transcript_rendering_is_byte_identical_with_and_without_attributes(tmp_path, log, monkeypatch):
     with turn_scope():
         log.record_user_message("email <Sam> about Q4")
-        log.record_agent_message('[SUCCESS] Sam-email: sent "Q4"', kind="agent")
+        log.record_execution_message('[SUCCESS] Sam-email: sent "Q4"', kind="execution")
         log.record_reply("Done & dusted")
         log.record_wait("waiting on agent")
     tagged = log.load_transcript()
@@ -95,4 +95,4 @@ def test_transcript_rendering_is_byte_identical_with_and_without_attributes(tmp_
     assert re.search(r" (source|turn|at)=", legacy._path.read_text()) is None
     assert legacy.load_transcript() == tagged
     assert re.search(r" (source|turn|at)=", tagged) is None
-    assert tagged.splitlines()[1].startswith('<agent_message timestamp="')
+    assert tagged.splitlines()[1].startswith('<execution_message timestamp="')

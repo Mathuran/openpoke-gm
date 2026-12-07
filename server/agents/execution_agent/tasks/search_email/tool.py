@@ -89,12 +89,12 @@ def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:  # noqa: A
     """Return task tool callables."""
 
     return {
-        TASK_TOOL_NAME: task_email_search,
+        TASK_TOOL_NAME: search_email,
     }
 
 
 # Run an agentic Gmail search for the provided query
-async def task_email_search(search_query: str) -> Any:
+async def search_email(search_query: str) -> Any:
     """Run an agentic Gmail search for the provided query."""
     logger.info(f"[EMAIL_SEARCH] Starting search for: '{search_query}'")
 
@@ -144,7 +144,7 @@ async def _run_email_search(
 
     for iteration in range(MAX_LLM_ITERATIONS):
         logger.debug(
-            "[task_email_search] LLM iteration",
+            f"[{TASK_TOOL_NAME}] LLM iteration",
             extra={"iteration": iteration + 1, "tool": TASK_TOOL_NAME},
         )
 
@@ -453,5 +453,5 @@ __all__ = [
     "EmailSearchToolResult",
     "GmailSearchEmail",
     "build_registry",
-    "task_email_search",
+    "search_email",
 ]

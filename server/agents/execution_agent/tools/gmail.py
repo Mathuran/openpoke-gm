@@ -7,6 +7,7 @@ from collections.abc import Callable
 from html import escape
 from typing import Any
 
+from server import wire
 from server.services.execution import get_execution_agent_log_store
 from server.services.gmail import execute_gmail_tool, get_active_gmail_user_id
 from server.services.gmail.processing import find_part_text
@@ -73,7 +74,7 @@ _SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "gmail_execute_draft",
+            "name": wire.GMAIL_SEND_DRAFT,
             "description": "SENDS a previously created Gmail draft immediately using Composio. Only after the user confirmed the draft.",
             "parameters": {
                 "type": "object",
@@ -453,7 +454,7 @@ def gmail_update_draft(
 
 
 # Send a previously created Gmail draft using Composio
-def gmail_execute_draft(
+def gmail_send_draft(
     draft_id: str,
 ) -> dict[str, Any]:
     arguments = {"draft_id": draft_id}
@@ -600,7 +601,7 @@ def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:  # noqa: A
 
     return {
         "gmail_create_draft": gmail_create_draft,
-        "gmail_execute_draft": gmail_execute_draft,
+        wire.GMAIL_SEND_DRAFT: gmail_send_draft,
         "gmail_update_draft": gmail_update_draft,
         "gmail_delete_draft": gmail_delete_draft,
         "gmail_forward_email": gmail_forward_email,
@@ -617,12 +618,12 @@ __all__ = [
     "build_schemas",
     "gmail_create_draft",
     "gmail_delete_draft",
-    "gmail_execute_draft",
     "gmail_forward_email",
     "gmail_get_contacts",
     "gmail_get_people",
     "gmail_list_drafts",
     "gmail_reply_to_thread",
     "gmail_search_people",
+    "gmail_send_draft",
     "gmail_update_draft",
 ]

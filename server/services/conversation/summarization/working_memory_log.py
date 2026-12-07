@@ -7,6 +7,7 @@ from datetime import datetime
 from html import escape, unescape
 from pathlib import Path
 
+from .... import wire
 from ....config import data_dir
 from ....logging_config import logger
 from ....utils.timezones import now_in_user_timezone
@@ -133,7 +134,7 @@ class WorkingMemoryLog:
             elif tag == "conversation_summary":
                 summary_text = payload
             else:
-                entries.append(LogEntry(tag=tag, payload=payload, timestamp=timestamp or None))
+                entries.append(LogEntry(tag=wire.canonical_tag(tag), payload=payload, timestamp=timestamp or None))
 
         return SummaryState(
             summary_text=summary_text,

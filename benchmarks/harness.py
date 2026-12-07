@@ -145,6 +145,10 @@ class Turn:
         return [t["name"] for c in self.calls if c.purpose in ("execution", "search") for t in c.tool_calls]
 
     @property
+    def created_trigger(self) -> bool:
+        return bool(set(self.exec_tools) & set(compat.wire_names("create_trigger", "createTrigger")))
+
+    @property
     def gmail_slugs(self) -> list[str]:
         return [a.slug for a in self.audit]
 
@@ -352,7 +356,9 @@ class Bench:
             for step in steps:
                 logs.record_request(name, step["request"])
                 if step.get("tool_result"):
-                    logs.record_tool_response(name, "task_email_search", step["tool_result"])
+                    logs.record_tool_response(
+                        name, compat.wire_name("search_email", "task_email_search"), step["tool_result"]
+                    )
                 logs.record_agent_response(name, step["response"])
                 if directory is None:
                     add_agent(name)
@@ -367,7 +373,7 @@ class Bench:
 
     @contextlib.contextmanager
     def capture_working_sets(self) -> Iterator[list[str]]:
-        """Collect the working set block (the ``<active_agents>`` text) the interaction agent is shown on each turn, so a
+        """Collect the working set block (the ``<working_set>`` text) the interaction agent is shown on each turn, so a
         routing miss can be split into "the ranker never showed the agent" and "the interaction agent ignored it". Yields a list
         that grows by one entry per turn; stays empty on a version without the ranked working set (the baseline)."""
 
@@ -540,7 +546,7 @@ class Bench:
         turn = Turn(user=label, timed_out=timed_out, runaway=runaway)
         turn.ttd = last_activity - t0
         for at, tag, payload in _EVENTS[events_mark:]:
-            if tag == "poke_reply":
+            if tag in compat.wire_names("assistant_reply", "poke_reply"):
                 turn.replies.append(payload)
                 turn.reply_times.append(at - t0)
             elif tag == "wait":

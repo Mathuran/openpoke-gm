@@ -18,8 +18,8 @@ class FakeLog:
     def record_user_message(self, t):
         self.entries.append(("user", t))
 
-    def record_agent_message(self, t, kind=None):
-        self.entries.append(("agent", t))
+    def record_execution_message(self, t, kind=None):
+        self.entries.append(("execution", t))
         self.kinds.append(kind)
 
     def record_reply(self, t):
@@ -91,23 +91,23 @@ async def test_handle_events_renders_grouped_blocks(runtime, monkeypatch):
 
     monkeypatch.setattr(event_queue_mod, "drain_user_events", list)
     events = [
-        InboundEvent(kind="agent", text="[SUCCESS] A: sent"),
+        InboundEvent(kind="execution", text="[SUCCESS] A: sent"),
         InboundEvent(kind="trigger", text="[SUCCESS] B: reminded"),
         InboundEvent(kind="user", text="thanks"),
     ]
     result = await runtime.handle_events(events)
     c = captured["content"]
     assert result.success and result.response == "done"
-    assert c.count("<new_agent_message") == 2
+    assert c.count("<new_execution_message") == 2
     assert 'source="trigger"' in c
     assert c.rstrip().endswith("thanks\n</new_user_message>")
     assert "<new_user_message>\n\n</new_user_message>" not in c
     assert runtime.conversation_log.entries[:3] == [
-        ("agent", "[SUCCESS] A: sent"),
-        ("agent", "[SUCCESS] B: reminded"),
+        ("execution", "[SUCCESS] A: sent"),
+        ("execution", "[SUCCESS] B: reminded"),
         ("user", "thanks"),
     ]
-    assert runtime.conversation_log.kinds[:2] == ["agent", "trigger"]  # event.kind reaches the log
+    assert runtime.conversation_log.kinds[:2] == ["execution", "trigger"]  # event.kind reaches the log
 
 
 # ---- async Jev working set --------------------------------------------------
@@ -139,7 +139,7 @@ def hooks(monkeypatch):
 
     def prepare(latest_text, transcript, message_type="user", working_set=None, current_turn=None):
         seen["working_set"] = working_set
-        return [{"role": "user", "content": f"<active_agents>{working_set}</active_agents>\n\n{current_turn}"}]
+        return [{"role": "user", "content": f"<working_set>{working_set}</working_set>\n\n{current_turn}"}]
 
     monkeypatch.setattr(agent_mod, "working_set_inputs", working_set_inputs)
     monkeypatch.setattr(agent_mod, "render_working_set", render_working_set)
@@ -184,7 +184,7 @@ async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkey
     runtime._make_llm_call = fake_llm
     await runtime.handle_events([InboundEvent(kind="user", text="hi")])
     assert hooks["working_set"] == "RENDERED"
-    assert "<active_agents>RENDERED</active_agents>" in captured["c"]
+    assert "<working_set>RENDERED</working_set>" in captured["c"]
 
 
 async def test_decisive_bm25_skips_jev_and_marks_the_leader(hooks, monkeypatch):

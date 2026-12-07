@@ -17,6 +17,8 @@ spellings (scripts/check_vocab.py exempts the arguments of ``compat.*`` calls).
 from __future__ import annotations
 
 from importlib import import_module
+from importlib.util import find_spec
+from pathlib import Path
 from typing import Any
 
 
@@ -42,6 +44,25 @@ def legacy(candidate: str) -> Any:
     """
 
     return load(candidate)
+
+
+def wire_name(current: str, legacy_name: str) -> str:
+    """A tag or tool name as the tree under test spells it: ``server/wire.py`` only exists after the wire rename."""
+
+    return current if _has_wire_module() else legacy_name
+
+
+def _has_wire_module() -> bool:
+    # looked up on disk: importing ``server`` here could create the data directories before the harness has set its own
+    spec = find_spec("server")
+    roots = spec.submodule_search_locations if spec else None
+    return any((Path(root) / "wire.py").is_file() for root in roots or [])
+
+
+def wire_names(current: str, legacy_name: str) -> tuple[str, str]:
+    """Both spellings of a wire name, for detectors that read results produced by either tree."""
+
+    return (current, legacy_name)
 
 
 def method(obj: Any, *names: str) -> Any:

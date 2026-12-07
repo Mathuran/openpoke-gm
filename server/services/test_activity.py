@@ -98,14 +98,14 @@ async def run_stub_turns(env):
         env.logs.record_action(AGENT, f"Calling GMAIL_REPLY_TO_THREAD with: {json.dumps(args)[:200]}")
         env.logs.record_tool_response(AGENT, "GMAIL_REPLY_TO_THREAD", json.dumps(result))
         env.logs.record_agent_response(AGENT, "Replied to Alice confirming the Q4 invoice.")
-        await event_queue.submit(InboundEvent(kind="agent", text=f"[SUCCESS] {AGENT}: Replied to Alice."))
+        await event_queue.submit(InboundEvent(kind="execution", text=f"[SUCCESS] {AGENT}: Replied to Alice."))
 
     async def interaction_runner(events):
         for event in events:  # what InteractionAgentRuntime._record_inbound does
             if event.kind == "user":
                 env.conv.record_user_message(event.text)
             else:
-                env.conv.record_agent_message(event.text, kind=event.kind)
+                env.conv.record_execution_message(event.text, kind=event.kind)
         if events[0].kind == "user":
             llm(
                 env.meter,
@@ -180,7 +180,7 @@ async def test_stub_turn_with_one_agent_produces_rows_tied_by_turn(env):
     assert rows[0]["verb"] == "USER_MESSAGE"
 
     rollups = {t["turn"]: t for t in feed["turns"]}
-    assert rollups[first]["kinds"] == ["user"] and rollups[second]["kinds"] == ["agent"]
+    assert rollups[first]["kinds"] == ["user"] and rollups[second]["kinds"] == ["execution"]
     assert rollups[first]["llm_calls"] == 2 and rollups[second]["llm_calls"] == 1
     assert rollups[first]["cost_usd"] == pytest.approx(0.002)
     assert rollups[first]["agents"] == [AGENT] and rollups[first]["duration_s"] >= 0
@@ -305,9 +305,9 @@ def test_legacy_lines_get_a_turn_by_time(env):
 def test_watcher_trigger_and_wire_rows(env):
     from server.services.trigger.records import TriggerRecord
 
-    env.conv.record_agent_message("Important: invoice overdue", kind="watcher")
-    env.conv.record_agent_message("[SUCCESS] Standup-reminder: sent", kind="trigger")
-    env.conv.record_agent_message("idle 3h", kind="heartbeat")
+    env.conv.record_execution_message("Important: invoice overdue", kind="watcher")
+    env.conv.record_execution_message("[SUCCESS] Standup-reminder: sent", kind="trigger")
+    env.conv.record_execution_message("idle 3h", kind="heartbeat")
     env.mock.execute(
         "GMAIL_REPLY_TO_THREAD",
         "u1",
@@ -342,7 +342,7 @@ def test_new_lines_outside_a_turn_keep_no_turn(env):
     with turn_scope("t_busy"):
         env.conv.record_user_message("in a turn")
         llm(env.meter, "server.agents.interaction_agent.runtime")
-    env.conv.record_agent_message("Important email from Bob", kind="watcher")  # same second, no turn
+    env.conv.record_execution_message("Important email from Bob", kind="watcher")  # same second, no turn
     llm(env.meter, "server.services.gmail.importance_classifier")
     rows = build_feed(env.sources, background=True)["rows"]
     assert {(r["actor"], r["turn"]) for r in rows} == {
@@ -425,25 +425,27 @@ def test_a_failed_gmail_call_makes_the_agent_row_an_error(env, real_tools):
     assert [(r["actor"], r["status"]) for r in rows] == [(agent, "error")]
 
 
-def test_search_task_fetches_nest_under_it(env):
+# The second spelling is the tool's name before the wire rename: logs written then still read.
+@pytest.mark.parametrize("tool", ["search_email", "task_email_search"])
+def test_search_task_fetches_nest_under_it(env, tool):
     from server.utils.turn_context import turn_scope
 
     agent = "Invoice finder"
     with turn_scope("t_search"):
         env.logs.record_request(agent, "Find Alice's invoices")
-        # What task_email_search does: log its queries and fetch, possibly several times.
+        # What the search tool does: log its queries and fetch, possibly several times.
         for query in ("from:alice invoice", "subject:Q4"):
-            env.logs.record_action("task_email_search", f"task_email_search search | query={query} | max_results=10")
+            env.logs.record_action(tool, f"{tool} search | query={query} | max_results=10")
             env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": query})
-        env.logs.record_action("task_email_search", "task_email_search completed | queries=2 | emails=1")
-        env.logs.record_action(agent, 'Calling task_email_search with: {"search_query": "Alice invoices"}')
-        env.logs.record_tool_response(agent, "task_email_search", '{"emails": []}')
+        env.logs.record_action(tool, f"{tool} completed | queries=2 | emails=1")
+        env.logs.record_action(agent, f'Calling {tool} with: {{"search_query": "Alice invoices"}}')
+        env.logs.record_tool_response(agent, tool, '{"emails": []}')
     env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": "label:INBOX"})  # the watcher, after the turn
     env.sources.agent_names = lambda: [agent]
 
     feed = build_feed(env.sources)
     gmail = [r for r in feed["rows"] if r["stream"] == "gmail"]
-    assert [(r["actor"], r["verb"]) for r in gmail] == [(agent, "task_email_search")]
+    assert [(r["actor"], r["verb"]) for r in gmail] == [(agent, tool)]
     assert gmail[0]["turn"] == "t_search" and "2 Gmail call(s)" in gmail[0]["summary"]
     detail = get_detail(gmail[0]["id"], env.sources)["detail"]
     assert [c["arguments"]["query"] for c in detail["gmail_calls"]] == ["from:alice invoice", "subject:Q4"]
@@ -453,14 +455,15 @@ def test_search_task_fetches_nest_under_it(env):
     assert [r["object"] for r in shown if r["background"]] == ["label:INBOX"]
 
 
-def test_trigger_tool_log_folds_into_the_agents_call(env):
+@pytest.mark.parametrize("tool", ["create_trigger", "createTrigger"])
+def test_trigger_tool_log_folds_into_the_agents_call(env, tool):
     from server.utils.turn_context import turn_scope
 
     agent = "Standup reminder"
     with turn_scope("t_trig"):
         env.logs.record_request(agent, "Remind me daily at 9")
-        env.logs.record_action(agent, "createTrigger succeeded | trigger_id=3")  # written by the tool
-        env.logs.record_action(agent, 'Calling createTrigger with: {"payload": "standup"}')
+        env.logs.record_action(agent, f"{tool} succeeded | trigger_id=3")  # written by the tool
+        env.logs.record_action(agent, f'Calling {tool} with: {{"payload": "standup"}}')
     env.sources.agent_names = lambda: [agent]
     rows = [r for r in build_feed(env.sources)["rows"] if "trigger" in r["verb"].lower()]
-    assert [(r["actor"], r["verb"], r["stream"]) for r in rows] == [(agent, "createTrigger", "trigger")]
+    assert [(r["actor"], r["verb"], r["stream"]) for r in rows] == [(agent, tool, "trigger")]

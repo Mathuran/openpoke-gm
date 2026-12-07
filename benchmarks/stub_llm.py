@@ -23,6 +23,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from benchmarks import compat
+
 STUB_PRICE_IN_PER_M = 2.0  # "as if" anthropic/claude-sonnet-5.5 on OpenRouter ($2 / $10 per M tokens)
 STUB_PRICE_OUT_PER_M = 10.0
 _STOP = {
@@ -107,8 +109,11 @@ def interaction_reply(request: dict[str, Any]) -> dict[str, Any]:
     if _tool_messages(request):
         return {"content": "", "tool_calls": []}  # finished: user has already been told
     prompt = next((m["content"] for m in request["messages"] if m.get("role") == "user"), "")
-    if "<new_agent_message" in prompt:
-        report = _between(prompt, "new_agent_message")
+    inbound_tag = next(
+        (t for t in compat.wire_names("new_execution_message", "new_agent_message") if f"<{t}" in prompt), ""
+    )
+    if inbound_tag:
+        report = _between(prompt, inbound_tag)
         return {"content": "", "tool_calls": [_call("send_message_to_user", {"message": f"done. {report[:160]}"})]}
     body = _between(prompt, "new_user_message")
     if not any(word in body.lower() for word in _TASK_WORDS):
@@ -137,7 +142,9 @@ def execution_reply(request: dict[str, Any]) -> dict[str, Any]:
             "body": "stub draft",
         }
         return {"content": "", "tool_calls": [_call("gmail_create_draft", args)]}
-    return {"content": "", "tool_calls": [_call("task_email_search", {"search_query": instructions[:200]})]}
+    offered = _tool_names(request)
+    search_tool = next(n for n in compat.wire_names("search_email", "task_email_search") if n in offered)
+    return {"content": "", "tool_calls": [_call(search_tool, {"search_query": instructions[:200]})]}
 
 
 def search_reply(request: dict[str, Any]) -> dict[str, Any]:

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from html import escape
 from typing import TYPE_CHECKING, Any
 
+from ... import wire
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import request_chat_completion
@@ -19,7 +20,12 @@ from .tools import ToolResult, build_tool_schemas, handle_tool_call
 if TYPE_CHECKING:  # pragma: no cover
     from ...services.conversation.event_queue import InboundEvent
 
-_SOURCE_LABELS = {"agent": "agent", "trigger": "trigger", "watcher": "watcher", "heartbeat": "heartbeat"}
+_SOURCE_LABELS = {
+    wire.EXECUTION_KIND: wire.EXECUTION_KIND,
+    "trigger": "trigger",
+    "watcher": "watcher",
+    "heartbeat": "heartbeat",
+}
 # Shown when part of a failed turn will not be retried.
 FAILURE_NOTICE = "something went wrong on my end and i couldn't finish that. check what got done before you ask again."
 
@@ -64,8 +70,10 @@ def render_event_blocks(events: list["InboundEvent"]) -> str:
         if event.kind == "user":
             blocks.append(f"<new_user_message>\n{body}\n</new_user_message>")
         else:
-            label = _SOURCE_LABELS.get(event.kind, "agent")
-            blocks.append(f'<new_agent_message source="{escape(label, quote=True)}">\n{body}\n</new_agent_message>')
+            label = _SOURCE_LABELS.get(event.kind, wire.EXECUTION_KIND)
+            blocks.append(
+                f'<{wire.NEW_EXECUTION_MESSAGE} source="{escape(label, quote=True)}">\n{body}\n</{wire.NEW_EXECUTION_MESSAGE}>'
+            )
     return "\n\n".join(blocks)
 
 
@@ -206,7 +214,7 @@ class InteractionAgentRuntime:
         if event.kind == "user":
             self.conversation_log.record_user_message(event.text)
         else:
-            self.conversation_log.record_agent_message(event.text, kind=event.kind)
+            self.conversation_log.record_execution_message(event.text, kind=event.kind)
         try:
             event.recorded = True
         except AttributeError:  # pragma: no cover - non-dataclass test doubles
@@ -246,15 +254,17 @@ class InteractionAgentRuntime:
             )
 
     # Handle incoming messages from execution agents and generate appropriate responses
-    async def handle_agent_message(self, agent_message: str) -> InteractionResult:
+    async def handle_execution_message(self, execution_message: str) -> InteractionResult:
         """Process a status update emitted by an execution agent."""
 
         try:
             transcript_before = self._load_conversation_transcript()
-            self.conversation_log.record_agent_message(agent_message)
+            self.conversation_log.record_execution_message(execution_message)
 
             system_prompt = build_system_prompt()
-            messages = prepare_message_with_history(agent_message, transcript_before, message_type="agent")
+            messages = prepare_message_with_history(
+                execution_message, transcript_before, message_type=wire.EXECUTION_KIND
+            )
 
             logger.info("Processing execution agent results")
             summary = await self._run_interaction_loop(system_prompt, messages)
@@ -376,7 +386,7 @@ class InteractionAgentRuntime:
         args = tool_call.arguments
         if tool_call.name == "send_message_to_user":
             text = args.get("message")
-        elif tool_call.name == "send_draft":
+        elif tool_call.name == wire.SHOW_DRAFT:
             text = "\n".join(str(args.get(k, "")) for k in ("to", "subject", "body"))
         else:
             return ""

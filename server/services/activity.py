@@ -30,6 +30,7 @@ from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import Any
 
+from .. import wire
 from ..logging_config import logger
 
 SOURCES = ("chat", "agent", "gmail", "llm", "trigger")
@@ -260,15 +261,17 @@ def _chat_stream(sources: ActivitySources) -> list[_Item]:
             by_time="at" not in attrs,
             detail=detail,
         )
-        if tag == "user_message":
+        if tag == wire.USER_MESSAGE:
             row.actor, row.verb = "user", "USER_MESSAGE"
             detail["inbound_kind"] = "user"
-        elif tag == "poke_reply":
+        elif tag == wire.ASSISTANT_REPLY:
             row.verb = "REPLY"
         elif tag == "wait":
             row.verb = "WAIT"
-        elif tag == "agent_message":
-            kind = attrs.get("source") or "agent"  # the line attribute is still called source; old lines have none
+        elif tag == wire.EXECUTION_MESSAGE:
+            kind = (
+                attrs.get("source") or wire.EXECUTION_KIND
+            )  # the line attribute is called source; old lines have none
             detail["inbound_kind"] = kind
             results = _RESULT_LINE.findall(payload)
             names = sorted({name.strip() for _, name in results})
@@ -289,15 +292,15 @@ def _chat_stream(sources: ActivitySources) -> list[_Item]:
 
 _CALLING = re.compile(r"^Calling (\S+) with: (.*)$", re.DOTALL)
 # Tools also log their own calls: "<tool> succeeded | …" / "<tool> failed | …" (and the email
-# search task's "task_email_search search | …"). Some go to the agent's own log (triggers),
+# search task's "search_email search | …"). Some go to the agent's own log (triggers),
 # some to a log of their own named after the tool (_TOOL_LOG_SLUGS). The agent's "Calling …"
 # line already records the call, so tool log lines fold into it instead of becoming rows.
 _TOOL_LOG_LINE = re.compile(r"^(\w+) (succeeded|failed|search|completed)\b\s*\|?\s*(.*)$", re.DOTALL)
-_TOOL_LOG_SLUGS = {"gmail-execution-agent", "task-email-search"}
+# ``task-email-search`` is the search tool's log from before it was renamed; old logs still show.
+_TOOL_LOG_SLUGS = {"gmail-execution-agent", "search-email", "task-email-search"}
 # Execution-agent tool name -> the Composio slug it calls (others: the name upper-cased).
 _TOOL_SLUGS = {
     "gmail_create_draft": "GMAIL_CREATE_EMAIL_DRAFT",
-    "gmail_execute_draft": "GMAIL_SEND_DRAFT",
     "gmail_forward_email": "GMAIL_FORWARD_MESSAGE",
     "gmail_reply_to_thread": "GMAIL_REPLY_TO_THREAD",
     "gmail_update_draft": "GMAIL_UPDATE_DRAFT",
@@ -308,7 +311,7 @@ _TOOL_SLUGS = {
     "gmail_search_people": "GMAIL_SEARCH_PEOPLE",
 }
 # Tools that run other Gmail calls inside them: every such call in their window nests under them.
-_NESTED_SLUGS = {"task_email_search": {"GMAIL_FETCH_EMAILS"}}
+_NESTED_SLUGS = {wire.SEARCH_EMAIL: {"GMAIL_FETCH_EMAILS"}}
 _ARG_KEYS = (
     "subject",
     "query",
@@ -464,7 +467,7 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
 
 
 def _tool_log_stream(sources: ActivitySources, slug: str) -> list[_Item]:
-    """A tool's own log (``gmail-execution-agent``, ``task_email_search``): rows only for
+    """A tool's own log (``gmail-execution-agent``, ``search_email``): rows only for
     lines no agent call claims (see ``_fold_into_actions``), and never with the log's name
     as the actor."""
 
@@ -691,7 +694,7 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     For each ``Calling <tool>`` row, the mock audit entries and tool log lines that ran
     in its window (since the agent's previous log line), in the same turn, for the slug the
     tool calls (case-insensitive), attach to it: one for a direct Gmail tool, all of them for
-    a tool that nests calls (``task_email_search``). The row keeps the agent as actor; its
+    a tool that nests calls (``search_email``). The row keeps the agent as actor; its
     status comes from the audit. Folded items stay in their streams (for the cursor) but emit
     nothing. Audit entries no agent call claims, outside any turn, are the importance
     watcher's mailbox polls: ``background``.
@@ -718,7 +721,8 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
         key=lambda r: r.sort,
     )
     for action in actions:
-        tool = str(action.detail.get("tool") or action.verb)
+        written = str(action.detail.get("tool") or action.verb)  # as the log spells it: logs outlive renames
+        tool = wire.canonical_tool_name(written)
         nested = _NESTED_SLUGS.get(tool.lower())
         slug = _TOOL_SLUGS.get(tool.lower(), tool.upper())
         wanted = nested or {slug}
@@ -728,7 +732,8 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
         lines = [
             r
             for r in tool_log
-            if _fits(r, action, start, end, taken) and r.verb.lower() in ({tool.lower()} | {w.lower() for w in wanted})
+            if _fits(r, action, start, end, taken)
+            and r.verb.lower() in ({tool.lower(), written.lower()} | {w.lower() for w in wanted})
         ]
         if not nested:  # one Gmail call per direct tool call: the latest before the log line
             calls, lines = calls[-1:], lines[-1:]
@@ -910,8 +915,8 @@ def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
             t["cost_usd"] += float(call.get("cost_usd") or 0.0)
             t["prompt_tokens"] += int(call.get("prompt_tokens") or 0)
             t["completion_tokens"] += int(call.get("completion_tokens") or 0)
-        if row.detail.get("kind") == "chat" and row.detail.get("tag") in ("user_message", "agent_message"):
-            t["kinds"].add(row.detail.get("inbound_kind") or "agent")
+        if row.detail.get("kind") == "chat" and row.detail.get("tag") in (wire.USER_MESSAGE, wire.EXECUTION_MESSAGE):
+            t["kinds"].add(row.detail.get("inbound_kind") or wire.EXECUTION_KIND)
         if row.detail.get("kind") == "agent":
             t["agents"].add(row.actor)
         if row.status == "error":

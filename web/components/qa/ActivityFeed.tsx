@@ -18,7 +18,7 @@ const STREAM_DOT: Record<string, string> = {
 
 const KIND_CHIP: Record<string, string> = {
   user: 'bg-sky-50 text-sky-700 ring-sky-200',
-  agent: 'bg-violet-50 text-violet-700 ring-violet-200',
+  execution: 'bg-violet-50 text-violet-700 ring-violet-200',
   watcher: 'bg-amber-50 text-amber-700 ring-amber-200',
   trigger: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   heartbeat: 'bg-gray-50 text-gray-600 ring-gray-200',

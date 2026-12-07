@@ -125,19 +125,20 @@ async def run(
         self, payload, *_
     ):  # the original code's dispatch: one task, one interaction agent turn, per batch
         runtime = irt.InteractionAgentRuntime()
-        tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_agent_message(payload))))
+        tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_execution_message(payload))))
 
     patches = [
         mock.patch.object(bm, "ExecutionAgentRuntime", FakeExec),
         mock.patch.object(irt.InteractionAgentRuntime, "_make_llm_call", llm),
     ]
     if event_queue_mod is None:  # original tree: keep its own dispatch, count the turns it starts
-        original = irt.InteractionAgentRuntime.handle_agent_message
+        original_name = "handle_agent_message"  # the original tree's name: this file also runs there, unrenamed
+        original = getattr(irt.InteractionAgentRuntime, original_name)
 
         async def counted(self, payload):
             await count_turn(original(self, payload))
 
-        patches.append(mock.patch.object(irt.InteractionAgentRuntime, "handle_agent_message", counted))
+        patches.append(mock.patch.object(irt.InteractionAgentRuntime, original_name, counted))
     elif legacy:
         patches.append(mock.patch.object(bm.ExecutionBatchManager, "_dispatch_to_interaction_agent", legacy_dispatch))
     else:

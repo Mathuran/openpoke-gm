@@ -45,8 +45,8 @@ def test_interaction_prompt_is_ordered_stable_to_volatile():
     from server.agents.interaction_agent.agent import prepare_message_with_history
 
     content = prepare_message_with_history("new event", "old history", working_set="<agent name='A'/>")[0]["content"]
-    assert content.index("<conversation_history>") < content.index("<active_agents>")
-    assert content.index("<active_agents>") < content.index("<new_user_message>")
+    assert content.index("<conversation_history>") < content.index("<working_set>")
+    assert content.index("<working_set>") < content.index("<new_user_message>")
 
 
 async def test_system_prompt_is_built_once_per_turn(monkeypatch):
