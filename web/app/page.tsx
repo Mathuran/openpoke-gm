@@ -271,10 +271,10 @@ export default function Page() {
           onTogglePanel={togglePanel}
         />
 
-        <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
           <div
             className={`card flex min-h-0 flex-col overflow-hidden ${
-              panelOpen ? 'w-[40%] min-w-[340px] max-w-2xl' : 'mx-auto w-full max-w-2xl'
+              panelOpen ? 'flex-1 sm:w-[40%] sm:min-w-[340px] sm:max-w-2xl sm:flex-none' : 'mx-auto w-full max-w-2xl'
             }`}
           >
             <Avatar
