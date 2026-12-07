@@ -2,7 +2,6 @@
 
 It runs as a service beside OpenPoke: mailboxes, threads, labels, drafts, search
 and delivery between accounts. Select it in the Settings modal (stored in settings.json) or with OPENPOKE_GMAIL_BACKEND=mock.
-Design notes and roadmap: .claude/plans/mocked-gmail-plan.md.
 """
 
 from __future__ import annotations

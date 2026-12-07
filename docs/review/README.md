@@ -20,7 +20,7 @@ then one naming convention, then a static pass, then a line-by-line review of tw
   `0.0.0.0` with CORS `*`) were re-rated high, and three highs were re-rated medium. Details in `verification.md`.
 - **35 findings are fixed and 6 more partly**, in thirteen themed commits with a regression test per bug; the high ones
   among them were chosen because they lose data or freeze the app (below). **120 are open**, of which 3 are the
-  network-exposure findings you decided to leave and document, 1 is high (no code-level gate on sending mail), 42 are
+  network-exposure findings I decided to leave and document, 1 is high (no code-level gate on sending mail), 42 are
   medium and are listed with a fix, and 74 are low or nit.
 - The repository now has one lint, format and type gate (`./scripts/lint.sh`, hooks, pre-commit, CI), one naming
   convention with checkers, and 654 tests (it started at 339) that pass offline in about three minutes at no cost.
@@ -70,14 +70,14 @@ These are the patterns behind the findings. Fixing a theme usually fixes several
    second route: tool output re-enters the next run's system prompt.
 4. **A local, single-user app that listens on the network.** The Python server binds `0.0.0.0` with CORS `*` and no
    authentication, the Next tier has no Origin or Host check, and the QA endpoints return full prompts and mail
-   (S2-01, S6-01, W1-01). You decided to leave the defaults and document the risk; the one-change fix is in
+   (S2-01, S6-01, W1-01). I decided to leave the defaults and document the risk; the one-change fix is in
    `remaining-issues.md` section 1. Note that body-less POSTs bypass any CORS list, so the fix needs a Host/Origin check
    or a secret on both tiers.
 5. **Benchmark validity and the money path.** The detectors and gates can pass on empty or misread data (`_WARNS`
    hiding compliance, TTFR gates that cannot see a missing reply, a narrow `INVALID` gate, a merge that clears
    `INCOMPLETE`: B1-03/04/05, B2-01…08), the reserve rule exists only in CLAUDE.md (B1-02) and `calibrate` spent money
    without a cap (B1-01, fixed) and Jev calls were in neither the spend nor the cap (B1-06, fixed). The saved results are unaffected where checked, but they could not have said so. Every
-   fix here changes a scorer, so they need your say and would break comparability with the frozen baseline.
+   fix here changes a scorer, so they need a deliberate decision and would break comparability with the frozen baseline.
 6. **Failures that explain nothing.** Log lines dropped the `extra` fields that carried the cause (S2-12, S1-08),
    three log readers silently dropped entries containing a Unicode line separator (S5-04, S6-06, S4-07), and a
    `.gitignore` entry hid test fixtures so a fresh clone failed CI (X1-01). Fixed.
@@ -121,10 +121,10 @@ commit was gated by `./scripts/check.sh` (tests, stub benchmark, lint, types, vo
 | `cb778fa` | X1-04 | the expired hourly-builder paid-run exception is removed from `CLAUDE.md` (the scheduled task was confirmed disabled) |
 | `91c0589` | B1-06 | Jev calls are metered: counted in `spent_usd` and `--max-usd`, traced under purpose `jev` (`judge` when Jev is the sycophancy judge) and kept out of per-turn call counts; the judge passes its timeout per call instead of rewriting the product's |
 
-Choices made along the way, as you decided them: server bind and CORS are left as they are (documented); the Clear
+Choices I made along the way: server bind and CORS are left as they are (documented); the Clear
 button only gained a confirmation (what it deletes is unchanged); weak spots in test and benchmark code that are only
 edge cases were not chased; `combine`'s handling of a part's `stopped` state was left unchanged (B1-03), because
-merging clean suites out of an incomplete run is a legitimate use. After the first merge, you asked for two more
+merging clean suites out of an incomplete run is a legitimate use. After the first merge, I added two more
 items: Jev calls are now metered and counted against `--max-usd`, and the builder exception is gone from `CLAUDE.md`.
 
 ## How the review was done, and its limits

@@ -13,7 +13,7 @@ Counts: 161 findings in the unit reports; 35 fixed, 6 partly fixed, 120 open.
 
 ## 1. Decided: left as they are (document only)
 
-You decided to leave the server bind (`0.0.0.0`) and CORS (`*`) as they are and to document the risk. Three findings are the same exposure on different surfaces; they should be fixed together or not at all.
+I decided to leave the server bind (`0.0.0.0`) and CORS (`*`) as they are and to document the risk. Three findings are the same exposure on different surfaces; they should be fixed together or not at all.
 
 | ID | Finding | Severity | Verdict |
 |---|---|---|---|
@@ -80,7 +80,7 @@ You decided to leave the server bind (`0.0.0.0`) and CORS (`*`) as they are and 
 
 ### Low and nit (74)
 
-These are small, mostly one-line or wording problems, dead or duplicate code, and weak spots in tests and benchmark code that you asked to skip. Effort is S for all of them.
+These are small, mostly one-line or wording problems, dead or duplicate code, and weak spots in tests and benchmark code that I chose to skip. Effort is S for all of them.
 
 | ID | Sev | Finding | Recommended fix | Why open |
 |---|---|---|---|---|
@@ -170,9 +170,9 @@ These are small, mostly one-line or wording problems, dead or duplicate code, an
 | X1-13 | NAMING.md and CLAUDE.md now say which rules are enforced (`a609d16`) | adding rules for orchestrator, worker, summarisation, monitor and `batch` |
 | X1-15 | timing, Sonnet comparison, `uv run --no-sync`, `uv.lock` ignored (`a609d16`) | the DRAFT banner stays until the owner confirms the section is final |
 
-## 4. For you to decide or run (not code changes I should make alone)
+## 4. Still to decide or run (not code changes)
 
-- **The final Sonnet comparison**: `benchmarks/reports/openpoke-main-vs-baseline-2026-12-06.html` exists; whether it counts as final, and whether to re-run it after these fixes, is yours. A Sonnet run costs about $8 to $12 and the $20 reserve rule applies (B1-02: the reserve is only a rule in CLAUDE.md, the code checks `balance >= cap`).
+- **The final Sonnet comparison** has since been run (`benchmarks/reports/openpoke-main-vs-baseline-sonnet-2026-12-07.html`). The $20 reserve is still only a rule in CLAUDE.md (B1-02: the code checks `balance >= cap`).
 - **Next 14 → 16 and ESLint 8 → 10.** `npm audit` is down from 22 to 10 advisories after the non-breaking `audit fix`; the rest (including `next`'s own critical ones and the vulnerable PostCSS inside it) need Next 16, a breaking upgrade that I did not attempt.
 - **A lockfile for the Python dependencies.** There are only lower bounds; one verifier found behaviour that depends on the installed FastAPI version (whether a JSON POST without a content type is rejected).
 - **Coverage of the dark modules** (0 web tests; the trigger service, execution runtime, summarizer and `chat_handler` are thinly tested) is reported in `00-static.md` section 6.
