@@ -8,6 +8,14 @@ from server.openrouter_client import metering
 
 
 @pytest.fixture(autouse=True)
+def _data_dir_in_tmp(tmp_path, monkeypatch):
+    """Anything that resolves ``data_dir()`` at call time (the saved Gmail user id, ...) writes under tmp, not server/data.
+
+    Tests that need a data dir of their own set OPENPOKE_DATA_DIR again."""
+    monkeypatch.setenv("OPENPOKE_DATA_DIR", str(tmp_path / "data"))
+
+
+@pytest.fixture(autouse=True)
 def _no_typing_wait(monkeypatch):
     """Inboxes built in tests start turns at once; the typing wait has its own tests."""
     monkeypatch.setenv("OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS", "0")

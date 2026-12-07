@@ -4,12 +4,13 @@ import json
 import os
 import threading
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import status
 from fastapi.responses import JSONResponse
 
-from ...config import Settings, get_settings
+from ...config import Settings, data_dir, get_settings
 from ...logging_config import logger
 from ...schemas import GmailConnectPayload, GmailDisconnectPayload, GmailStatusPayload
 from ...utils import error_response
@@ -34,6 +35,39 @@ def _current_backend(settings: Settings | None = None) -> str:
     return "mock" if (settings or get_settings()).gmail_is_mock else "composio"
 
 
+def _user_ids_path() -> Path:
+    # Resolved on each call so OPENPOKE_DATA_DIR changes (tests, benchmarks) are honoured.
+    return data_dir() / "gmail_user_ids.json"
+
+
+def _persist_user_ids() -> None:
+    """Write the active ids to disk so the watcher still has one after a restart. The caller holds the lock."""
+
+    path = _user_ids_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_name(path.name + ".tmp")
+        temp.write_text(json.dumps(_ACTIVE_USER_IDS, sort_keys=True), encoding="utf-8")
+        os.replace(temp, path)
+    except OSError as exc:
+        logger.warning("could not save the active Gmail user id", extra={"error": str(exc), "path": str(path)})
+
+
+def _restore_user_ids() -> None:
+    """Load the ids saved by an earlier run; an id set in this run is kept."""
+
+    try:
+        stored = json.loads(_user_ids_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(stored, dict):
+        return
+    with _ACTIVE_USER_ID_LOCK:
+        for backend, user_id in stored.items():
+            if backend in ("mock", "composio") and isinstance(user_id, str) and user_id.strip():
+                _ACTIVE_USER_IDS.setdefault(backend, user_id.strip())
+
+
 def _set_active_gmail_user_id(user_id: str | None) -> None:
     """Set the active user id for the current backend (None clears it)."""
 
@@ -44,6 +78,7 @@ def _set_active_gmail_user_id(user_id: str | None) -> None:
             _ACTIVE_USER_IDS[backend] = sanitized
         else:
             _ACTIVE_USER_IDS.pop(backend, None)
+        _persist_user_ids()
 
 
 def get_active_gmail_user_id() -> str | None:
@@ -96,6 +131,7 @@ def prepare_gmail_backend(settings: Settings | None = None) -> None:
     Only fills in a missing id, so a connection the user already made on the mock side is kept."""
 
     resolved = settings or get_settings()
+    _restore_user_ids()  # both backends: the ids the user connected in an earlier run
     if not resolved.gmail_is_mock:
         return
     _get_composio_client(resolved)  # builds the mock (and seeds it) eagerly

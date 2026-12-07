@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -66,24 +67,49 @@ def _handle_response_error(exc: httpx.HTTPStatusError) -> None:
     raise OpenRouterError(f"OpenRouter request failed ({response.status_code}): {detail}") from exc
 
 
-async def _post_chat_completion(url: str, payload: dict[str, object], api_key: str | None) -> dict[str, Any]:
-    async with httpx.AsyncClient() as client:
+# A failed call is retried a couple of times: one 429 or 502 would otherwise be final (a lost important-email alert,
+# an agent run reported as failed after it had already sent mail). Only failures that cannot have produced a billed
+# generation are retried: refused or unreachable (connect errors, pool timeouts) and these statuses. A read timeout is
+# never retried, because the generation may still complete and be billed.
+_RETRY_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504, 529})
+_RETRYABLE_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+_RETRY_DELAYS = (0.5, 1.5)  # seconds before the 2nd and the 3rd attempt
+_RETRY_AFTER_CAP = 5.0  # seconds; a longer Retry-After is not waited out
+
+
+def _retry_delay(attempt: int, response: httpx.Response | None) -> float:
+    delay = _RETRY_DELAYS[attempt]
+    retry_after = response.headers.get("retry-after") if response is not None else None
+    if retry_after:
         try:
-            response = await client.post(
-                url,
-                headers=_headers(api_key=api_key),
-                json=payload,
-                timeout=60.0,  # Set reasonable timeout instead of None
-            )
+            delay = max(delay, min(float(retry_after), _RETRY_AFTER_CAP))
+        except ValueError:
+            pass  # an HTTP-date Retry-After: keep the backoff delay
+    return delay
+
+
+async def _post_chat_completion(url: str, payload: dict[str, object], api_key: str | None) -> dict[str, Any]:
+    headers = _headers(api_key=api_key)  # a missing key fails at once and is never retried
+    async with httpx.AsyncClient() as client:
+        for attempt in range(len(_RETRY_DELAYS) + 1):
+            is_last = attempt == len(_RETRY_DELAYS)
+            try:
+                response = await client.post(url, headers=headers, json=payload, timeout=60.0)
+            except _RETRYABLE_ERRORS as exc:
+                if is_last:
+                    raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
+                await asyncio.sleep(_retry_delay(attempt, None))
+                continue
+            except httpx.HTTPError as exc:
+                raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
+            if response.status_code in _RETRY_STATUSES and not is_last:
+                await asyncio.sleep(_retry_delay(attempt, response))
+                continue
             try:
                 response.raise_for_status()
             except httpx.HTTPStatusError as exc:
                 _handle_response_error(exc)
             return response.json()
-        except httpx.HTTPStatusError as exc:  # pragma: no cover - handled above
-            _handle_response_error(exc)
-        except httpx.HTTPError as exc:
-            raise OpenRouterError(f"OpenRouter request failed: {exc}") from exc
 
     raise OpenRouterError("OpenRouter request failed: unknown error")
 

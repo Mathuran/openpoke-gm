@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from server.services import runtime_settings as rs
@@ -129,3 +131,77 @@ def test_switch_resets_the_watchers_warmup(backends):
     watcher._has_seeded_initial_snapshot = True
     client.switch_gmail_backend("mock")
     assert watcher._has_seeded_initial_snapshot is False  # the new mailbox is marked seen, not announced
+
+
+# -- the connected Gmail user id survives a restart (review S2-02) ------------------------------------
+
+
+def _restart(monkeypatch):
+    """A new process: the in-memory ids are gone, the data dir is not."""
+
+    monkeypatch.setattr(client, "_ACTIVE_USER_IDS", {})
+
+
+def test_a_connected_user_id_is_still_there_after_a_restart(backends, monkeypatch):
+    client._set_active_gmail_user_id("web-real")
+    _restart(monkeypatch)
+    assert client.get_active_gmail_user_id() is None  # nothing in memory yet
+
+    client.prepare_gmail_backend()  # what the app does at start-up
+
+    assert client.get_active_gmail_user_id() == "web-real"  # the watcher can poll without a new connect
+
+
+def test_each_backends_id_is_restored_separately(backends, monkeypatch):
+    client.switch_gmail_backend("mock")
+    client._set_active_gmail_user_id("mock-alice")
+    client.switch_gmail_backend("composio")
+    client._set_active_gmail_user_id("web-real")
+    _restart(monkeypatch)
+
+    client.prepare_gmail_backend()
+    assert client.get_active_gmail_user_id() == "web-real"
+    client.switch_gmail_backend("mock")
+    assert client.get_active_gmail_user_id() == "mock-alice"  # not reset to the auto-connect default
+
+
+def test_disconnecting_is_remembered_across_a_restart(backends, monkeypatch):
+    client._set_active_gmail_user_id("web-real")
+    client._set_active_gmail_user_id(None)
+    _restart(monkeypatch)
+
+    client.prepare_gmail_backend()
+    assert client.get_active_gmail_user_id() is None
+
+
+def test_an_id_set_in_this_run_wins_over_the_saved_one(backends, monkeypatch):
+    client._set_active_gmail_user_id("old")
+    _restart(monkeypatch)
+    client._ACTIVE_USER_IDS["composio"] = "new"  # connected again before start-up finished
+
+    client._restore_user_ids()
+    assert client.get_active_gmail_user_id() == "new"
+
+
+@pytest.mark.parametrize("content", ["{not json", "[1, 2]", '{"composio": 7, "other": "x", "mock": " "}', ""])
+def test_a_damaged_saved_file_is_ignored(backends, tmp_path, monkeypatch, content):
+    (tmp_path / "gmail_user_ids.json").write_text(content, encoding="utf-8")
+    _restart(monkeypatch)
+
+    client.prepare_gmail_backend()  # must not raise
+    assert client.get_active_gmail_user_id() is None
+
+
+def test_the_saved_file_is_written_whole(backends, tmp_path):
+    client._set_active_gmail_user_id("web-real")
+    assert json.loads((tmp_path / "gmail_user_ids.json").read_text(encoding="utf-8")) == {"composio": "web-real"}
+    assert not list(tmp_path.glob("gmail_user_ids.json.tmp"))  # the temp file was moved into place
+
+
+def test_a_save_that_fails_does_not_break_connecting(backends, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(client.os, "replace", refuse)
+    client._set_active_gmail_user_id("web-real")  # logs a warning, keeps the id in memory
+    assert client.get_active_gmail_user_id() == "web-real"

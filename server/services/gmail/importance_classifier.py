@@ -6,7 +6,6 @@ import json
 from typing import Any
 
 from ...config import get_settings
-from ...logging_config import logger
 from ...openrouter_client import OpenRouterError, request_chat_completion
 from .processing import ProcessedEmail
 
@@ -99,17 +98,23 @@ def _format_email_payload(email: ProcessedEmail) -> str:
     return "Email Metadata:\n" + "\n".join(header_lines) + "\n\nCleaned Body:\n" + (email.clean_text or "(empty body)")
 
 
+class ClassificationError(RuntimeError):
+    """The classifier could not decide (LLM error, no key, an unusable answer). Not the same as "not important"."""
+
+
 async def classify_email_importance(email: ProcessedEmail) -> Importance | None:
     """Return the summary (an ``Importance`` str with ``.urgent``) when the email
-    should be surfaced; otherwise None. One LLM call decides both."""
+    should be surfaced; None when it is not important. One LLM call decides both.
+
+    Raises ``ClassificationError`` when it could not decide, so the caller can try again instead of treating the mail
+    as seen."""
 
     settings = get_settings()
     api_key = settings.openrouter_api_key
     model = settings.email_classifier_model
 
     if not api_key:
-        logger.warning("Skipping importance check; OpenRouter API key missing")
-        return None
+        raise ClassificationError("OpenRouter API key missing")
 
     user_payload = _format_email_payload(email)
     messages = [{"role": "user", "content": user_payload}]
@@ -123,17 +128,9 @@ async def classify_email_importance(email: ProcessedEmail) -> Importance | None:
             tools=[_TOOL_SCHEMA],
         )
     except OpenRouterError as exc:
-        logger.error(
-            "Importance classification failed",
-            extra={"message_id": email.id, "error": str(exc)},
-        )
-        return None
-    except Exception:  # pragma: no cover - defensive
-        logger.exception(
-            "Unexpected error during importance classification",
-            extra={"message_id": email.id},
-        )
-        return None
+        raise ClassificationError(f"LLM call failed: {exc}") from exc
+    except Exception as exc:  # pragma: no cover - defensive
+        raise ClassificationError(f"unexpected error: {exc}") from exc
 
     choice = (response.get("choices") or [{}])[0]
     message = choice.get("message") or {}
@@ -147,11 +144,7 @@ async def classify_email_importance(email: ProcessedEmail) -> Importance | None:
         raw_arguments = function_block.get("arguments")
         arguments = _coerce_arguments(raw_arguments)
         if arguments is None:
-            logger.warning(
-                "Importance tool returned invalid arguments",
-                extra={"message_id": email.id},
-            )
-            return None
+            raise ClassificationError("the importance tool returned invalid arguments")
 
         important = bool(arguments.get("important"))
         summary = arguments.get("summary")
@@ -160,21 +153,13 @@ async def classify_email_importance(email: ProcessedEmail) -> Importance | None:
             return None
 
         if not isinstance(summary, str) or not summary.strip():
-            logger.warning(
-                "Importance tool marked email important without summary",
-                extra={"message_id": email.id},
-            )
-            return None
+            raise ClassificationError("the importance tool marked the email important without a summary")
 
         # Missing or non-boolean urgency counts as urgent: never hold what might be time-sensitive.
         urgent = arguments.get("urgent")
         return Importance(summary.strip(), urgent if isinstance(urgent, bool) else True)
 
-    logger.debug(
-        "Importance classification produced no tool call",
-        extra={"message_id": email.id},
-    )
-    return None
+    raise ClassificationError("the model did not call the importance tool")
 
 
 def _coerce_arguments(raw: Any) -> dict[str, Any] | None:
@@ -186,10 +171,11 @@ def _coerce_arguments(raw: Any) -> dict[str, Any] | None:
         if not raw.strip():
             return {}
         try:
-            return json.loads(raw)
+            parsed = json.loads(raw)
         except json.JSONDecodeError:
             return None
+        return parsed if isinstance(parsed, dict) else None
     return None
 
 
-__all__ = ["Importance", "classify_email_importance"]
+__all__ = ["ClassificationError", "Importance", "classify_email_importance"]

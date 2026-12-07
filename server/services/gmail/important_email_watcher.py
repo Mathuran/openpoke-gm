@@ -32,6 +32,11 @@ DEFAULT_POLL_INTERVAL_SECONDS = (
 DEFAULT_LOOKBACK_MINUTES = 10
 DEFAULT_MAX_RESULTS = 50
 DEFAULT_SEEN_LIMIT = 300
+# A mail the classifier could not decide on is tried again on later polls (while it is still in the lookback window),
+# up to this many times in all; after that it is marked seen so one unclassifiable mail cannot cost a call per poll.
+MAX_CLASSIFY_ATTEMPTS = 5
+# The query window is at least one poll interval plus this margin, so a long interval cannot skip mail.
+LOOKBACK_MARGIN_SECONDS = 60.0
 
 
 _DATA_DIR = data_dir()
@@ -68,6 +73,8 @@ class ImportantEmailWatcher:
         self._cleaner = EmailTextCleaner(max_url_length=60)
         self._has_seeded_initial_snapshot = False
         self._last_poll_timestamp: datetime | None = None
+        self._classify_attempts: dict[str, int] = {}  # message id -> failed classifications so far
+        self._warned_not_connected = False
 
     @property
     def _poll_interval(self) -> float:
@@ -102,6 +109,8 @@ class ImportantEmailWatcher:
             self._seen_store = GmailSeenStore(_default_seen_path(), DEFAULT_SEEN_LIMIT)
         self._has_seeded_initial_snapshot = False
         self._last_poll_timestamp = None
+        self._classify_attempts = {}
+        self._warned_not_connected = False
         self.wake()
 
     # Start the background email polling task
@@ -176,11 +185,16 @@ class ImportantEmailWatcher:
 
         composio_user_id = get_active_gmail_user_id()
         if not composio_user_id:
-            logger.debug("Gmail not connected; skipping importance poll")
+            if not self._warned_not_connected:
+                logger.warning("Gmail is not connected; the important email watcher is not polling")
+                self._warned_not_connected = True
             return
+        self._warned_not_connected = False
 
         # Gmail's `newer_than:` has no minutes unit (`m` means months), so use an epoch cutoff.
-        lookback_start = poll_started_at - timedelta(minutes=self._lookback_minutes)
+        # The window is never shorter than one poll interval, or mail arriving between two polls would not be queried.
+        lookback_seconds = max(self._lookback_minutes * 60.0, self._poll_interval + LOOKBACK_MARGIN_SECONDS)
+        lookback_start = poll_started_at - timedelta(seconds=lookback_seconds)
         query = f"label:INBOX after:{int(lookback_start.timestamp())}"
         arguments = {
             "query": query,
@@ -202,6 +216,9 @@ class ImportantEmailWatcher:
             query=query,
             cleaner=self._cleaner,
         )
+
+        fetched_ids = {email.id for email in processed_emails}
+        self._classify_attempts = {mid: n for mid, n in self._classify_attempts.items() if mid in fetched_ids}
 
         if not processed_emails:
             logger.debug("No recent Gmail messages found for watcher")
@@ -241,8 +258,8 @@ class ImportantEmailWatcher:
             else:
                 email_timestamp = email_timestamp.replace(tzinfo=user_now.tzinfo)
 
-            if email_timestamp < cutoff_time:
-                aged_emails.append(email)
+            if email_timestamp < cutoff_time and email.id not in self._classify_attempts:
+                aged_emails.append(email)  # (a mail whose classification failed is retried whatever its age)
                 continue
 
             eligible_emails.append(email)
@@ -260,18 +277,8 @@ class ImportantEmailWatcher:
             self._complete_poll(user_now)
             return
 
-        summaries_sent = 0
-        processed_ids: list[str] = [email.id for email in aged_emails]
-
-        for email in eligible_emails:
-            summary = await classify_email_importance(email)
-            processed_ids.append(email.id)
-            if not summary:
-                continue
-
-            summaries_sent += 1
-            # Non-urgent (FYI) mail is held by the event queue until the next turn.
-            await self._dispatch_summary(summary, urgent=getattr(summary, "urgent", True))
+        handled_ids, summaries_sent = await self._classify_and_dispatch(eligible_emails)
+        processed_ids: list[str] = [email.id for email in aged_emails] + handled_ids
 
         if processed_ids:
             self._seen_store.mark_seen(processed_ids)
@@ -285,6 +292,43 @@ class ImportantEmailWatcher:
             },
         )
         self._complete_poll(user_now)
+
+    async def _classify_and_dispatch(self, emails: list[ProcessedEmail]) -> tuple[list[str], int]:
+        """Classify each mail and send the important ones on. Returns (ids to mark seen, summaries sent).
+
+        A mail the classifier could not decide on is not marked seen: it is tried again on the next polls, up to
+        ``MAX_CLASSIFY_ATTEMPTS``, so an LLM outage or one bad answer does not make the mail vanish."""
+
+        handled_ids: list[str] = []
+        summaries_sent = 0
+        for email in emails:
+            try:
+                summary = await classify_email_importance(email)
+            except Exception as exc:
+                attempts = self._classify_attempts.get(email.id, 0) + 1
+                if attempts < MAX_CLASSIFY_ATTEMPTS:
+                    self._classify_attempts[email.id] = attempts
+                    logger.warning(
+                        "Importance classification failed; will try again on the next poll",
+                        extra={"message_id": email.id, "attempt": attempts, "error": str(exc)},
+                    )
+                    continue
+                logger.error(
+                    "Importance classification failed repeatedly; giving up on this email",
+                    extra={"message_id": email.id, "attempts": attempts, "error": str(exc)},
+                )
+                self._classify_attempts.pop(email.id, None)
+                handled_ids.append(email.id)
+                continue
+            self._classify_attempts.pop(email.id, None)
+            handled_ids.append(email.id)
+            if not summary:
+                continue
+
+            summaries_sent += 1
+            # Non-urgent (FYI) mail is held by the event queue until the next turn.
+            await self._dispatch_summary(summary, urgent=getattr(summary, "urgent", True))
+        return handled_ids, summaries_sent
 
     async def _dispatch_summary(self, summary: str, urgent: bool = True) -> None:
         from ..conversation.event_queue import InboundEvent, submit
