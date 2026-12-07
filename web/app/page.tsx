@@ -269,7 +269,6 @@ export default function Page() {
           gmailBackend={runtime?.gmail_backend}
           panelOpen={panelOpen}
           onTogglePanel={togglePanel}
-          avatar={<Avatar state={avatar.state} caption={avatar.caption} />}
         />
 
         <div className="flex min-h-0 flex-1 gap-4">
@@ -278,6 +277,13 @@ export default function Page() {
               panelOpen ? 'w-[40%] min-w-[340px] max-w-2xl' : 'mx-auto w-full max-w-2xl'
             }`}
           >
+            <Avatar
+              variant="banner"
+              state={avatar.state}
+              caption={avatar.caption}
+              className="shrink-0 border-b border-gray-200 bg-gradient-to-b from-sky-50 to-white px-4 py-2"
+            />
+
             <ChatMessages
               messages={messages}
               isWaitingForResponse={isWaitingForResponse}

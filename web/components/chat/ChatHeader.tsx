@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 interface ChatHeaderProps {
   onOpenSettings: () => void;
   onClearHistory: () => void;
@@ -7,17 +5,13 @@ interface ChatHeaderProps {
   gmailBackend?: 'composio' | 'mock';
   panelOpen: boolean;
   onTogglePanel: () => void;
-  // The avatar, shown beside the title.
-  avatar?: ReactNode;
 }
 
-export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panelOpen, onTogglePanel, avatar }: ChatHeaderProps) {
+export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panelOpen, onTogglePanel }: ChatHeaderProps) {
   return (
-    <header className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
-      <div className="flex items-center gap-2">
-        <h1 className="whitespace-nowrap text-lg font-semibold">OpenPoke 🌴</h1>
-        {/* Negative margins let the figure's transparent padding overlap the header, so it stays slim. */}
-        {avatar && <div className="-my-2.5">{avatar}</div>}
+    <header className="mb-3 flex shrink-0 items-center justify-between">
+      <div className="flex items-center">
+        <h1 className="text-lg font-semibold">OpenPoke 🌴</h1>
       </div>
       <div className="flex items-center gap-2">
         {gmailBackend && (

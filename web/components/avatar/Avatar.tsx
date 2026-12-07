@@ -14,10 +14,16 @@ interface AvatarProps {
   state: AvatarState;
   // Plain words for what is going on; empty when idle. Read out politely when it changes.
   caption?: string;
+  // 'inline' is a small figure with a caption beside it; 'banner' is a larger one whose caption is
+  // always visible and which shows a quiet line when idle (for a strip at the top of the chat).
+  variant?: 'inline' | 'banner';
   className?: string;
 }
 
-export function Avatar({ state, caption = '', className }: AvatarProps) {
+const IDLE_TEXT = 'Standing by'; // shown when idle in the banner; never announced
+
+export function Avatar({ state, caption = '', variant = 'inline', className }: AvatarProps) {
+  const banner = variant === 'banner';
   // Fetch every clip once, so a change of pose never waits on the network.
   useEffect(() => {
     for (const s of AVATAR_STATES) new Image().src = sheetUrl(s);
@@ -32,21 +38,29 @@ export function Avatar({ state, caption = '', className }: AvatarProps) {
   } as CSSProperties;
 
   return (
-    <div className={clsx('flex items-center gap-2', className)}>
+    <div className={clsx('flex items-center', banner ? 'gap-4' : 'gap-2', className)}>
       <div
         role="img"
         aria-label={caption ? `Assistant avatar: ${caption}` : 'Assistant avatar'}
         data-state={state}
-        className="avatar-sprite shrink-0"
+        className={clsx('avatar-sprite shrink-0', banner && 'avatar-sprite--lg')}
         style={style}
       />
       {/* The live region stays mounted; only its text changes (and fades in). Below the sm breakpoint
-          it is for screen readers only, so the header stays short on a phone. */}
-      <span aria-live="polite" className="sr-only text-sm text-gray-500 sm:not-sr-only">
+          it is for screen readers only (inline variant), so a header stays short on a phone. */}
+      <span
+        aria-live="polite"
+        className={clsx(banner ? 'text-base font-medium text-gray-900' : 'sr-only text-sm text-gray-500 sm:not-sr-only')}
+      >
         <span key={caption} className="avatar-caption">
           {caption}
         </span>
       </span>
+      {banner && !caption && (
+        <span aria-hidden="true" className="text-base text-gray-400">
+          {IDLE_TEXT}
+        </span>
+      )}
     </div>
   );
 }

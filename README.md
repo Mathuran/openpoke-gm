@@ -92,7 +92,7 @@ LLM calls are metered in one place (`server/openrouter_client/metering.py`), a n
 
 ## Avatar
 
-A small LEGO-style figure in the chat header acts out the **background work** OpenPoke is doing (searching your inbox, looking up contacts, drafting). Replying to you does not animate it, so a plain chat answer leaves it idle.
+A small LEGO-style figure in a banner at the top of the chat acts out the **background work** OpenPoke is doing (searching your inbox, looking up contacts, drafting). Replying to you does not animate it, so a plain chat answer leaves it idle.
 
 How it works: the execution agents emit small events (`run_started`, `thinking`, `tool_started`, `tool_finished`, `run_finished`, `error`) to an in-memory bus (`server/services/avatar.py`), streamed as server-sent events from `GET /api/v1/avatar/events`. The frontend maps each event to one of seven poses (`web/lib/avatar/mapping.ts`, pure and unit-tested) and plays a pre-rendered sprite sheet from `web/public/avatar/`. Under `prefers-reduced-motion` it shows a still pose instead. The caption (an `aria-live="polite"` region) uses plain-words labels only, never tool names or mail content.
 

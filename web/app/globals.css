@@ -67,6 +67,17 @@
   }
 }
 
+/* The banner variant: a bigger figure at the top of the chat. */
+.avatar-sprite--lg {
+  --avatar-size: 72px;
+}
+
+@media (min-width: 640px) {
+  .avatar-sprite--lg {
+    --avatar-size: 88px;
+  }
+}
+
 @keyframes avatar-play {
   to {
     background-position-x: calc(var(--frames) * var(--avatar-size) * -1);
