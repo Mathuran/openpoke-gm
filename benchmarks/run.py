@@ -55,6 +55,7 @@ CALIBRATION_CANDIDATES = [
     "qwen/qwen3.7-flash",
     "google/gemini-2.5-flash-lite",
 ]
+SEARCH_ROLE = "execution_agent_search_model"
 ROLES = [
     "interaction_agent_model",
     "execution_agent_model",
@@ -161,7 +162,8 @@ def repeats(args: argparse.Namespace) -> dict[str, int]:
 def apply_models(settings: Any, model: str | None, search_model: str | None = None) -> dict[str, str]:
     if model:
         for role in ROLES:
-            setattr(settings, role, model)
+            if role != SEARCH_ROLE:  # search keeps its own Settings default (Haiku); --search-model overrides it
+                setattr(settings, role, model)
     if search_model:
         settings.execution_agent_search_model = search_model
     return {role.replace("_model", ""): getattr(settings, role) for role in ROLES}
