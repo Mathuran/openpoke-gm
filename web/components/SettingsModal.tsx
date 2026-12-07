@@ -1,18 +1,18 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-export type Settings = {
+export interface Settings {
   timezone: string;
-};
+}
 
 export type GmailBackend = 'composio' | 'mock';
 
 // Server-side settings (GET/PUT /api/settings): live backend and watcher rate, unlike the browser-local Settings above.
-export type RuntimeSettings = {
+export interface RuntimeSettings {
   gmail_backend: GmailBackend;
   watcher_poll_seconds: number;
   min_watcher_poll_seconds: number;
-};
+}
 
 export type RuntimeSettingsUpdate = Partial<Pick<RuntimeSettings, 'gmail_backend' | 'watcher_poll_seconds'>>;
 
@@ -116,11 +116,11 @@ function deriveEmailFromPayload(payload: any): string {
 
   if (profileSlice && typeof profileSlice === 'object') {
     candidateObjects.push(profileSlice);
-    if ((profileSlice as any).response_data && typeof (profileSlice as any).response_data === 'object') {
-      candidateObjects.push((profileSlice as any).response_data);
+    if ((profileSlice).response_data && typeof (profileSlice).response_data === 'object') {
+      candidateObjects.push((profileSlice).response_data);
     }
-    if (Array.isArray((profileSlice as any).items)) {
-      for (const entry of (profileSlice as any).items as any[]) {
+    if (Array.isArray((profileSlice).items)) {
+      for (const entry of (profileSlice).items as any[]) {
         if (entry && typeof entry === 'object') {
           if (typeof entry.data === 'object') candidateObjects.push(entry.data);
           if (typeof entry.response_data === 'object') candidateObjects.push(entry.response_data);
@@ -148,10 +148,10 @@ function deriveEmailFromPayload(payload: any): string {
       obj?.data?.emailAddress,
       obj?.data?.email_address,
     );
-    const emailAddresses = (obj as any).emailAddresses;
+    const emailAddresses = (obj).emailAddresses;
     if (Array.isArray(emailAddresses)) {
       for (const entry of emailAddresses) {
-        const email = coerceEmailFrom(entry) ?? coerceEmailFrom((entry as any)?.value);
+        const email = coerceEmailFrom(entry) ?? coerceEmailFrom((entry)?.value);
         if (email) return email;
       }
     }

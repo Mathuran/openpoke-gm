@@ -3,11 +3,11 @@
 import clsx from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityDetail,
-  ActivityPage,
-  ActivityRow,
+  type ActivityDetail,
+  type ActivityPage,
+  type ActivityRow,
   HttpError,
-  TurnRollup,
+  type TurnRollup,
   clock,
   getJson,
   qs,
@@ -90,7 +90,7 @@ function useActivity(background: boolean, resetKey: number) {
         if (err instanceof HttpError && err.status === 400) cursor.current = null;
         setError(err?.message || 'Failed to load activity');
       }
-      if (!stopped) timer = window.setTimeout(poll, again ? 0 : POLL_MS);
+      if (!stopped) timer = window.setTimeout(() => void poll(), again ? 0 : POLL_MS);
     };
 
     void poll();
@@ -115,7 +115,7 @@ function groupByTurn(rows: ActivityRow[], turns: Map<string, TurnRollup>): Group
   for (const row of rows) {
     const last = groups[groups.length - 1];
     const turnId = row.turn ?? null;
-    if (last && last.turnId === turnId) {
+    if (last?.turnId === turnId) {
       last.rows.push(row);
     } else {
       groups.push({ key: turnId ?? `none-${row.id}`, turnId, turn: turnId ? turns.get(turnId) ?? null : null, rows: [row] });
@@ -284,7 +284,7 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
   if (!data) return <div className="px-8 py-2 font-sans text-xs text-gray-400">loading…</div>;
 
   const d = data.detail || {};
-  const threadId = JSON.stringify(d).match(THREAD_ID)?.[1];
+  const threadId = (THREAD_ID.exec(JSON.stringify(d)))?.[1];
 
   return (
     <div className="space-y-2 px-8 pb-3 pt-1 font-sans text-xs text-gray-700">

@@ -10,7 +10,7 @@ export interface ActivityRow {
   actor: string;
   verb: string;
   object: string;
-  status: 'ok' | 'error' | string;
+  status: string; // 'ok', 'error' or a source-specific status
   summary: string;
   background: boolean;
 }

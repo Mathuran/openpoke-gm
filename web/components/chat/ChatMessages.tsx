@@ -1,10 +1,10 @@
 import clsx from 'clsx';
-import { RefObject } from 'react';
+import { type RefObject } from 'react';
 
 import type { ChatBubble } from './types';
 
 interface ChatMessagesProps {
-  messages: ReadonlyArray<ChatBubble>;
+  messages: readonly ChatBubble[];
   isWaitingForResponse: boolean;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   onScroll: () => void;
@@ -19,7 +19,7 @@ export function ChatMessages({ messages, isWaitingForResponse, scrollContainerRe
         const isUser = message.role === 'user';
         const isDraft = message.role === 'draft';
         const next = messages[index + 1];
-        const tail = !next || next.role !== message.role;
+        const tail = next?.role !== message.role;
 
         return (
           <div key={message.id} className={clsx('flex', isUser ? 'justify-end' : 'justify-start')}>

@@ -4,7 +4,7 @@ export async function POST(req: Request) {
   let body: any;
   try {
     body = await req.json();
-  } catch (e) {
+  } catch {
     return new Response('Invalid JSON', { status: 400 });
   }
 

@@ -198,7 +198,7 @@ export default function Page() {
           
           // Continue polling if we haven't exceeded max attempts
           if (pollAttempts < maxPollAttempts) {
-            setTimeout(pollForAssistantResponse, 1000); // Poll every second
+            setTimeout(() => void pollForAssistantResponse(), 1000); // Poll every second
           } else {
             // Timeout - stop loading and update messages anyway
             setIsWaitingForResponse(false);
@@ -207,7 +207,7 @@ export default function Page() {
         };
         
         // Start polling after a brief delay
-        setTimeout(pollForAssistantResponse, 1000);
+        setTimeout(() => void pollForAssistantResponse(), 1000);
       }
     },
     [loadHistory],
@@ -250,7 +250,9 @@ export default function Page() {
     const now = Date.now();
     if (value.trim() && now - lastTypingPing.current >= TYPING_PING_MS) {
       lastTypingPing.current = now;
-      void fetch('/api/chat/typing', { method: 'POST' }).catch(() => {});
+      void fetch('/api/chat/typing', { method: 'POST' }).catch(() => {
+        /* the typing ping is best-effort */
+      });
     }
   }, [setInput]);
 

@@ -1,7 +1,7 @@
 export const runtime = 'nodejs';
 
-type UIMsgPart = { type: string; text?: string };
-type UIMessage = { role: string; parts?: UIMsgPart[]; content?: string };
+interface UIMsgPart { type: string; text?: string }
+interface UIMessage { role: string; parts?: UIMsgPart[]; content?: string }
 
 function uiToOpenAIContent(messages: UIMessage[]): { role: string; content: string }[] {
   const out: { role: string; content: string }[] = [];

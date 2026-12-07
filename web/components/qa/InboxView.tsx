@@ -1,13 +1,13 @@
 'use client';
 
 import clsx from 'clsx';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import {
-  Folder,
-  MailMessage,
-  MailThread,
-  Mailbox,
-  ThreadSummary,
+  type Folder,
+  type MailMessage,
+  type MailThread,
+  type Mailbox,
+  type ThreadSummary,
   getJson,
   personLabel,
   postJson,
