@@ -119,8 +119,8 @@ async def test_a_broken_avatar_never_breaks_the_work(monkeypatch):
 class FakeAgent:
     name = "Email Alice"
 
-    def build_system_prompt_with_history(self):
-        return "system"
+    def system_prompt_parts(self):
+        return "shared", "own"
 
     def record_tool_execution(self, *a):
         pass
