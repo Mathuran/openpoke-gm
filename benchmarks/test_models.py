@@ -1,4 +1,4 @@
-"""--model sets every role; --search-model then changes the email search sub-agent only."""
+"""--model sets every role; --search-model then changes the email search agent only."""
 
 from types import SimpleNamespace
 
