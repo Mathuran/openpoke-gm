@@ -164,10 +164,14 @@ class ImportantEmailWatcher:
         user_now = convert_to_user_timezone(poll_started_at)
         first_poll = not self._has_seeded_initial_snapshot
         previous_poll_timestamp = self._last_poll_timestamp
-        interval_cutoff = user_now - timedelta(seconds=self._poll_interval)
-        cutoff_time = interval_cutoff
-        if previous_poll_timestamp is not None and previous_poll_timestamp > interval_cutoff:
-            cutoff_time = previous_poll_timestamp
+        # Mail dated before this is "old" and is marked seen without a look. The next poll starts a full interval after
+        # the previous one ENDED, so "one interval ago" is the previous poll's end: a mail that arrived while it ran, or
+        # that Gmail had not indexed yet, would be called old. So never cut later than the previous successful poll's
+        # start (less a margin for indexing delay); the seen-store already stops a mail being offered twice, and a
+        # poll that failed does not advance that timestamp, so the failed interval is covered too (review S2-04).
+        cutoff_time = user_now - timedelta(seconds=self._poll_interval)
+        if previous_poll_timestamp is not None:
+            cutoff_time = min(cutoff_time, previous_poll_timestamp - timedelta(seconds=LOOKBACK_MARGIN_SECONDS))
 
         composio_user_id = get_active_gmail_user_id()
         if not composio_user_id:

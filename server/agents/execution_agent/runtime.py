@@ -40,6 +40,22 @@ CHANGE_TOOLS = {
 }
 
 
+def changes_note(
+    changes: list[str], in_flight: str | None = None, *, lead: str = "Before it ended it had already"
+) -> str:
+    """A sentence for a report on a run that did not finish: what it had already changed, and a change that was
+    still being made when it ended (the call may yet go through, e.g. a send already handed to Gmail).
+
+    Empty when there is nothing to say, so a run that changed nothing reports exactly what it did before."""
+
+    note = ""
+    if changes:
+        note += f" {lead}: {', '.join(changes)}."
+    if in_flight in CHANGE_TOOLS:
+        note += f" A step was still in progress when it ended and may yet complete: {CHANGE_TOOLS[in_flight]}."
+    return note
+
+
 class ExecutionAgentRuntime:
     """Manages the execution of a single agent request."""
 
@@ -54,6 +70,8 @@ class ExecutionAgentRuntime:
         self.tool_registry = get_tool_registry(agent_name=agent_name)
         self.tool_schemas = build_tool_schemas()
         self.changes: list[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
+        # The change tool being run right now; left set when the run is cut off in the middle of it
+        self.in_flight: str | None = None
 
         if not self.api_key:
             raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")
@@ -114,7 +132,9 @@ class ExecutionAgentRuntime:
                     tool_args_executed.append(self._safe_json_dump(tool_args))
                     logger.info(f"[{self.agent.name}] Executing tool: {tool_name}")
 
+                    self.in_flight = tool_name if tool_name in CHANGE_TOOLS else None
                     success, result = await self._execute_tool(tool_name, tool_args)
+                    self.in_flight = None  # (a cancelled await never gets here, which is the point)
 
                     if success:
                         # Gmail reports a refused call in the payload rather than raising.
@@ -158,8 +178,11 @@ class ExecutionAgentRuntime:
         except Exception as e:
             logger.error(f"[{self.agent.name}] Execution failed: {e}")
             error_msg = str(e)
-            failure_text = f"Failed to complete task: {error_msg}"
-            self.agent.record_response(f"Error: {error_msg}")
+            note = changes_note(self.changes, self.in_flight)
+            failure_text = (
+                f"Failed to complete task: {error_msg}.{note}" if note else f"Failed to complete task: {error_msg}"
+            )
+            self.agent.record_response(f"Error: {error_msg}{note}")
 
             return ExecutionResult(agent_name=self.agent.name, success=False, response=failure_text, error=error_msg)
 

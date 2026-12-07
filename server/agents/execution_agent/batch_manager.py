@@ -20,7 +20,7 @@ from datetime import datetime
 
 from ...logging_config import logger
 from ...utils.turn_context import current_turn
-from .runtime import ExecutionAgentRuntime, ExecutionResult
+from .runtime import ExecutionAgentRuntime, ExecutionResult, changes_note
 
 
 @dataclass
@@ -58,7 +58,7 @@ class ExecutionBatchManager:
     """Run execution agents and deliver their combined outcome."""
 
     # Initialize batch manager with timeout and coordination state for execution agents
-    def __init__(self, timeout_seconds: int = 90, kind: str = "execution") -> None:
+    def __init__(self, timeout_seconds: float = 90, kind: str = "execution") -> None:
         self.timeout_seconds = timeout_seconds
         self.kind = kind  # "execution" or "trigger": the kind of the event this manager queues
         self._pending: dict[str, PendingExecution] = {}
@@ -99,12 +99,8 @@ class ExecutionBatchManager:
             logger.info(f"[{agent_name}] Execution finished: {status}")
         except TimeoutError:
             logger.error(f"[{agent_name}] Execution timed out after {self.timeout_seconds}s")
-            result = ExecutionResult(
-                agent_name=agent_name,
-                success=False,
-                response=f"Execution timed out after {self.timeout_seconds} seconds",
-                error="Timeout",
-            )
+            note = self._record_unfinished(runtime, f"Execution timed out after {self.timeout_seconds} seconds")
+            result = ExecutionResult(agent_name=agent_name, success=False, response=note, error="Timeout")
         except asyncio.CancelledError:
             if not entry.cancelled:
                 raise
@@ -114,12 +110,8 @@ class ExecutionBatchManager:
             result = self._stopped_result(agent_name, runtime)
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception(f"[{agent_name}] Execution failed unexpectedly")
-            result = ExecutionResult(
-                agent_name=agent_name,
-                success=False,
-                response=f"Execution failed: {exc}",
-                error=str(exc),
-            )
+            note = self._record_unfinished(runtime, f"Execution failed: {exc}")
+            result = ExecutionResult(agent_name=agent_name, success=False, response=note, error=str(exc))
         finally:
             self._pending.pop(request_id, None)
 
@@ -136,6 +128,21 @@ class ExecutionBatchManager:
                 entry.task.cancel()
                 batch_id = entry.batch_id
         return batch_id
+
+    # What a run that timed out or crashed reports: the cause, and what it had already changed or was in the middle of.
+    # The same text goes into the agent's own history so a later request can see it.
+    def _record_unfinished(self, runtime: ExecutionAgentRuntime | None, cause: str) -> str:
+        if runtime is None:
+            return cause
+        note = changes_note(runtime.changes, runtime.in_flight)
+        if not note:
+            return cause  # nothing was changed: report the bare cause, as before
+        text = f"{cause}.{note}"
+        try:
+            runtime.agent.record_response(text)
+        except Exception:  # pragma: no cover - history is best effort
+            pass
+        return text
 
     # What a stopped run reports: nothing, unless it had already changed something
     def _stopped_result(self, agent_name: str, runtime: ExecutionAgentRuntime | None) -> ExecutionResult:
