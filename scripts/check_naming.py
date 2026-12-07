@@ -21,15 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 THIRD_PARTY_ENV = re.compile(r"^(OPENROUTER_\w+|COMPOSIO_\w+|UPDATE_GOLDEN)$")
 # Names still read under their legacy spelling until the rename lands; delete each entry with its migration.
-LEGACY_ENV = {
-    "MOCK_GMAIL_STATE_PATH",
-    "MOCK_GMAIL_SEED",
-    "MOCK_GMAIL_STRICT",
-    "MOCK_GMAIL_AUTO_CONNECT",
-    "MOCK_GMAIL_PUBLIC_URL",
-    "MOCK_GMAIL_USER_NAME",
-    "MOCK_GMAIL_USER_EMAIL",
-}
+LEGACY_ENV: set[str] = set()
 ENV_READERS = {"env", "getenv"}
 SYSTEM_ENV = {"HOME", "PATH", "PORT", "HOST", "CI", "TZ", "PYTHONPATH"}
 BUILDER_GETTERS = re.compile(r"^get_(\w+_)?(schemas|schema|system_prompt)$")

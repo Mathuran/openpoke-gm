@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Static checks. Costs $0, needs no API key or network.
 #
-#   ./scripts/lint.sh          ruff (lint + format check), mypy, then the web checks (eslint, tsc, prettier)
+#   ./scripts/lint.sh          ruff (lint + format check), mypy, the vocabulary and naming checks, then the web checks
+#                              (eslint, tsc, prettier)
 #   ./scripts/lint.sh --py     Python only (what the Claude Code Stop hook runs)
 #   ./scripts/lint.sh --fix    first apply ruff's safe fixes, ruff format and prettier, then check
 #
@@ -41,6 +42,10 @@ step "ruff format --check"
 "$BIN/ruff" format --check .
 step "mypy"
 "$BIN/mypy"
+step "vocabulary (docs/NAMING.md section B)"
+"$BIN/python" scripts/check_vocab.py
+step "naming (docs/NAMING.md section A)"
+"$BIN/python" scripts/check_naming.py
 
 if [ "$PY_ONLY" = 1 ]; then exit 0; fi
 

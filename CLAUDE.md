@@ -6,12 +6,13 @@
 
 ## Lint, format, types
 
-Python and web code is checked by `./scripts/lint.sh` (ruff lint and format, mypy, eslint, tsc, prettier; about 10 to 40 s, $0), which `./scripts/check.sh` runs before the tests, CI runs, and the Claude Code hooks in `.claude/settings.json` apply while you work (after each edit: ruff safe fixes and format, prettier for web; at the end of a turn that changed Python: `lint.sh --py`). Config lives in `pyproject.toml` (ruff, mypy) and `web/` (`.eslintrc.json`, `.prettierrc`, `tsconfig.json`); tool versions are pinned. `./scripts/lint.sh --fix` applies the fixers first.
+Python and web code is checked by `./scripts/lint.sh` (ruff lint and format, mypy, the vocabulary and naming checks, eslint, tsc, prettier; about 10 to 40 s, $0), which `./scripts/check.sh` runs before the tests, CI runs, and the Claude Code hooks in `.claude/settings.json` apply while you work (after each edit: ruff safe fixes and format, prettier for web; at the end of a turn that changed Python, TypeScript or Markdown: `lint.sh --py`). Config lives in `pyproject.toml` (ruff, mypy) and `web/` (`.eslintrc.json`, `.prettierrc`, `tsconfig.json`); tool versions are pinned. `./scripts/lint.sh --fix` applies the fixers first.
 
 - Fix findings in the code. Do not add `# noqa`, `# type: ignore`, `eslint-disable` or a new `per-file-ignores`/mypy override to get green; if a rule is wrong for a case, say so in the PR instead.
 - The ratchet baselines (`per-file-ignores` below "Ratchet baseline" and the `[[tool.mypy.overrides]]` modules in `pyproject.toml`, `--max-warnings` in `web/package.json`) are existing debt: when you touch a listed file, fix its findings and delete its entry. Never add entries or raise the number.
 - Format commits are listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`; GitHub reads it).
 - Python 3.12 is the floor (PEP 701 f-strings), line length 120.
+- **Names follow `docs/NAMING.md`**: one convention (section A) and one ontology, one word per concept (section B). `scripts/check_vocab.py` rejects the retired terms listed in section B; `scripts/check_naming.py` checks verbs and accessors, test doubles and env vars. Use the canonical term; a line that must keep an old one (a frozen payload, a Gmail label) says why with `# vocab: allow Vn (reason)`. The vocabulary baseline (`scripts/vocab_baseline.json`) is a ratchet like the others: when you touch a listed file, fix its findings; never raise a count.
 
 ## Benchmarks: spend money last
 
