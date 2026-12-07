@@ -78,7 +78,7 @@ class MutableSignals:
         return self.sig
 
 
-def make_mutable(p=0.9, **kw):
+def build_mutable(p=0.9, **kw):
     hb, event_queue, turns, calls = make(Signals(), p=p)
     sig = MutableSignals(**kw)
     hb._signals = sig
@@ -86,7 +86,7 @@ def make_mutable(p=0.9, **kw):
 
 
 async def test_standing_condition_fires_once():
-    hb, event_queue, turns, calls, _ = make_mutable(held_alerts=["fyi"])
+    hb, event_queue, turns, calls, _ = build_mutable(held_alerts=["fyi"])
     assert await hb.tick() is True
     for _ in range(11):
         assert await hb.tick() is False
@@ -96,7 +96,7 @@ async def test_standing_condition_fires_once():
 
 
 async def test_shrinking_state_does_not_refire_but_new_reason_does():
-    hb, event_queue, turns, calls, sig = make_mutable(held_alerts=["a", "b"])
+    hb, event_queue, turns, calls, sig = build_mutable(held_alerts=["a", "b"])
     assert await hb.tick() is True
     sig.sig = Signals(held_alerts=["a"])  # one alert cleared: nothing new
     assert await hb.tick() is False
@@ -107,7 +107,7 @@ async def test_shrinking_state_does_not_refire_but_new_reason_does():
 
 
 async def test_reason_that_clears_and_returns_is_new_again():
-    hb, event_queue, turns, calls, sig = make_mutable(stalled_agents=["X"])
+    hb, event_queue, turns, calls, sig = build_mutable(stalled_agents=["X"])
     assert await hb.tick() is True
     sig.sig = Signals()
     assert await hb.tick() is False
@@ -117,7 +117,7 @@ async def test_reason_that_clears_and_returns_is_new_again():
 
 
 async def test_pending_count_change_is_not_new():
-    hb, event_queue, turns, calls, sig = make_mutable(pending_work=2, user_quiet=True)
+    hb, event_queue, turns, calls, sig = build_mutable(pending_work=2, user_quiet=True)
     assert await hb.tick() is True
     sig.sig = Signals(pending_work=3, user_quiet=True)
     assert await hb.tick() is False
@@ -127,7 +127,7 @@ async def test_pending_count_change_is_not_new():
 async def test_recent_user_message_suppresses_heartbeat():
     from datetime import datetime, timedelta
 
-    hb, event_queue, turns, calls, _ = make_mutable(held_alerts=["fyi"])
+    hb, event_queue, turns, calls, _ = build_mutable(held_alerts=["fyi"])
     event_queue.last_user_at = datetime.now(UTC) - timedelta(minutes=1)
     assert await hb.tick() is False
     assert calls == [] and hb.stats["skipped_live"] == 1

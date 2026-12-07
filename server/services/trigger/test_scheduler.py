@@ -17,7 +17,7 @@ def scheduler(tmp_path, monkeypatch):
     d.touch_request("Daily digest", "send me a digest every morning")
     monkeypatch.setattr(results, "get_agent_directory", lambda: d)
     monkeypatch.setattr(
-        results, "get_execution_agent_logs", lambda: SimpleNamespace(iter_entries=lambda name: iter(()))
+        results, "get_execution_agent_log_store", lambda: SimpleNamespace(iter_entries=lambda name: iter(()))
     )
     monkeypatch.setattr(results, "get_conversation_log", lambda: SimpleNamespace(iter_entries=lambda: iter(())))
     s = ts.TriggerScheduler()

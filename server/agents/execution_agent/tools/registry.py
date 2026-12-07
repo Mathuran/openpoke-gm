@@ -5,19 +5,19 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from ..tasks import get_task_registry, get_task_schemas
+from ..tasks import build_task_schemas, get_task_registry
 from . import gmail, history, triggers
 
 
 # Return OpenAI/OpenRouter-compatible tool schemas
-def get_tool_schemas() -> list[dict[str, Any]]:
+def build_tool_schemas() -> list[dict[str, Any]]:
     """Return OpenAI/OpenRouter-compatible tool schemas."""
 
     return [
-        *gmail.get_schemas(),
-        *get_task_schemas(),
-        *triggers.get_schemas(),
-        *history.get_schemas(),
+        *gmail.build_schemas(),
+        *build_task_schemas(),
+        *triggers.build_schemas(),
+        *history.build_schemas(),
     ]
 
 
@@ -34,6 +34,6 @@ def get_tool_registry(agent_name: str) -> dict[str, Callable[..., Any]]:
 
 
 __all__ = [
+    "build_tool_schemas",
     "get_tool_registry",
-    "get_tool_schemas",
 ]

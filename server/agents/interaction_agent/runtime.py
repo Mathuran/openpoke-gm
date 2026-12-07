@@ -14,7 +14,7 @@ from ...openrouter_client import request_chat_completion
 from ...services.conversation import get_conversation_log, get_working_memory_log
 from . import agent as _agent
 from .agent import build_system_prompt, prepare_message_with_history
-from .tools import ToolResult, get_tool_schemas, handle_tool_call
+from .tools import ToolResult, build_tool_schemas, handle_tool_call
 
 if TYPE_CHECKING:  # pragma: no cover
     from ...services.conversation.event_queue import InboundEvent
@@ -113,7 +113,7 @@ class InteractionAgentRuntime:
         self.settings = settings
         self.conversation_log = get_conversation_log()
         self.working_memory_log = get_working_memory_log()
-        self.tool_schemas = get_tool_schemas()
+        self.tool_schemas = build_tool_schemas()
 
         if not self.api_key:
             raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")

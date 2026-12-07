@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import request_chat_completion
-from . import get_agent_directory, get_execution_agent_logs
+from . import get_agent_directory, get_execution_agent_log_store
 from .history import search_entries
 from .ranker import stage1
 
@@ -48,7 +48,7 @@ def candidates(proposed: str, request: str) -> list[tuple[str, str, list[str]]]:
     """(name, card line, matching history lines): the proposed helper first, then the best matches."""
 
     records = {r.name: r for r in get_agent_directory().all(include_archived=True)}
-    logs = get_execution_agent_logs()
+    logs = get_execution_agent_log_store()
     owners, entries = [], []
     for name in records:
         for entry in logs.iter_entries(name):

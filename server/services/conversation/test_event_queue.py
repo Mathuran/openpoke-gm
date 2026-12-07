@@ -212,7 +212,7 @@ class Running:
         return self.n
 
 
-def make_with_agents(running, wait=1.0, settle=0.0):
+def build_with_agents(running, wait=1.0, settle=0.0):
     ref: list[EventQueue] = []
     rec = Recorder(ref)
     event_queue = EventQueue(runner=rec, settle_seconds=settle, agent_wait_seconds=wait, executions_running=running)
@@ -224,7 +224,7 @@ async def test_result_waits_for_a_running_sibling_so_the_interaction_agent_answe
     # The demo bug: agent A's first result was queued while a user turn asked A
     # again. Each result then started its own turn and the user heard it twice.
     running = Running(1)
-    event_queue, rec = make_with_agents(running)
+    event_queue, rec = build_with_agents(running)
     await event_queue.submit(InboundEvent(kind="agent", text="first result"))
     await asyncio.sleep(0.15)
     assert rec.turns == []  # held: A is still working on the second request
@@ -236,7 +236,7 @@ async def test_result_waits_for_a_running_sibling_so_the_interaction_agent_answe
 
 
 async def test_result_with_nothing_running_is_not_delayed():
-    event_queue, rec = make_with_agents(Running(0), wait=5.0)
+    event_queue, rec = build_with_agents(Running(0), wait=5.0)
     await event_queue.submit(InboundEvent(kind="agent", text="r"))
     await asyncio.sleep(0.05)
     assert rec.turns == [[("agent", "r")]]
@@ -244,7 +244,7 @@ async def test_result_with_nothing_running_is_not_delayed():
 
 
 async def test_wait_is_capped():
-    event_queue, rec = make_with_agents(Running(1), wait=0.2)  # the agent never finishes
+    event_queue, rec = build_with_agents(Running(1), wait=0.2)  # the agent never finishes
     await event_queue.submit(InboundEvent(kind="agent", text="r"))
     await asyncio.sleep(0.1)
     assert rec.turns == []
@@ -254,7 +254,7 @@ async def test_wait_is_capped():
 
 
 async def test_user_message_ends_the_wait():
-    event_queue, rec = make_with_agents(Running(1), wait=5.0)
+    event_queue, rec = build_with_agents(Running(1), wait=5.0)
     await event_queue.submit(InboundEvent(kind="agent", text="r"))
     await asyncio.sleep(0.05)
     await event_queue.submit(InboundEvent(kind="user", text="hi"))
@@ -264,7 +264,7 @@ async def test_user_message_ends_the_wait():
 
 
 async def test_watcher_alert_is_not_held_by_running_agents():
-    event_queue, rec = make_with_agents(Running(1), wait=5.0)
+    event_queue, rec = build_with_agents(Running(1), wait=5.0)
     await event_queue.submit(InboundEvent(kind="watcher", text="new mail"))
     await asyncio.sleep(0.05)
     assert rec.turns == [[("watcher", "new mail")]]

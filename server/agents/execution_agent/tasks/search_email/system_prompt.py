@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 
-def get_system_prompt() -> str:
+def build_system_prompt() -> str:
     """Generate system prompt with today's date for Gmail search assistant."""
     today = datetime.now().strftime("%Y/%m/%d")
 
@@ -88,5 +88,5 @@ def get_system_prompt() -> str:
 
 
 __all__ = [
-    "get_system_prompt",
+    "build_system_prompt",
 ]

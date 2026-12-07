@@ -34,8 +34,8 @@ def directory(tmp_path, monkeypatch):
     from server.services.execution import results
 
     monkeypatch.setattr(results, "get_agent_directory", lambda: d)
-    monkeypatch.setattr(tools, "get_execution_agent_logs", Logs)
-    monkeypatch.setattr(results, "get_execution_agent_logs", Logs)
+    monkeypatch.setattr(tools, "get_execution_agent_log_store", Logs)
+    monkeypatch.setattr(results, "get_execution_agent_log_store", Logs)
     monkeypatch.setattr(results, "get_conversation_log", Convo)
     monkeypatch.setattr(_jev, "available", lambda: False)
     d.fake_logs, d.fake_convo = Logs, Convo
@@ -97,7 +97,7 @@ async def test_update_memory_tool(monkeypatch, tmp_path):
         "update_memory", {"section": "user", "op": "remove", "text": "nope", "reason": "x"}
     )
     assert not r.success and "not found" in r.payload["error"]
-    names = [s["function"]["name"] for s in tools.get_tool_schemas()]
+    names = [s["function"]["name"] for s in tools.build_tool_schemas()]
     assert "find_agents" in names and "update_memory" in names
 
 
@@ -331,4 +331,4 @@ async def test_correction_flags_reach_the_batch_manager(directory, monkeypatch):
 
     stopped = await tools.handle_tool_call("stop_agent_work", {"agent_name": "Draft Sam"})
     assert stopped.payload["stopped"] is False  # nothing is running
-    assert "stop_agent_work" in [s["function"]["name"] for s in tools.get_tool_schemas()]
+    assert "stop_agent_work" in [s["function"]["name"] for s in tools.build_tool_schemas()]

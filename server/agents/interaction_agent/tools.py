@@ -9,7 +9,7 @@ from typing import Any
 
 from ...logging_config import logger
 from ...services.conversation import get_conversation_log
-from ...services.execution import get_agent_directory, get_execution_agent_logs, history_search
+from ...services.execution import get_agent_directory, get_execution_agent_log_store, history_search
 from ...services.execution.ranker import find_similar, rank_agents
 from ...services.execution.results import record_execution_result
 from ...utils.background import spawn_background
@@ -247,7 +247,7 @@ async def send_message_to_agent(
 
     def _record_request(name: str) -> None:
         directory.touch_request(name, instructions)
-        get_execution_agent_logs().record_request(name, instructions)
+        get_execution_agent_log_store().record_request(name, instructions)
 
     # Search helpers' histories in the background when there is a choice to get wrong. Not when the
     # interaction agent is steering running work, or has insisted on a new helper.
@@ -372,7 +372,7 @@ def wait(reason: str) -> ToolResult:
 
 
 # Return predefined tool schemas for LLM function calling
-def get_tool_schemas():
+def build_tool_schemas():
     """Return OpenAI-compatible tool schemas."""
     return TOOL_SCHEMAS
 

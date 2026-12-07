@@ -231,9 +231,10 @@ async def _routing(bench: Bench, cfg: Cfg) -> dict[str, Any]:
 
 
 def _requests_per_helper(names: list[str]) -> dict[str, int]:
-    from server.services.execution import get_execution_agent_logs
-
-    logs = get_execution_agent_logs()
+    logs = compat.load(
+        "server.services.execution:get_execution_agent_log_store",
+        "server.services.execution:get_execution_agent_logs",
+    )()
     return {n: sum(tag == "agent_request" for tag, _, _ in logs.iter_entries(n)) for n in names}
 
 

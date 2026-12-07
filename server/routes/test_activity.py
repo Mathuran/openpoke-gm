@@ -68,10 +68,10 @@ async def test_clearing_chat_history_clears_trace_prompts_and_gmail_audit(client
 
     # Every store the reset touches is swapped for a fake: the test must not wipe real data.
     cleared = []
-    fake = lambda name: SimpleNamespace(clear=lambda: cleared.append(name), clear_all=lambda: cleared.append(name))  # noqa: E731
+    fake = lambda name: SimpleNamespace(clear=lambda: cleared.append(name))  # noqa: E731
     monkeypatch.setattr(chat_routes, "get_conversation_log", lambda: fake("conversation"))
     monkeypatch.setattr(chat_routes, "get_trigger_service", lambda: fake("triggers"))
-    monkeypatch.setattr(server.services, "get_execution_agent_logs", lambda: fake("execution"))
+    monkeypatch.setattr(server.services, "get_execution_agent_log_store", lambda: fake("execution"))
     monkeypatch.setattr(server.services, "get_agent_directory", lambda: fake("directory"))
     monkeypatch.setattr(server.config, "get_settings", lambda: SimpleNamespace(gmail_is_mock=True))
     monkeypatch.setattr(server.services.mock_gmail, "get_mock_gmail", lambda: env.mock)

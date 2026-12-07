@@ -28,7 +28,7 @@ def world(tmp_path, monkeypatch):
         logs.entries[name].append(("agent_response", "", detail))
     for module in (history_search, tools):
         monkeypatch.setattr(module, "get_agent_directory", lambda: directory)
-        monkeypatch.setattr(module, "get_execution_agent_logs", lambda: logs)
+        monkeypatch.setattr(module, "get_execution_agent_log_store", lambda: logs)
 
     seen = []
 

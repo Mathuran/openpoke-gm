@@ -10,7 +10,7 @@ from server.services.gmail import important_email_watcher as iw
 from server.services.mock_gmail import MockComposio, MockGmail, set_mock_gmail
 
 
-class StubComposio:
+class FakeComposioClient:
     """Stands in for the Composio SDK; counts how many were built."""
 
     built = 0
@@ -24,8 +24,8 @@ class StubComposio:
 def backends(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENPOKE_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("OPENPOKE_GMAIL_BACKEND", raising=False)
-    StubComposio.built = 0
-    monkeypatch.setattr(client, "_gmail_import_client", lambda: StubComposio)
+    FakeComposioClient.built = 0
+    monkeypatch.setattr(client, "_gmail_import_client", lambda: FakeComposioClient)
     monkeypatch.setattr(client, "_CLIENT", None)
     monkeypatch.setattr(client, "_ACTIVE_USER_IDS", {})
     monkeypatch.setattr(iw, "_DEFAULT_SEEN_PATH", tmp_path / "gmail_seen.json")
@@ -47,7 +47,7 @@ def test_mock_real_mock_restores_each_connection(backends):
     assert client.switch_gmail_backend("composio") == "composio"
     assert client.get_active_gmail_user_id() is None  # the real side was never connected
     real_one = client._get_composio_client()
-    assert isinstance(real_one, StubComposio)
+    assert isinstance(real_one, FakeComposioClient)
     client._set_active_gmail_user_id("web-real")
 
     client.switch_gmail_backend("mock")
@@ -57,7 +57,7 @@ def test_mock_real_mock_restores_each_connection(backends):
     client.switch_gmail_backend("composio")
     assert client.get_active_gmail_user_id() == "web-real"
     assert client._get_composio_client() is not real_one  # the singleton is rebuilt on every switch
-    assert StubComposio.built == 2
+    assert FakeComposioClient.built == 2
 
 
 def test_switch_persists_and_flips_gmail_is_mock(backends):

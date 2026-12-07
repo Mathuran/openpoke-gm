@@ -101,11 +101,11 @@ _COMPLETION_SCHEMAS: list[dict[str, Any]] = [
 ]
 
 
-def get_completion_schema() -> dict[str, Any]:
+def build_completion_schema() -> dict[str, Any]:
     return _COMPLETION_SCHEMAS[0]
 
 
-def get_schemas() -> list[dict[str, Any]]:
+def build_schemas() -> list[dict[str, Any]]:
     """Return the JSON schema for the email search task."""
 
     return _SCHEMAS
@@ -118,6 +118,6 @@ __all__ = [
     "EmailSearchToolResult",
     "GmailSearchEmail",
     "TaskEmailSearchPayload",
-    "get_completion_schema",
-    "get_schemas",
+    "build_completion_schema",
+    "build_schemas",
 ]

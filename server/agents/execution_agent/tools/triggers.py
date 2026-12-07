@@ -7,7 +7,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from server.services.execution import get_execution_agent_logs
+from server.services.execution import get_execution_agent_log_store
 from server.services.timezone_store import get_timezone_store
 from server.services.trigger import TriggerRecord, get_trigger_service
 
@@ -91,12 +91,12 @@ _SCHEMAS: list[dict[str, Any]] = [
     },
 ]
 
-_LOG_STORE = get_execution_agent_logs()
+_LOG_STORE = get_execution_agent_log_store()
 _TRIGGER_SERVICE = get_trigger_service()
 
 
 # Return trigger tool schemas
-def get_schemas() -> list[dict[str, Any]]:
+def build_schemas() -> list[dict[str, Any]]:
     """Return trigger tool schemas."""
 
     return _SCHEMAS
@@ -246,5 +246,5 @@ def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:
 
 __all__ = [
     "build_registry",
-    "get_schemas",
+    "build_schemas",
 ]

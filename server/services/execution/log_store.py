@@ -189,7 +189,7 @@ class ExecutionAgentLogStore:
             logger.error(f"Failed to list agents: {exc}")
             return []
 
-    def clear_all(self) -> None:
+    def clear(self) -> None:
         """Clear all execution agent logs."""
         try:
             for log_file in self._base_dir.glob("*.log"):
@@ -199,9 +199,9 @@ class ExecutionAgentLogStore:
             logger.error(f"Failed to clear execution logs: {exc}")
 
 
-_execution_agent_logs = ExecutionAgentLogStore(_EXECUTION_LOG_DIR)
+_execution_agent_log_store = ExecutionAgentLogStore(_EXECUTION_LOG_DIR)
 
 
-def get_execution_agent_logs() -> ExecutionAgentLogStore:
+def get_execution_agent_log_store() -> ExecutionAgentLogStore:
     """Get the singleton log store instance."""
-    return _execution_agent_logs
+    return _execution_agent_log_store

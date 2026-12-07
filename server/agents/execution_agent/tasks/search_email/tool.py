@@ -9,7 +9,7 @@ from typing import Any
 from server.config import get_settings
 from server.logging_config import logger
 from server.openrouter_client import request_chat_completion
-from server.services.execution import get_execution_agent_logs
+from server.services.execution import get_execution_agent_log_store
 from server.services.gmail import (
     EmailTextCleaner,
     ProcessedEmail,
@@ -26,9 +26,9 @@ from .schemas import (
     EmailSearchToolResult,
     GmailSearchEmail,
     TaskEmailSearchPayload,
-    get_completion_schema,
+    build_completion_schema,
 )
-from .system_prompt import get_system_prompt
+from .system_prompt import build_system_prompt
 
 # Constants
 MAX_LLM_ITERATIONS = 8
@@ -45,8 +45,8 @@ ERROR_TOOL_ARGUMENTS_INVALID = "Tool arguments must be an object"
 ERROR_ITERATION_LIMIT = "Email search orchestrator exceeded iteration limit"
 
 
-_COMPLETION_TOOL_SCHEMA = get_completion_schema()
-_LOG_STORE = get_execution_agent_logs()
+_COMPLETION_TOOL_SCHEMA = build_completion_schema()
+_LOG_STORE = get_execution_agent_log_store()
 _EMAIL_CLEANER = EmailTextCleaner(max_url_length=40)
 
 
@@ -152,7 +152,7 @@ async def _run_email_search(
         response = await request_chat_completion(
             model=model,
             messages=messages,
-            system=get_system_prompt(),
+            system=build_system_prompt(),
             api_key=api_key,
             tools=[GMAIL_FETCH_EMAILS_SCHEMA, _COMPLETION_TOOL_SCHEMA],
         )

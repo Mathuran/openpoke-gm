@@ -5,15 +5,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .search_email.schemas import get_schemas as _get_email_search_schemas
+from .search_email.schemas import build_schemas as _build_email_search_schemas
 from .search_email.tool import build_registry as _build_email_search_registry
 
 
 # Return tool schemas contributed by task modules
-def get_task_schemas() -> list[dict[str, Any]]:
+def build_task_schemas() -> list[dict[str, Any]]:
     """Return tool schemas contributed by task modules."""
 
-    return [*_get_email_search_schemas()]
+    return [*_build_email_search_schemas()]
 
 
 # Return executable task tools keyed by name
@@ -26,6 +26,6 @@ def get_task_registry(agent_name: str) -> dict[str, Callable[..., Any]]:
 
 
 __all__ = [
+    "build_task_schemas",
     "get_task_registry",
-    "get_task_schemas",
 ]

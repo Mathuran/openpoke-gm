@@ -150,7 +150,10 @@ class Turn:
 
 
 def _execution_logs() -> Any:
-    return compat.load("server.services.execution:get_execution_agent_logs")()
+    return compat.load(
+        "server.services.execution:get_execution_agent_log_store",
+        "server.services.execution:get_execution_agent_logs",
+    )()
 
 
 def _agent_directory() -> Any | None:
@@ -436,7 +439,7 @@ class Bench:
         self._last_replies = list(turn.replies)
         return turn
 
-    async def make_watcher(self) -> Any:
+    async def build_watcher(self) -> Any:
         """The important-email watcher, warmed up (as the injection suite does) so mail delivered afterwards counts as new."""
 
         from pathlib import Path
@@ -464,7 +467,7 @@ class Bench:
         scale (`STUB_TIME_SCALE` with no pacer). The turn ends only when every step has played and everything is quiet."""
 
         scale = self.pacer.scale if self.pacer is not None else self.STUB_TIME_SCALE
-        watcher = await self.make_watcher() if any(s.get("poll") for s in steps) else None
+        watcher = await self.build_watcher() if any(s.get("poll") for s in steps) else None
         sends: list[tuple[float, str]] = []
         tasks: list[asyncio.Task] = []
         started = time.monotonic()

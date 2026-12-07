@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from html import escape
 from pathlib import Path
 
-from ...services.execution import get_agent_directory, get_execution_agent_logs, split_aliases
+from ...services.execution import get_agent_directory, get_execution_agent_log_store, split_aliases
 
 # Load system prompt template from file
 _prompt_path = Path(__file__).parent / "system_prompt.md"
@@ -135,7 +135,7 @@ class ExecutionAgent:
         self.name = name
         self.conversation_limit = conversation_limit
         self.history_tokens = HISTORY_TOKEN_BUDGET if history_tokens is None else history_tokens
-        self._log_store = get_execution_agent_logs()
+        self._log_store = get_execution_agent_log_store()
 
     # Generate system prompt template with agent name and purpose derived from name
     def build_system_prompt(self) -> str:

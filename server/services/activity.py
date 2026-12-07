@@ -159,7 +159,7 @@ def default_sources() -> ActivitySources:
     from ..openrouter_client.metering import METER, TRACE_FILE
     from ..utils.timezones import resolve_user_timezone
     from .conversation.log import get_conversation_log
-    from .execution import get_agent_directory, get_execution_agent_logs
+    from .execution import get_agent_directory, get_execution_agent_log_store
     from .trigger import get_trigger_service
 
     mock = None
@@ -181,7 +181,7 @@ def default_sources() -> ActivitySources:
 
     return ActivitySources(
         conversation=get_conversation_log(),
-        exec_logs=get_execution_agent_logs(),
+        exec_logs=get_execution_agent_log_store(),
         trace_path=METER.trace_file() or data_dir() / TRACE_FILE,
         prompts_path=METER.prompts_file(),
         mock=mock,

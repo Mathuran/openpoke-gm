@@ -37,22 +37,22 @@ async def chat_typing() -> None:
 
 @router.delete("/history", response_model=ChatHistoryClearResponse)
 def clear_history() -> ChatHistoryClearResponse:
-    from ..services import get_agent_directory, get_execution_agent_logs
+    from ..services import get_agent_directory, get_execution_agent_log_store
 
     # Clear conversation log
     log = get_conversation_log()
     log.clear()
 
     # Clear execution agent logs
-    execution_logs = get_execution_agent_logs()
-    execution_logs.clear_all()
+    execution_logs = get_execution_agent_log_store()
+    execution_logs.clear()
 
     # Clear the agent directory
     get_agent_directory().clear()
 
     # Clear stored triggers
     trigger_service = get_trigger_service()
-    trigger_service.clear_all()
+    trigger_service.clear()
 
     # Clear what the activity feed reads beyond the logs above: the LLM trace and
     # prompts, and the mock Gmail audit (its mail stays).

@@ -92,7 +92,7 @@ def _execution_history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[
     store.record_action(name, 'Calling gmail_fetch_emails with: {"query": "from:alice"}')
     store.record_tool_response(name, "gmail_fetch_emails", '{"messages": []}')
     store.record_agent_response(name, "Sent the reply.")
-    monkeypatch.setattr(execution_agent, "get_execution_agent_logs", lambda: store)
+    monkeypatch.setattr(execution_agent, "get_execution_agent_log_store", lambda: store)
     monkeypatch.setattr(execution_agent, "get_agent_directory", lambda: _FakeDirectory(_records()))
     agent = execution_agent.ExecutionAgent(name, history_tokens=0)
     return {
@@ -185,7 +185,7 @@ async def collect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
 
     return {
         "interaction.system_prompt": interaction_agent.SYSTEM_PROMPT,
-        "interaction.tool_schemas": interaction_tools.get_tool_schemas(),
+        "interaction.tool_schemas": interaction_tools.build_tool_schemas(),
         "interaction.failure_notice": interaction_runtime.FAILURE_NOTICE,
         "interaction.event_blocks": interaction_runtime.render_event_blocks(events),
         "interaction.working_set": working_set,
@@ -203,10 +203,10 @@ async def collect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         "working_memory.transcript": wm.render_transcript(),
         "summarizer.system_prompt": summary_prompt.system_prompt,
         "summarizer.messages": summary_prompt.messages,
-        "execution.tool_schemas": execution_tools.get_tool_schemas(),
+        "execution.tool_schemas": execution_tools.build_tool_schemas(),
         "execution.agent": _execution_history(tmp_path, monkeypatch),
-        "search_email.system_prompt": search_prompt.get_system_prompt(),
-        "search_email.schemas": search_schemas.get_schemas(),
+        "search_email.system_prompt": search_prompt.build_system_prompt(),
+        "search_email.schemas": search_schemas.build_schemas(),
         "importance_classifier": _classifier(monkeypatch),
         "history_search": await _history_search_prompt(monkeypatch),
         "constants": {

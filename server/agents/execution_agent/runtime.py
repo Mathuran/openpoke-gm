@@ -9,7 +9,7 @@ from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import request_chat_completion
 from .agent import ExecutionAgent
-from .tools import get_tool_registry, get_tool_schemas
+from .tools import build_tool_schemas, get_tool_registry
 
 
 @dataclass
@@ -50,7 +50,7 @@ class ExecutionAgentRuntime:
         self.api_key = settings.openrouter_api_key
         self.model = settings.execution_agent_model
         self.tool_registry = get_tool_registry(agent_name=agent_name)
-        self.tool_schemas = get_tool_schemas()
+        self.tool_schemas = build_tool_schemas()
         self.changes: list[str] = []  # what this run has changed so far (see CHANGE_TOOLS)
 
         if not self.api_key:

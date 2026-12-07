@@ -6,7 +6,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from server.services.execution import get_execution_agent_logs
+from server.services.execution import get_execution_agent_log_store
 from server.services.execution.history import search_entries
 
 from ..agent import truncate_middle
@@ -34,12 +34,12 @@ _SCHEMAS: list[dict[str, Any]] = [
 ]
 
 
-def get_schemas() -> list[dict[str, Any]]:
+def build_schemas() -> list[dict[str, Any]]:
     return _SCHEMAS
 
 
 def search_agent_history(agent_name: str, query: str, limit: int = 5) -> dict[str, Any]:
-    entries = list(get_execution_agent_logs().iter_entries(agent_name))
+    entries = list(get_execution_agent_log_store().iter_entries(agent_name))
     hits = search_entries(entries, query, k=max(1, min(int(limit or 5), 10)))
     return {
         "total_entries": len(entries),

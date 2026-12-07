@@ -124,7 +124,7 @@ class TriggerStore:
             rows = conn.execute(sql, params).fetchall()
         return [self._row_to_record(row) for row in rows]
 
-    def clear_all(self) -> None:
+    def clear(self) -> None:
         with self._lock, self._connect() as conn:
             conn.execute("DELETE FROM triggers")
 

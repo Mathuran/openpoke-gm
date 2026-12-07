@@ -8,7 +8,7 @@ from .conversation import (
     schedule_summarization,
 )
 from .conversation.chat_handler import handle_chat_request
-from .execution import ExecutionAgentLogStore, get_agent_directory, get_execution_agent_logs
+from .execution import ExecutionAgentLogStore, get_agent_directory, get_execution_agent_log_store
 from .gmail import (
     GmailSeenStore,
     ImportantEmailWatcher,
@@ -38,7 +38,7 @@ __all__ = [
     "get_active_gmail_user_id",
     "get_agent_directory",
     "get_conversation_log",
-    "get_execution_agent_logs",
+    "get_execution_agent_log_store",
     "get_important_email_watcher",
     "get_timezone_store",
     "get_trigger_scheduler",

@@ -17,7 +17,7 @@ SETTINGS_URL = "/api/v1/settings"
 CONSENT_URL = "/api/v1/mock-gmail/oauth/consent"
 
 
-class StubComposio:
+class FakeComposioClient:
     def __init__(self, api_key=None):
         self.api_key = api_key
 
@@ -26,7 +26,7 @@ class StubComposio:
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENPOKE_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("OPENPOKE_GMAIL_BACKEND", raising=False)
-    monkeypatch.setattr(client, "_gmail_import_client", lambda: StubComposio)
+    monkeypatch.setattr(client, "_gmail_import_client", lambda: FakeComposioClient)
     monkeypatch.setattr(client, "_CLIENT", None)
     monkeypatch.setattr(client, "_ACTIVE_USER_IDS", {})
     monkeypatch.setattr(iw, "_DEFAULT_SEEN_PATH", tmp_path / "gmail_seen.json")
@@ -102,7 +102,7 @@ async def test_put_backend_switches_the_live_client(http):
     assert isinstance(client._get_composio_client(), MockComposio)
     assert client.get_active_gmail_user_id() == client.MOCK_DEFAULT_USER_ID
     await http.put(SETTINGS_URL, json={"gmail_backend": "composio"})
-    assert isinstance(client._get_composio_client(), StubComposio)
+    assert isinstance(client._get_composio_client(), FakeComposioClient)
 
 
 async def test_put_same_backend_keeps_the_client(http):
@@ -176,7 +176,7 @@ async def test_mock_consent_with_composio_backend_does_not_break(http, isolated)
     activated = await http.get(CONSENT_URL, params={"connection_id": pending.id})
     assert activated.status_code == 200 and isolated.user in activated.text
     # and the live (composio) side is untouched by it
-    assert isinstance(client._get_composio_client(), StubComposio)
+    assert isinstance(client._get_composio_client(), FakeComposioClient)
 
 
 async def test_mock_consent_after_switching_to_mock_and_back(http, isolated):

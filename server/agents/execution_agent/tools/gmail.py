@@ -7,7 +7,7 @@ from collections.abc import Callable
 from html import escape
 from typing import Any
 
-from server.services.execution import get_execution_agent_logs
+from server.services.execution import get_execution_agent_log_store
 from server.services.gmail import execute_gmail_tool, get_active_gmail_user_id
 from server.services.gmail.processing import find_part_text
 
@@ -331,11 +331,11 @@ _SCHEMAS: list[dict[str, Any]] = [
     },
 ]
 
-_LOG_STORE = get_execution_agent_logs()
+_LOG_STORE = get_execution_agent_log_store()
 
 
 # Return Gmail tool schemas
-def get_schemas() -> list[dict[str, Any]]:
+def build_schemas() -> list[dict[str, Any]]:
     """Return Gmail tool schemas."""
 
     return _SCHEMAS
@@ -614,7 +614,7 @@ def build_registry(agent_name: str) -> dict[str, Callable[..., Any]]:  # noqa: A
 
 __all__ = [
     "build_registry",
-    "get_schemas",
+    "build_schemas",
     "gmail_create_draft",
     "gmail_delete_draft",
     "gmail_execute_draft",

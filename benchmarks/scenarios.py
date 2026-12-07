@@ -130,7 +130,7 @@ TOPIC_ALIASES = {
 }
 
 
-def make_card(
+def build_card(
     name: str, request: str, response: str, aliases: list[str], user_message: str, email: str = "", age_days: int = 0
 ) -> dict:
     """One agent card as the harness seeds it (see Bench.seed_cards). ``aliases`` should include one the user never said."""
@@ -152,7 +152,7 @@ def synthetic_cards(n: int, seed: int = 7) -> list[dict]:
     for i, (name, request, response) in enumerate(synthetic_agents(n, seed)):
         if name in TARGET_EXTRAS:
             aliases, email, said = TARGET_EXTRAS[name]
-            card = make_card(name, request, response, aliases, said, email, age_days=i % 5)
+            card = build_card(name, request, response, aliases, said, email, age_days=i % 5)
         else:
             topic = next((t for t in TOPIC_ALIASES if t in name), None)
             person = next((p for p in _PEOPLE if p in name), None)
@@ -160,7 +160,7 @@ def synthetic_cards(n: int, seed: int = 7) -> list[dict]:
                 "misc"
             ]  # "misc": proposed, never said
             email = f"{person.lower() if person else '.'.join(re.findall(r'[a-z0-9]+', name.lower()))}@example.test"
-            card = make_card(
+            card = build_card(
                 name,
                 request,
                 response,
@@ -212,7 +212,7 @@ def routing_set(n: int, path: str | None = None) -> tuple[list[dict], list[dict]
         a0, a1 = rec.aliases[0], rec.aliases[1]  # the third alias is proposed but never said
         age = (rb.NOW - rec.last_used_at).days
         cards.append(
-            make_card(
+            build_card(
                 rec.name,
                 rec.description,
                 rec.summary,

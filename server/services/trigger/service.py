@@ -222,8 +222,8 @@ class TriggerService:
         )
         return self._store.fetch_one(trigger_id, agent_name)
 
-    def clear_all(self) -> None:
-        self._store.clear_all()
+    def clear(self) -> None:
+        self._store.clear()
 
     def _compute_next_fire(
         self,
