@@ -101,7 +101,9 @@ export function InboxView({ openThread, gmailBackend, onUseMock }: InboxViewProp
               }}
               className={clsx(
                 'shrink-0 rounded-full px-2.5 py-0.5 text-xs',
-                folder === f.id && !threadId && !composing ? 'bg-brand-600 text-white' : 'text-gray-600 hover:bg-gray-100',
+                folder === f.id && !threadId && !composing
+                  ? 'bg-brand-600 text-white'
+                  : 'text-gray-600 hover:bg-gray-100',
               )}
             >
               {f.name}
@@ -168,7 +170,10 @@ function ThreadRow({ thread, userEmail, onOpen }: { thread: ThreadSummary; userE
     <button
       type="button"
       onClick={onOpen}
-      className={clsx('flex w-full flex-col gap-0.5 border-b border-gray-50 px-3 py-2 text-left hover:bg-gray-50', thread.unread && 'bg-brand-50/30')}
+      className={clsx(
+        'flex w-full flex-col gap-0.5 border-b border-gray-50 px-3 py-2 text-left hover:bg-gray-50',
+        thread.unread && 'bg-brand-50/30',
+      )}
     >
       <div className="flex items-baseline gap-2 text-sm">
         <span className={clsx('min-w-0 flex-1 truncate', thread.unread ? 'font-semibold' : 'text-gray-700')}>
@@ -234,19 +239,35 @@ function ThreadView({ id, tick, mailboxes, onBack, onChanged }: ThreadViewProps)
   return (
     <div className="p-3">
       <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
-        <button type="button" className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50" onClick={onBack}>
+        <button
+          type="button"
+          className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50"
+          onClick={onBack}
+        >
           ← Back
         </button>
         {thread && (
           <>
-            <button type="button" className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50" onClick={() => mark({ read: !!unread })}>
+            <button
+              type="button"
+              className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50"
+              onClick={() => mark({ read: !!unread })}
+            >
               Mark {unread ? 'read' : 'unread'}
             </button>
-            <button type="button" className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50" onClick={() => mark({ starred: !starred })}>
+            <button
+              type="button"
+              className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50"
+              onClick={() => mark({ starred: !starred })}
+            >
               {starred ? 'Unstar' : 'Star'}
             </button>
             {inInbox && (
-              <button type="button" className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50" onClick={() => mark({ archived: true })}>
+              <button
+                type="button"
+                className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50"
+                onClick={() => mark({ archived: true })}
+              >
                 Archive
               </button>
             )}
@@ -300,7 +321,12 @@ function MessageCard({
 }) {
   const labels = message.label_names.filter((l) => !HIDDEN_LABELS.has(l));
   return (
-    <div className={clsx('rounded-lg border p-2.5 text-xs', message.unread ? 'border-brand-200 bg-brand-50/30' : 'border-gray-200')}>
+    <div
+      className={clsx(
+        'rounded-lg border p-2.5 text-xs',
+        message.unread ? 'border-brand-200 bg-brand-50/30' : 'border-gray-200',
+      )}
+    >
       <div className="flex items-baseline gap-2">
         <span className="font-semibold text-gray-800">{personLabel(message.from)}</span>
         <span className="truncate text-gray-400">&lt;{message.from.email}&gt;</span>
@@ -311,7 +337,9 @@ function MessageCard({
         {message.cc.length > 0 && `, cc ${message.cc.map((p) => p.email).join(', ')}`}
         {labels.length > 0 && <span className="ml-2 text-gray-400">{labels.join(' · ')}</span>}
       </div>
-      <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[13px] leading-5 text-gray-800">{message.text}</pre>
+      <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-[13px] leading-5 text-gray-800">
+        {message.text}
+      </pre>
       <div className="mt-2">
         <button type="button" className="text-brand-900 underline" onClick={onReply}>
           {replying ? 'Cancel reply' : 'Reply'}
@@ -323,7 +351,15 @@ function MessageCard({
   );
 }
 
-function FromField({ value, onChange, mailboxes }: { value: string; onChange: (v: string) => void; mailboxes: Mailbox[] }) {
+function FromField({
+  value,
+  onChange,
+  mailboxes,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  mailboxes: Mailbox[];
+}) {
   return (
     <label className="flex items-center gap-2">
       <span className="w-12 shrink-0 text-gray-500">From</span>
@@ -350,7 +386,7 @@ function ReplyForm({ message, mailboxes, onDone }: { message: MailMessage; mailb
   // Reply to mail someone else sent as the user; reply to the user's own mail as the other side.
   const fromUser = message.from.email !== user?.email;
   const other = mailboxes.find((m) => !m.is_user && message.to.some((p) => p.email === m.email));
-  const [frm, setFrm] = useState(fromUser ? user?.from ?? '' : other?.from ?? '');
+  const [frm, setFrm] = useState(fromUser ? (user?.from ?? '') : (other?.from ?? ''));
   const [body, setBody] = useState('');
   const [replyAll, setReplyAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -360,7 +396,11 @@ function ReplyForm({ message, mailboxes, onDone }: { message: MailMessage; mailb
     e.preventDefault();
     setBusy(true);
     try {
-      await postJson(`mock-gmail/messages/${encodeURIComponent(message.id)}/reply`, { from: frm || undefined, body, reply_all: replyAll });
+      await postJson(`mock-gmail/messages/${encodeURIComponent(message.id)}/reply`, {
+        from: frm || undefined,
+        body,
+        reply_all: replyAll,
+      });
       onDone();
     } catch (err: any) {
       setError(err?.message || 'Failed to send');
@@ -448,10 +488,16 @@ function Composer({ mailboxes, onCancel, onSent }: { mailboxes: Mailbox[]; onCan
         <button type="submit" className="btn py-1" disabled={busy || !frm.trim() || (asUser && !to.trim())}>
           Send
         </button>
-        <button type="button" className="rounded-md border border-gray-200 px-3 py-1 hover:bg-gray-50" onClick={onCancel}>
+        <button
+          type="button"
+          className="rounded-md border border-gray-200 px-3 py-1 hover:bg-gray-50"
+          onClick={onCancel}
+        >
           Cancel
         </button>
-        <span className="text-gray-400">{asUser ? 'Sending as the user' : 'Arrives in the user’s inbox from an outside sender'}</span>
+        <span className="text-gray-400">
+          {asUser ? 'Sending as the user' : 'Arrives in the user’s inbox from an outside sender'}
+        </span>
       </div>
     </form>
   );

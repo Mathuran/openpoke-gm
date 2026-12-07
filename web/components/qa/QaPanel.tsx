@@ -45,7 +45,10 @@ export function QaPanel({ resetKey, gmailBackend, onUseMock }: QaPanelProps) {
         <button
           type="button"
           onClick={() => setStateOpen((v) => !v)}
-          className={clsx('ml-auto rounded-md px-3 py-1 text-sm', stateOpen ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100')}
+          className={clsx(
+            'ml-auto rounded-md px-3 py-1 text-sm',
+            stateOpen ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100',
+          )}
           title="Core memory, agent directory and triggers"
         >
           State ▸

@@ -3,4 +3,3 @@ export interface ChatBubble {
   role: string;
   text: string;
 }
-

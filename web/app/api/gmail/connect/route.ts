@@ -23,9 +23,9 @@ export async function POST(req: Request) {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     });
   } catch (e: any) {
-    return new Response(
-      JSON.stringify({ ok: false, error: 'Upstream error', detail: e?.message || String(e) }),
-      { status: 502, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
-    );
+    return new Response(JSON.stringify({ ok: false, error: 'Upstream error', detail: e?.message || String(e) }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
   }
 }

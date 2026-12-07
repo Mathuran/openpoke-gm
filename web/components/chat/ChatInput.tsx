@@ -17,11 +17,15 @@ export function ChatInput({ value, canSubmit, placeholder, onChange, onSubmit }:
 
   return (
     <form className="flex items-center gap-2" onSubmit={handleSubmit}>
-      <input className="input" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+      <input
+        className="input"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+      />
       <button type="submit" className="btn" disabled={!canSubmit}>
         Send
       </button>
     </form>
   );
 }
-

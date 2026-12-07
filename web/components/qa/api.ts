@@ -134,7 +134,10 @@ export interface QaState {
 }
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -155,9 +158,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const getJson = <T,>(path: string) => call<T>(path);
+export const getJson = <T>(path: string) => call<T>(path);
 
-export const postJson = <T,>(path: string, payload: unknown) =>
+export const postJson = <T>(path: string, payload: unknown) =>
   call<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -193,4 +196,4 @@ export const shortDate = (iso: string | null | undefined) => {
 export const usd = (value: number | null | undefined) =>
   value ? (value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(3)}`) : '$0';
 
-export const personLabel = (p: Person | undefined) => (p ? p.name && p.name !== p.email ? p.name : p.email : '');
+export const personLabel = (p: Person | undefined) => (p ? (p.name && p.name !== p.email ? p.name : p.email) : '');

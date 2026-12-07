@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ timezone }),
     });
-    
+
     if (!upstream.ok) {
       const text = await upstream.text();
       return new Response(text || 'Failed to set timezone', { status: upstream.status });

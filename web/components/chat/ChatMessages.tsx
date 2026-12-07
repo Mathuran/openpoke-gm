@@ -12,7 +12,11 @@ interface ChatMessagesProps {
 
 export function ChatMessages({ messages, isWaitingForResponse, scrollContainerRef, onScroll }: ChatMessagesProps) {
   return (
-    <div ref={scrollContainerRef} onScroll={onScroll} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+    <div
+      ref={scrollContainerRef}
+      onScroll={onScroll}
+      className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
+    >
       {messages.length === 0 && <EmptyState />}
 
       {messages.map((message, index) => {
@@ -61,9 +65,7 @@ function EmptyState() {
   return (
     <div className="mx-auto my-12 max-w-sm text-center text-gray-500">
       <h2 className="mb-2 text-xl font-semibold text-gray-700">Start a conversation</h2>
-      <p className="text-sm">
-        Your messages will appear here. Send something to get started.
-      </p>
+      <p className="text-sm">Your messages will appear here. Send something to get started.</p>
     </div>
   );
 }

@@ -57,7 +57,9 @@ function useActivity(background: boolean, resetKey: number) {
         const next = fresh ? new Map<string, ActivityRow>() : new Map(prev);
         for (const r of page.rows) next.set(r.id, r);
         if (next.size > KEEP_ROWS) {
-          const drop = Array.from(next.values()).sort(byTime).slice(0, next.size - KEEP_ROWS);
+          const drop = Array.from(next.values())
+            .sort(byTime)
+            .slice(0, next.size - KEEP_ROWS);
           for (const r of drop) next.delete(r.id);
         }
         return next;
@@ -118,7 +120,12 @@ function groupByTurn(rows: ActivityRow[], turns: Map<string, TurnRollup>): Group
     if (last?.turnId === turnId) {
       last.rows.push(row);
     } else {
-      groups.push({ key: turnId ?? `none-${row.id}`, turnId, turn: turnId ? turns.get(turnId) ?? null : null, rows: [row] });
+      groups.push({
+        key: turnId ?? `none-${row.id}`,
+        turnId,
+        turn: turnId ? (turns.get(turnId) ?? null) : null,
+        rows: [row],
+      });
     }
   }
   return groups.reverse();
@@ -141,7 +148,10 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-gray-100 px-3 py-1.5 text-xs text-gray-500">
         <span>{rows.size} rows · newest turn first</span>
-        <label className="flex cursor-pointer items-center gap-1.5" title="The importance watcher's inbox polls and classifier calls">
+        <label
+          className="flex cursor-pointer items-center gap-1.5"
+          title="The importance watcher's inbox polls and classifier calls"
+        >
           <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} />
           watcher polls{hidden && !background ? ` (${hidden.rows} hidden)` : ''}
         </label>
@@ -169,10 +179,18 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
 function TurnDivider({ group }: { group: Group }) {
   const t = group.turn;
   if (!group.turnId) {
-    return <div className="sticky top-0 z-10 border-y border-gray-100 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-400">outside a turn</div>;
+    return (
+      <div className="sticky top-0 z-10 border-y border-gray-100 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-400">
+        outside a turn
+      </div>
+    );
   }
   if (!t) {
-    return <div className="sticky top-0 z-10 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-500">turn {group.turnId.slice(-6)}</div>;
+    return (
+      <div className="sticky top-0 z-10 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-500">
+        turn {group.turnId.slice(-6)}
+      </div>
+    );
   }
   return (
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-600">
@@ -183,10 +201,15 @@ function TurnDivider({ group }: { group: Group }) {
         </span>
       ))}
       <span>
-        · {t.llm_calls} call{t.llm_calls === 1 ? '' : 's'} · {t.duration_s != null ? `${t.duration_s.toFixed(1)} s` : '…'} · {usd(t.cost_usd)}
+        · {t.llm_calls} call{t.llm_calls === 1 ? '' : 's'} ·{' '}
+        {t.duration_s != null ? `${t.duration_s.toFixed(1)} s` : '…'} · {usd(t.cost_usd)}
       </span>
       {t.agents.length > 0 && <span className="truncate text-gray-500">· {t.agents.join(', ')}</span>}
-      {t.errors > 0 && <span className="font-medium text-red-600">· {t.errors} error{t.errors === 1 ? '' : 's'}</span>}
+      {t.errors > 0 && (
+        <span className="font-medium text-red-600">
+          · {t.errors} error{t.errors === 1 ? '' : 's'}
+        </span>
+      )}
       <span className="ml-auto text-gray-400">{t.turn.slice(-6)}</span>
     </div>
   );
@@ -230,17 +253,28 @@ function FeedRow({ row, open, onToggle, onOpenThread }: FeedRowProps) {
         )}
       >
         <span className="shrink-0 text-gray-400">{clock(row.ts)}</span>
-        <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', SOURCE_DOT[row.source] || 'bg-gray-300')} title={row.source} />
+        <span
+          className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', SOURCE_DOT[row.source] || 'bg-gray-300')}
+          title={row.source}
+        />
         <span className="max-w-[11rem] shrink-0 truncate font-medium" title={row.actor}>
           {actorLabel(row)}
         </span>
-        <span className={clsx('shrink-0', row.source === 'gmail' ? 'text-rose-700' : 'text-gray-500', failed && 'text-red-700')}>
+        <span
+          className={clsx(
+            'shrink-0',
+            row.source === 'gmail' ? 'text-rose-700' : 'text-gray-500',
+            failed && 'text-red-700',
+          )}
+        >
           {verbLabel(row)}
         </span>
         <span className="min-w-0 flex-1 truncate text-gray-600" title={rowText(row)}>
           {rowText(row)}
         </span>
-        <span className={clsx('shrink-0', failed ? 'text-red-600' : 'text-emerald-600')}>{failed ? '✗' : row.source === 'gmail' ? '✓' : ''}</span>
+        <span className={clsx('shrink-0', failed ? 'text-red-600' : 'text-emerald-600')}>
+          {failed ? '✗' : row.source === 'gmail' ? '✓' : ''}
+        </span>
       </button>
       {open && <RowDetail id={row.id} onOpenThread={onOpenThread} />}
     </div>
@@ -284,7 +318,7 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
   if (!data) return <div className="px-8 py-2 font-sans text-xs text-gray-400">loading…</div>;
 
   const d = data.detail || {};
-  const threadId = (THREAD_ID.exec(JSON.stringify(d)))?.[1];
+  const threadId = THREAD_ID.exec(JSON.stringify(d))?.[1];
 
   return (
     <div className="space-y-2 px-8 pb-3 pt-1 font-sans text-xs text-gray-700">
@@ -293,15 +327,21 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
           Open thread {threadId} in Inbox
         </button>
       )}
-      {d.kind === 'chat' && <Block label={d.wake ? `text · woke the talker as ${d.wake}` : 'text'} value={d.text} plain />}
+      {d.kind === 'chat' && (
+        <Block label={d.wake ? `text · woke the talker as ${d.wake}` : 'text'} value={d.text} plain />
+      )}
       {d.kind === 'agent' && (
         <>
           {d.tool && <Field label="tool" value={d.tool} />}
           {d.args_logged !== undefined && <Block label="args (as logged)" value={pretty(d.args_logged)} />}
           {d.text !== undefined && <Block label="text" value={d.text} plain />}
           {d.result !== undefined && <Block label="result" value={pretty(d.result)} />}
-          {Array.isArray(d.journal) && d.journal.length > 0 && <Block label="Gmail calls" value={d.journal.join('\n')} />}
-          {Array.isArray(d.gmail_calls) && d.gmail_calls.length > 0 && <Block label="Gmail calls during this step" value={pretty(d.gmail_calls)} />}
+          {Array.isArray(d.journal) && d.journal.length > 0 && (
+            <Block label="Gmail calls" value={d.journal.join('\n')} />
+          )}
+          {Array.isArray(d.gmail_calls) && d.gmail_calls.length > 0 && (
+            <Block label="Gmail calls during this step" value={pretty(d.gmail_calls)} />
+          )}
         </>
       )}
       {d.kind === 'llm' && d.call && (

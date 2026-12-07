@@ -1,7 +1,14 @@
 export const runtime = 'nodejs';
 
-interface UIMsgPart { type: string; text?: string }
-interface UIMessage { role: string; parts?: UIMsgPart[]; content?: string }
+interface UIMsgPart {
+  type: string;
+  text?: string;
+}
+interface UIMessage {
+  role: string;
+  parts?: UIMsgPart[];
+  content?: string;
+}
 
 function uiToOpenAIContent(messages: UIMessage[]): { role: string; content: string }[] {
   const out: { role: string; content: string }[] = [];
@@ -10,7 +17,10 @@ function uiToOpenAIContent(messages: UIMessage[]): { role: string; content: stri
     if (!role) continue;
     let content = '';
     if (Array.isArray(m.parts)) {
-      content = m.parts.filter((p) => p?.type === 'text').map((p) => p.text || '').join('');
+      content = m.parts
+        .filter((p) => p?.type === 'text')
+        .map((p) => p.text || '')
+        .join('');
     } else if (typeof m.content === 'string') {
       content = m.content;
     }

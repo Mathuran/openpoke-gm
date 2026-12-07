@@ -1,4 +1,4 @@
-"use client";
+'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export interface Settings {
@@ -56,7 +56,9 @@ export function useRuntimeSettings() {
       const next = res.ok ? toRuntimeSettings(data) : null;
       if (!next) {
         const detail = Array.isArray(data?.detail) ? data.detail[0]?.msg : '';
-        return data?.error && data.error !== 'Invalid request' ? String(data.error) : detail || `Failed (${res.status})`;
+        return data?.error && data.error !== 'Invalid request'
+          ? String(data.error)
+          : detail || `Failed (${res.status})`;
       }
       setRuntime(next);
       return '';
@@ -98,10 +100,7 @@ function coerceEmailFrom(value: unknown): string | null {
   }
   if (value && typeof value === 'object') {
     const candidate =
-      (value as any).emailAddress ??
-      (value as any).email ??
-      (value as any).value ??
-      (value as any).address;
+      (value as any).emailAddress ?? (value as any).email ?? (value as any).value ?? (value as any).address;
     if (typeof candidate === 'string' && candidate.includes('@')) {
       return candidate;
     }
@@ -116,11 +115,11 @@ function deriveEmailFromPayload(payload: any): string {
 
   if (profileSlice && typeof profileSlice === 'object') {
     candidateObjects.push(profileSlice);
-    if ((profileSlice).response_data && typeof (profileSlice).response_data === 'object') {
-      candidateObjects.push((profileSlice).response_data);
+    if (profileSlice.response_data && typeof profileSlice.response_data === 'object') {
+      candidateObjects.push(profileSlice.response_data);
     }
-    if (Array.isArray((profileSlice).items)) {
-      for (const entry of (profileSlice).items as any[]) {
+    if (Array.isArray(profileSlice.items)) {
+      for (const entry of profileSlice.items as any[]) {
         if (entry && typeof entry === 'object') {
           if (typeof entry.data === 'object') candidateObjects.push(entry.data);
           if (typeof entry.response_data === 'object') candidateObjects.push(entry.response_data);
@@ -148,10 +147,10 @@ function deriveEmailFromPayload(payload: any): string {
       obj?.data?.emailAddress,
       obj?.data?.email_address,
     );
-    const emailAddresses = (obj).emailAddresses;
+    const emailAddresses = obj.emailAddresses;
     if (Array.isArray(emailAddresses)) {
       for (const entry of emailAddresses) {
-        const email = coerceEmailFrom(entry) ?? coerceEmailFrom((entry)?.value);
+        const email = coerceEmailFrom(entry) ?? coerceEmailFrom(entry?.value);
         if (email) return email;
       }
     }
@@ -343,7 +342,8 @@ export default function SettingsModal({
         setGmailConnId(connectionRequestId);
       }
 
-      const profileData = data?.profile && typeof data.profile === 'object' ? (data.profile as Record<string, unknown>) : null;
+      const profileData =
+        data?.profile && typeof data.profile === 'object' ? (data.profile as Record<string, unknown>) : null;
       setGmailProfile(profileData);
 
       const derivedEmail = deriveEmailFromPayload({ email: data?.email, profile: profileData });
@@ -355,7 +355,8 @@ export default function SettingsModal({
 
       if (connected) {
         const source = typeof data?.profile_source === 'string' ? data.profile_source : '';
-        const sourceNote = source === 'fetched' ? 'Verified moments ago.' : source === 'cache' ? 'Loaded from cache.' : '';
+        const sourceNote =
+          source === 'fetched' ? 'Verified moments ago.' : source === 'cache' ? 'Loaded from cache.' : '';
         const message = email ? `Connected as ${email}` : 'Gmail connected.';
         setGmailStatusMessage(sourceNote ? `${message} ${sourceNote}` : message);
         try {
@@ -366,9 +367,10 @@ export default function SettingsModal({
           }
         } catch {}
       } else {
-        const statusText = typeof data?.status === 'string' && data.status && data.status !== 'UNKNOWN'
-          ? `Status: ${data.status}`
-          : 'Not connected yet.';
+        const statusText =
+          typeof data?.status === 'string' && data.status && data.status !== 'UNKNOWN'
+            ? `Status: ${data.status}`
+            : 'Not connected yet.';
         setGmailStatusMessage(statusText);
         try {
           localStorage.removeItem('gmail_connected');
@@ -529,13 +531,20 @@ export default function SettingsModal({
           </div>
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-700" id="gmail-backend-label">Gmail</span>
+              <span className="text-sm font-medium text-gray-700" id="gmail-backend-label">
+                Gmail
+              </span>
               <div
                 role="radiogroup"
                 aria-labelledby="gmail-backend-label"
                 className="inline-flex overflow-hidden rounded-md border border-gray-200 text-sm"
               >
-                {([['composio', 'Real'], ['mock', 'Mock']] as const).map(([value, label]) => {
+                {(
+                  [
+                    ['composio', 'Real'],
+                    ['mock', 'Mock'],
+                  ] as const
+                ).map(([value, label]) => {
                   const selected = runtime?.gmail_backend === value;
                   return (
                     <button
@@ -546,7 +555,9 @@ export default function SettingsModal({
                       disabled={!runtime || switchingBackend}
                       onClick={() => void handleSelectBackend(value)}
                       className={`px-3 py-1.5 font-medium disabled:cursor-not-allowed ${
-                        selected ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-60'
+                        selected
+                          ? 'bg-gray-900 text-white'
+                          : 'bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-60'
                       }`}
                     >
                       {label}
@@ -586,7 +597,9 @@ export default function SettingsModal({
             </p>
           </div>
           {runtimeError && (
-            <p className="text-sm text-red-600" role="alert">{runtimeError}</p>
+            <p className="text-sm text-red-600" role="alert">
+              {runtimeError}
+            </p>
           )}
           <div className="pt-2">
             <div className="mb-1 text-sm font-medium text-gray-700">Integrations</div>
@@ -623,18 +636,25 @@ export default function SettingsModal({
                     <dl className="grid grid-cols-1 gap-2 text-xs text-gray-600 sm:grid-cols-3">
                       {gmailProfileDetails.map((item) => (
                         <div key={item.label} className="rounded-md border border-gray-200 bg-white/80 p-2">
-                          <dt className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{item.label}</dt>
+                          <dt className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                            {item.label}
+                          </dt>
                           <dd className="mt-1 text-sm font-medium text-gray-900">{item.value}</dd>
                         </div>
                       ))}
                     </dl>
                   )}
                   {gmailStatusMessage && (
-                    <p className="text-xs text-gray-500" aria-live="polite">{gmailStatusMessage}</p>
+                    <p className="text-xs text-gray-500" aria-live="polite">
+                      {gmailStatusMessage}
+                    </p>
                   )}
                 </div>
               ) : (
-                <div className="mt-4 rounded-lg border border-dashed border-gray-200 p-3 text-sm text-gray-500" aria-live="polite">
+                <div
+                  className="mt-4 rounded-lg border border-dashed border-gray-200 p-3 text-sm text-gray-500"
+                  aria-live="polite"
+                >
                   {gmailStatusMessage || 'Complete the connection to view your Gmail account details here.'}
                 </div>
               )}
@@ -675,8 +695,15 @@ export default function SettingsModal({
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-md px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Cancel</button>
-          <button className="btn" onClick={() => void handleSave()} disabled={savingSettings} aria-busy={savingSettings}>
+          <button onClick={onClose} className="rounded-md px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+            Cancel
+          </button>
+          <button
+            className="btn"
+            onClick={() => void handleSave()}
+            disabled={savingSettings}
+            aria-busy={savingSettings}
+          >
             {savingSettings ? 'Saving…' : 'Save'}
           </button>
         </div>

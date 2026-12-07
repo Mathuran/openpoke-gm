@@ -7,7 +7,13 @@ interface ChatHeaderProps {
   onTogglePanel: () => void;
 }
 
-export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panelOpen, onTogglePanel }: ChatHeaderProps) {
+export function ChatHeader({
+  onOpenSettings,
+  onClearHistory,
+  gmailBackend,
+  panelOpen,
+  onTogglePanel,
+}: ChatHeaderProps) {
   return (
     <header className="mb-3 flex shrink-0 items-center justify-between">
       <div className="flex items-center">
@@ -21,7 +27,9 @@ export function ChatHeader({ onOpenSettings, onClearHistory, gmailBackend, panel
                 ? 'bg-amber-50 text-amber-700 ring-amber-200'
                 : 'bg-emerald-50 text-emerald-700 ring-emerald-200'
             }`}
-            title={gmailBackend === 'mock' ? 'Gmail is the local mock inbox' : 'Gmail is your real account via Composio'}
+            title={
+              gmailBackend === 'mock' ? 'Gmail is the local mock inbox' : 'Gmail is your real account via Composio'
+            }
           >
             Gmail: {gmailBackend === 'mock' ? 'Mock' : 'Real'}
           </span>

@@ -1,10 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
-  content: [
-    './app/**/*.{ts,tsx}',
-    './components/**/*.{ts,tsx}',
-  ],
+  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
@@ -18,13 +15,12 @@ const config: Config = {
           600: '#4b9ffd',
           700: '#2d8ffd',
           800: '#0f7ffd',
-          900: '#0a66cc'
-        }
-      }
+          900: '#0a66cc',
+        },
+      },
     },
   },
-  darkMode: 'class'
+  darkMode: 'class',
 };
 
 export default config;
-

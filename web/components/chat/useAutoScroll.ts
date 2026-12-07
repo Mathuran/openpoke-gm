@@ -38,4 +38,3 @@ export const useAutoScroll = ({ items, isWaiting }: AutoScrollOptions) => {
     scrollToBottom,
   };
 };
-

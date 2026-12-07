@@ -33,7 +33,9 @@ async function forward(request: Request, path: string[]) {
   }
 }
 
-interface Ctx { params: { path: string[] } }
+interface Ctx {
+  params: { path: string[] };
+}
 
 export async function GET(request: Request, { params }: Ctx) {
   return forward(request, params.path);
