@@ -111,7 +111,7 @@ Problem: **agent overload**. As the number of execution agents grows, the talker
 | Layer | Change |
 |---|---|
 | **A. Routing** | An agent directory (cards with description, summary, entities, aliases; SQLite-backed, in-memory BM25 index) replaces the name-only roster. Two-stage ranker: BM25 over cards for recall, then a Jev choice (OpenRouter Decisions API, falls back to BM25 order on error or timeout). Per turn the talker sees a small working set (pinned agents plus top 8) and can call `find_agents`. Duplicate guard and idle-agent archiving. |
-| **B. Fan-in** | One inbound queue per conversation with a single consumer: bursts of agent results become one talker turn, user messages are never delayed, and a user message sent mid-turn steers the running turn. |
+| **B. Fan-in** | One inbound queue per conversation with a single consumer: bursts of agent results become one talker turn, a user message starts a turn after about 1 s of quiet (the inbox waits for the user to stop typing, at most 10 s), and a user message sent mid-turn is not held and steers the running turn. |
 | **C. Context** | Execution agents see their card plus recent log, and can search their own history. |
 | **O. Orchestrator** | Gated heartbeat (code gate first, Jev gate second, so idle cost is zero), self-edited core memory and identity with an audit log, anti-sycophancy prompt rules. |
 
@@ -169,7 +169,7 @@ Those three rows are a synthetic best case: no real agents finish 100 ms apart. 
 | 1: results spread over 9 s | 10 / 20 / 10 (up to 6 talking at once) | 3 / 6 / 3 (1 at a time) | +2.0 s |
 | 2: results spread over 20 s | 10 / 20 / 10 (up to 7 talking at once) | 5 / 10 / 5 (1 at a time) | +1.3 s |
 
-The inbox still halves the messages and never lets turns talk over each other, but the grouping comes from results piling up while a turn runs, not from the settle window, and the last reply arrives 1 to 5 s later. A user message 8 s into the burst waits about 12 ms before the talker takes it. The old column here is the model of the old dispatch (the baseline branch is not in this clone; the model matches the real code in the synthetic rows, see `test_burst_bench.py`).
+The inbox still halves the messages and never lets turns talk over each other, but the grouping comes from results piling up while a turn runs, not from the settle window, and the last reply arrives 1 to 5 s later. A user message 8 s into the burst waits about 1 s before the talker takes it: the inbox holds a turn until the user has been quiet for 1 s, so quick follow-ups reach the talker together. The old column here is the model of the old dispatch (the baseline branch is not in this clone; the model matches the real code in the synthetic rows, see `test_burst_bench.py`).
 
 The simulated user in the live suites used to send each follow-up the moment the previous turn went quiet, and every scenario ran on the 8-message demo inbox. Paid runs now default to a human-paced user (`--pace human`: reading about 250 wpm, thinking a few seconds, typing about 36 wpm on a phone or 52 on a desktop, seeded; `--pace instant` restores the old behaviour, and the free stub profile stays instant). `--suite human` adds timed scenarios (typing fragments, a correction, a nudge, mail arriving mid-chat, all while the assistant is still working) and two 23 to 24-turn sessions on a busy 65-message inbox (`--inbox busy` also applies it to the personality and workload suites). Results from human-paced runs are not comparable with the instant-paced baseline data in `benchmarks/reports/data/`.
 

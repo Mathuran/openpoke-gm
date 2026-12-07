@@ -90,7 +90,7 @@ def test_realistic_rows_appear_in_the_table():
     for seed in burst_bench.SEEDS:
         runs[f"legacy real seed={seed}"] = {**_run(10, 20, 2.0, 14.0, 4.9, 16.5), "peak_concurrent_turns": 8}
         runs[f"new real seed={seed}"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "peak_concurrent_turns": 1}
-    runs["new real+user seed=0"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "user_wait_s": 0.012}
+    runs["new real+user seed=0"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "user_wait_s": 1.002}
     text = table({"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}})
     assert "Realistic arrivals" in text and "| 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |" in text
-    assert "12 ms before the talker takes it" in text
+    assert "1002 ms before the talker takes it" in text
