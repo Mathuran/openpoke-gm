@@ -86,8 +86,8 @@ def llm(meter, module, tools=(), cost=0.001, messages=None):
 
 
 async def run_stub_turns(env):
-    """Turn 1: the user asks; the talker dispatches one agent that replies by mail.
-    Turn 2: the agent's result wakes the talker, which tells the user."""
+    """Turn 1: the user asks; the interaction agent dispatches one agent that replies by mail.
+    Turn 2: the agent's result wakes the interaction agent, which tells the user."""
 
     spawned = []
 
@@ -100,7 +100,7 @@ async def run_stub_turns(env):
         env.logs.record_agent_response(AGENT, "Replied to Alice confirming the Q4 invoice.")
         await event_queue.submit(InboundEvent(kind="agent", text=f"[SUCCESS] {AGENT}: Replied to Alice."))
 
-    async def talker(events):
+    async def interaction_runner(events):
         for event in events:  # what InteractionAgentRuntime._record_inbound does
             if event.kind == "user":
                 env.conv.record_user_message(event.text)
@@ -111,7 +111,7 @@ async def run_stub_turns(env):
                 env.meter,
                 "server.agents.interaction_agent.runtime",
                 tools=["send_message_to_agent"],
-                messages=[{"role": "system", "content": "talker"}, {"role": "user", "content": events[0].text}],
+                messages=[{"role": "system", "content": "interaction"}, {"role": "user", "content": events[0].text}],
             )
             env.logs.record_request(AGENT, "Reply to Alice confirming the Q4 invoice")
             spawned.append(asyncio.get_running_loop().create_task(execution_agent()))
@@ -120,7 +120,7 @@ async def run_stub_turns(env):
             llm(env.meter, "server.agents.interaction_agent.runtime", tools=["send_message_to_user"])
             env.conv.record_reply("Done: replied to Alice.")
 
-    event_queue = EventQueue(runner=talker, settle_seconds=0)
+    event_queue = EventQueue(runner=interaction_runner, settle_seconds=0)
     await event_queue.submit(InboundEvent(kind="user", text="confirm Alice's Q4 invoice"))
     for _ in range(100):
         await asyncio.sleep(0.01)
@@ -244,16 +244,16 @@ async def test_detail_has_args_result_and_prompt(env):
     assert json.loads(action["detail"]["result"])["successful"] is True
     assert action["turn"]["llm_calls"] == 2
 
-    talker = next(
+    interaction_row = next(
         r
         for r in rows
         if r["source"] == "llm"
         and r["turn"] == keyed[("chat", "user", "USER_MESSAGE")]["turn"]
         and r["actor"] == "interaction"
     )
-    detail = get_detail(talker["id"], env.sources)["detail"]
+    detail = get_detail(interaction_row["id"], env.sources)["detail"]
     assert detail["call"]["tool_calls"][0]["name"] == "send_message_to_agent"
-    assert detail["prompt"]["messages"][0] == {"role": "system", "content": "talker"}
+    assert detail["prompt"]["messages"][0] == {"role": "system", "content": "interaction"}
 
     request = get_detail(keyed[("agent", AGENT, "REQUEST")]["id"], env.sources)
     assert request["detail"]["instructions"] == "Reply to Alice confirming the Q4 invoice"

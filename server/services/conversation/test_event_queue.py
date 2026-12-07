@@ -203,7 +203,7 @@ def test_quiet_gap_never_exceeds_settle_window():
 
 
 class Running:
-    """Stand-in for the talker's batch manager: how many execution agents are still running."""
+    """Stand-in for the interaction agent's batch manager: how many execution agents are still running."""
 
     def __init__(self, n=0):
         self.n = n
@@ -220,7 +220,7 @@ def make_with_agents(running, wait=1.0, settle=0.0):
     return event_queue, rec
 
 
-async def test_result_waits_for_a_running_sibling_so_the_talker_answers_once():
+async def test_result_waits_for_a_running_sibling_so_the_interaction_agent_answers_once():
     # The demo bug: agent A's first result was queued while a user turn asked A
     # again. Each result then started its own turn and the user heard it twice.
     running = Running(1)
@@ -278,7 +278,7 @@ async def test_demo_sequence_with_the_real_batch_manager(monkeypatch):
     2. The user writes; during that user turn A's research result is queued, and
        the user turn asks A again (slower).
     3. Before the fix the queued result started one turn and the second result
-       another. Now both reach the talker in one turn.
+       another. Now both reach the interaction agent in one turn.
     """
 
     from server.agents.execution_agent import batch_manager as bm

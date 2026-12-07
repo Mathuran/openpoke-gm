@@ -185,7 +185,7 @@ class AuditRecord(BaseModel):
     error: str | None = None
     warnings: list[str] = Field(default_factory=list)
     data_preview: str | None = None
-    turn: str | None = None  # talker turn the call ran under, when known
+    turn: str | None = None  # interaction agent turn the call ran under, when known
 
 
 class StoreState(BaseModel):

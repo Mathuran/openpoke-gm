@@ -216,7 +216,7 @@ function TurnDivider({ group }: { group: Group }) {
 }
 
 const actorLabel = (row: ActivityRow) => {
-  if (row.source === 'llm') return row.actor === 'interaction' ? 'talker' : row.actor;
+  if (row.source === 'llm') return row.actor === 'interaction' ? 'interaction agent' : row.actor;
   if (row.source === 'chat') return row.actor === 'user' ? 'you' : row.actor;
   return row.actor;
 };
@@ -328,7 +328,7 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
         </button>
       )}
       {d.kind === 'chat' && (
-        <Block label={d.wake ? `text · woke the talker as ${d.wake}` : 'text'} value={d.text} plain />
+        <Block label={d.wake ? `text · woke the interaction agent as ${d.wake}` : 'text'} value={d.text} plain />
       )}
       {d.kind === 'agent' && (
         <>

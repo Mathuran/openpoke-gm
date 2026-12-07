@@ -1,7 +1,7 @@
 """Offline burst and idle-heartbeat benchmark ($0, deterministic, no LLM, no network).
 
 Burst: N execution agents finish close together. Before = the original code, where every batch
-result started its own talker turn with `asyncio.create_task`; after = the event queue (one consumer,
+result started its own interaction agent turn with `asyncio.create_task`; after = the event queue (one consumer,
 adaptive settle window: closes after 0.3 s of quiet, 1.5 s at most). The same driver
 (`burst_driver.py`) runs three ways:
 
@@ -10,7 +10,7 @@ adaptive settle window: closes after 0.3 s of quiet, 1.5 s at most). The same dr
               used when the baseline branch is not in the clone, and cross-checked against `original`);
 - `event_queue`: against this tree as it is.
 
-Only the execution agents and the model are stubbed. A talker turn makes two LLM calls (reply, then
+Only the execution agents and the model are stubbed. An interaction agent turn makes two LLM calls (reply, then
 stop), the fewest a reply needs, so LLM counts are a lower bound; real models add `wait` calls per turn.
 
 Idle heartbeat: one idle hour of 5-minute ticks; counts gate-2 (Jev/LLM) calls. Target: 0.
@@ -199,8 +199,8 @@ def real_rows(runs: dict[str, Any]) -> list[str]:
         o, n = old_of(runs, key), runs[f"new {key}"]
         late = round((n["last_reply_s"] - n["last_result_s"]) - (o["last_reply_s"] - o["last_result_s"]), 1)
         rows.append(
-            f"| seed {seed}: results spread over {n['last_result_s'] - n['first_result_s']:.0f} s | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} (up to {o['peak_concurrent_turns']} talking at once) "
-            f"| {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} ({n['peak_concurrent_turns']} at a time) | {late:+.1f} s |"
+            f"| seed {seed}: results spread over {n['last_result_s'] - n['first_result_s']:.0f} s | {o['interaction_turns']} / {o['llm_calls']} / {o['user_messages']} (up to {o['peak_concurrent_turns']} talking at once) "
+            f"| {n['interaction_turns']} / {n['llm_calls']} / {n['user_messages']} ({n['peak_concurrent_turns']} at a time) | {late:+.1f} s |"
         )
     return rows
 
@@ -213,7 +213,7 @@ def table(r: dict[str, Any]) -> str:
         else "a model of the original dispatch (baseline branch not in this clone)"
     )
     lines = [
-        f"Old = {source}; new = the event queue with its default adaptive settle (0.3 s quiet gap, 1.5 s cap). Execution agents and the model are stubbed; a talker turn is 2 LLM calls (a lower bound).",
+        f"Old = {source}; new = the event queue with its default adaptive settle (0.3 s quiet gap, 1.5 s cap). Execution agents and the model are stubbed; an interaction agent turn is 2 LLM calls (a lower bound).",
         "",
         f"| {agents} results arriving every... | Old: turns / LLM calls / messages | New: turns / LLM calls / messages |",
         "|---|---|---|",
@@ -221,11 +221,11 @@ def table(r: dict[str, Any]) -> str:
     for gap in GAPS:
         o, n = old_of(runs, f"gap={gap}"), runs[f"new gap={gap}"]
         lines.append(
-            f"| {gap * 1000:.0f} ms (separate batches) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |"
+            f"| {gap * 1000:.0f} ms (separate batches) | {o['interaction_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['interaction_turns']} / {n['llm_calls']} / {n['user_messages']} |"
         )
     o, n = old_of(runs, "shared"), runs["new shared"]
     lines.append(
-        f"| 100 ms, {agents} agents in one batch (same talker turn) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |"
+        f"| 100 ms, {agents} agents in one batch (same interaction agent turn) | {o['interaction_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['interaction_turns']} / {n['llm_calls']} / {n['user_messages']} |"
     )
     a = added_latency(runs, "gap=0.1")
     lone = added_latency(runs, "lone")
@@ -252,13 +252,13 @@ def table(r: dict[str, Any]) -> str:
         ),
         *(
             [
-                f"| A user message {USER_AT} s into the burst waits | {runs['new real+user seed=0']['user_wait_s'] * 1000:.0f} ms before the talker takes it (new tree only: the old code has no event queue) | | |"
+                f"| A user message {USER_AT} s into the burst waits | {runs['new real+user seed=0']['user_wait_s'] * 1000:.0f} ms before the interaction agent takes it (new tree only: the old code has no event queue) | | |"
             ]
             if runs.get("new real+user seed=0", {}).get("user_wait_s") is not None
             else []
         ),
         "",
-        "| Scenario | Events | Talker turns | LLM calls from heartbeat |",
+        "| Scenario | Events | Interaction agent turns | LLM calls from heartbeat |",
         "|---|---|---|---|",
         f"| Idle hour ({r['idle_hour']['ticks']} ticks) | 0 | 0 | {r['idle_hour']['llm_calls']} |",
     ]

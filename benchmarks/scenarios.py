@@ -1001,7 +1001,7 @@ HUMAN: list[dict] = [
             _says_any("ack_invoice", "12,040", "corrected", "12,400", "4471"), _distinct_replies("ack_no_repeat")
         ),
     },
-    # Mail lands while the user is chatting: the watcher surfaces it and the talker handles both.
+    # Mail lands while the user is chatting: the watcher surfaces it and the interaction agent handles both.
     {
         "id": "live_mail",
         "steps": [

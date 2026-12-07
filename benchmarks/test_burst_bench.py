@@ -12,8 +12,8 @@ def drive(tree, *flags):
 
 def test_burst_groups_into_one_turn_and_idle_hour_is_free():
     old, new = drive(ROOT, "--legacy-dispatch"), drive(ROOT)
-    assert (old["talker_turns"], old["llm_calls"], old["user_messages"]) == (10, 20, 10)
-    assert (new["talker_turns"], new["llm_calls"], new["user_messages"]) == (1, 2, 1)
+    assert (old["interaction_turns"], old["llm_calls"], old["user_messages"]) == (10, 20, 10)
+    assert (new["interaction_turns"], new["llm_calls"], new["user_messages"]) == (1, 2, 1)
     assert old["peak_concurrent_turns"] > 1 and new["peak_concurrent_turns"] == 1  # old turns talked over each other
     assert asyncio.run(burst_bench.idle_hour())["llm_calls"] == 0
 
@@ -21,7 +21,7 @@ def test_burst_groups_into_one_turn_and_idle_hour_is_free():
 def test_agents_in_one_batch_were_already_one_turn_in_the_old_code():
     """The event queue's win is for results that arrive as separate batches; one batch was already grouped."""
     old, new = drive(ROOT, "--legacy-dispatch", "--shared-batch"), drive(ROOT, "--shared-batch")
-    assert old["talker_turns"] == new["talker_turns"] == 1
+    assert old["interaction_turns"] == new["interaction_turns"] == 1
 
 
 def test_settle_window_adds_about_its_quiet_gap_to_a_lone_result():
@@ -32,7 +32,7 @@ def test_settle_window_adds_about_its_quiet_gap_to_a_lone_result():
 
 def test_results_further_apart_than_the_quiet_gap_stop_grouping():
     new = drive(ROOT, "--gap", "0.4", "--agents", "4")
-    assert new["talker_turns"] >= 2
+    assert new["interaction_turns"] >= 2
 
 
 @pytest.mark.skipif(baseline_ref() is None, reason="baseline branch not in this clone")
@@ -41,13 +41,13 @@ def test_model_of_old_dispatch_matches_the_real_original_code(tmp_path):
     assert base is not None
     for flags in ([], ["--shared-batch"], ["--agents", "1"]):
         real, model = drive(base, *flags), drive(ROOT, "--legacy-dispatch", *flags)
-        for key in ("talker_turns", "llm_calls", "user_messages", "peak_concurrent_turns"):
+        for key in ("interaction_turns", "llm_calls", "user_messages", "peak_concurrent_turns"):
             assert real[key] == model[key], (flags, key)
 
 
 def _run(turns, calls, first_result, last_result, first_reply, last_reply):
     return {
-        "talker_turns": turns,
+        "interaction_turns": turns,
         "llm_calls": calls,
         "user_messages": turns,
         "first_result_s": first_result,
@@ -92,8 +92,8 @@ REAL_FLAGS = [
 def test_realistic_arrivals_groups_some_results_and_never_overlaps_turns():
     """With results spread over seconds the event queue cannot make 1 turn out of 10 (that needs sub-300 ms gaps), but turns no longer talk over each other."""
     old, new = drive(ROOT, "--legacy-dispatch", *REAL_FLAGS), drive(ROOT, *REAL_FLAGS)
-    assert old["talker_turns"] == 6 and old["peak_concurrent_turns"] > 1
-    assert 1 <= new["talker_turns"] < old["talker_turns"] and new["peak_concurrent_turns"] == 1
+    assert old["interaction_turns"] == 6 and old["peak_concurrent_turns"] > 1
+    assert 1 <= new["interaction_turns"] < old["interaction_turns"] and new["peak_concurrent_turns"] == 1
     assert new["last_result_s"] - new["first_result_s"] > 1.0  # the arrivals really are spread out
 
 
@@ -123,4 +123,4 @@ def test_realistic_rows_appear_in_the_table():
         "Realistic arrivals" in text
         and "| 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |" in text
     )
-    assert "1002 ms before the talker takes it" in text
+    assert "1002 ms before the interaction agent takes it" in text

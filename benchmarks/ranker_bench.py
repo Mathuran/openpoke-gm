@@ -48,7 +48,7 @@ NOW = datetime(2026, 12, 4, tzinfo=UTC)
 K = 8
 SIZES = (50, 200, 1000)
 BLIND_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "blind_paraphrases.json"
-# A top score below this means "nothing matches", so the ranker would hand the talker a NEW.
+# A top score below this means "nothing matches", so the ranker would hand the interaction agent a NEW.
 NEW_SCORE_THRESHOLD = 2.5
 
 # (topic word, same-author paraphrase, aliases the agent would write from the user's instructions)
@@ -531,7 +531,9 @@ async def _rank_once(records: list[AgentRecord], q: dict, meter: JevMeter) -> di
             rec["new_false"] = True
         else:  # Jev failed: back to the stage-1 score threshold, like the bm25 rows
             rec["new_false"] = top_score >= NEW_SCORE_THRESHOLD
-        rec["hint_false"] = bool(ranking.likely)  # the talker is told "likely match: X" for a request that is new
+        rec["hint_false"] = bool(
+            ranking.likely
+        )  # the interaction agent is told "likely match: X" for a request that is new
     else:
         rec["hit8"] = q["expected"] in names[:K]
         rec["top1"] = bool(names) and names[0] == q["expected"]
@@ -791,7 +793,7 @@ def jev_markdown(results: dict[int, dict], data: dict) -> str:
     lines += reliab
     lines += [
         "",
-        "What the talker is told (the `likely_match` hints):",
+        "What the interaction agent is told (the `likely_match` hints):",
         "",
         "| N | ranker | routed queries with a hint | hint contains the right agent | routed queries wrongly told `likely_new_agent` (would spawn a duplicate) "
         "| NEW queries given a wrong `likely_match` | NEW queries given `likely_new_agent` |",

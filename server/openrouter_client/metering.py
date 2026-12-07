@@ -79,7 +79,7 @@ class CallRecord:
     error: str | None = None
     id: str = ""  # unique per call; the key into llm_prompts.jsonl
     ts: float = 0.0  # wall clock (time.time()) when the call started
-    turn: str | None = None  # talker turn the call ran under (see utils.turn_context)
+    turn: str | None = None  # interaction agent turn the call ran under (see utils.turn_context)
 
     @property
     def latency(self) -> float:

@@ -2,7 +2,7 @@
 
 Executions whose results belong in one reply share a batch, which is delivered
 when its last member finishes:
-- calls made in the same talker turn, unless one asks for its own (``separate``);
+- calls made in the same interaction agent turn, unless one asks for its own (``separate``);
 - a call to an agent that is already working joins that agent's batch;
 - calls made outside a turn (``current_turn()`` is None) share one batch.
 
@@ -33,7 +33,7 @@ class PendingExecution:
     batch_id: str
     created_at: datetime = field(default_factory=datetime.now)
     task: asyncio.Task | None = None
-    asked_name: str = ""  # who the talker named; agent_name differs if history search moved it
+    asked_name: str = ""  # who the interaction agent named; agent_name differs if history search moved it
     cancelled: bool = False  # stopped by us, as opposed to a shutdown cancelling the task
 
     def answers_to(self, agent_name: str) -> bool:
@@ -239,16 +239,16 @@ class ExecutionBatchManager:
         for result in results:
             status = "STOPPED" if result.cancelled else "SUCCESS" if result.success else "FAILED"
             response_text = (result.response or "(no response provided)").strip()
-            # The ALIASES line is for the agent directory, never for the talker.
+            # The ALIASES line is for the agent directory, never for the interaction agent.
             from ...services.execution.directory import split_aliases
 
             response_text = split_aliases(response_text)[0].strip() or "(no response provided)"
             entries.append(f"[{status}] {result.agent_name}: {response_text}")
         return "\n".join(entries)
 
-    # Forward combined execution results to the conversation event queue (one talker at a time)
+    # Forward combined execution results to the conversation event queue (one interaction agent at a time)
     async def _dispatch_to_interaction_agent(self, payload: str, agents: tuple = ()) -> None:
-        """Queue the aggregated execution summary for the talker."""
+        """Queue the aggregated execution summary for the interaction agent."""
 
         from ...services.conversation.event_queue import InboundEvent, submit
 

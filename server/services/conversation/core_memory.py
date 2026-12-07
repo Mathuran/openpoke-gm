@@ -1,4 +1,4 @@
-"""Talker-edited core memory: ``## Identity`` and ``## About the user``.
+"""Core memory, edited by the interaction agent: ``## Identity`` and ``## About the user``.
 
 Stored in ``data/core_memory.md``; every edit is appended to
 ``data/core_memory.log`` with its reason. Writes are atomic (temp file, then

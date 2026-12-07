@@ -8,14 +8,14 @@ Free, offline: it only reads the ``results.json`` / ``traces.jsonl`` of finished
         --saved benchmarks/reports/data/routing-n200-2026-12-04.json          # re-render from the saved per-query records
 
 Why this exists, beyond the suite's own report. The suite reads routing from the interaction agent's FIRST LLM call
-(``Bench.first_call_only``), which was built for a talker whose first move is to delegate. The new talker can open with
+(``Bench.first_call_only``), which was built for an interaction agent whose first move is to delegate. The new interaction agent can open with
 ``find_agents`` (search before spawning), and the harness stops before the follow-up call. Such a turn is not a wrong
 route; it is undecided. This tool therefore reports, per run:
 
   strict       correct / all turns (an undecided turn counts as a miss: the lower bound)
   decided      correct / turns where the first call delegated to some agent (what each system chose when it chose)
   undecided    first call was find_agents (no delegation)
-  answered     no delegation and no find_agents: the talker replied without asking an agent
+  answered     no delegation and no find_agents: the interaction agent replied without asking an agent
 
 and splits every metric by whether the query could be answered at all: a query is ambiguous when several cards share
 its topic and person and the text names no city (the right agent cannot be told from the others).
@@ -207,7 +207,7 @@ def compare(runs: dict[str, dict], cards: list[dict], labels: dict[str, str]) ->
     if shown:
         lines += [
             "",
-            f"What {labels[first]} showed the talker (the ranked working set): the right agent was in it on "
+            f"What {labels[first]} showed the interaction agent (the ranked working set): the right agent was in it on "
             f"{_cell(sum(bool(r['in_working_set']) for r in shown if r['expected']), sum(1 for r in shown if r['expected']))} of the routed turns.",
         ]
     lines += [

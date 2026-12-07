@@ -1,15 +1,15 @@
-"""Single inbound queue per conversation: the only way to wake the talker.
+"""Single inbound queue per conversation: the only way to wake the interaction agent.
 
 Every source (user chat, execution-agent batches, trigger results, watcher
 alerts, heartbeat) becomes an ``InboundEvent``. One consumer task turns queued
-events into talker turns, so at most one turn runs at a time.
+events into interaction agent turns, so at most one turn runs at a time.
 
 Grouping rules:
 - A turn does not start while the user is still writing: it waits until
   ``user_quiet_seconds`` (default 1 s) have passed since their last message and
   no typing signal is live (``note_typing``, which lasts ``TYPING_SECONDS``),
   but never longer than ``max_hold_seconds`` (default 10 s). Quick follow-ups
-  then reach the talker together. ``user_quiet_seconds=0`` turns this off.
+  then reach the interaction agent together. ``user_quiet_seconds=0`` turns this off.
   A message that arrives while a turn runs is not held (see steering below).
 - Without a user message pending, the consumer waits an adaptive settle window so a burst of
   results becomes one turn: it closes after ``quiet_seconds`` with no new event
@@ -21,8 +21,8 @@ Grouping rules:
 - Agent results wait for follow-up work: if the only things queued are
   execution-agent results and one of those agents is working again, the
   turn waits for it (at most ``agent_wait_seconds``, default 10 s) so both
-  results reach the talker together. Without this, a result that queued up
-  during a user turn starts one talker turn, and a request that turn made to
+  results reach the interaction agent together. Without this, a result that queued up
+  during a user turn starts one interaction agent turn, and a request that turn made to
   the same agent finishes a second later and starts another, so the user is
   told the same thing twice. Other agents' work is not waited for, so unrelated
   answers go out as they are ready. A user message or any other event ends the
@@ -113,7 +113,7 @@ TYPING_SECONDS = 2.0
 
 
 def _default_executions_running(agents: set) -> int:
-    """Runs the talker started, for these agents, that have not finished yet."""
+    """Runs the interaction agent started, for these agents, that have not finished yet."""
 
     try:
         from ...agents.interaction_agent.tools import _EXECUTION_BATCH_MANAGER

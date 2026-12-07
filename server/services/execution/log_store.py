@@ -72,7 +72,7 @@ class ExecutionAgentLogStore:
         """Append an entry with the given tag."""
         encoded = _encode_payload(str(payload))
         timestamp = now_in_user_timezone("%Y-%m-%d %H:%M:%S")
-        # The talker turn that dispatched this agent (activity feed); prompts
+        # The interaction agent turn that dispatched this agent (activity feed); prompts
         # re-render lines from (tag, timestamp, payload), so they never see it.
         turn = current_turn()
         turn_attr = f' turn="{escape(turn, quote=True)}"' if turn else ""

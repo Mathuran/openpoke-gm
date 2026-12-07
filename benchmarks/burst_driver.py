@@ -5,7 +5,7 @@ original code (`git archive` of the baseline branch) and run it there, then run 
 against the current tree. The real `ExecutionBatchManager`, the real dispatch and the real
 `InteractionAgentRuntime` loop run in both; only execution agents and the model are stubbed.
 
-Stub model: a talker turn makes two LLM calls, `send_message_to_user` and then a plain stop. That is
+Stub model: an interaction agent turn makes two LLM calls, `send_message_to_user` and then a plain stop. That is
 the fewest calls a reply needs, so LLM calls here are a lower bound (real models add `wait` calls).
 
     cd <tree> && python burst_driver.py --agents 10 --gap 0.1 [--shared-batch] [--legacy-dispatch]
@@ -19,7 +19,7 @@ Prints one JSON object. Which code path runs is detected from the tree:
 Arrivals: `--arrivals gap` finishes agent i at 0.05 + i * gap seconds (a synthetic best case: results far closer together than any
 real agents). `--arrivals lognormal` draws each agent's run time from a log-normal (median `--median` s, spread `--sigma`, seeded),
 which is what LLM-bound agents look like, and pairs with `--llm-latency 2.5` (a real model's seconds per call).
-`--user-at S` (new tree only) sends a user message S seconds in and reports how long it waited before the talker took it.
+`--user-at S` (new tree only) sends a user message S seconds in and reports how long it waited before the interaction agent took it.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ async def run(
             result_at.append(now())
             return ExecutionResult(agent_name=self.agent_name, success=True, response="done")
 
-    async def llm(self, system_prompt, messages):  # replaces the talker's model call, in either tree
+    async def llm(self, system_prompt, messages):  # replaces the interaction agent's model call, in either tree
         state["llm_calls"] += 1
         await asyncio.sleep(llm_latency)
         if messages and messages[-1].get("role") == "tool":
@@ -121,7 +121,9 @@ async def run(
 
     tasks = []
 
-    async def legacy_dispatch(self, payload, *_):  # the original code's dispatch: one task, one talker turn, per batch
+    async def legacy_dispatch(
+        self, payload, *_
+    ):  # the original code's dispatch: one task, one interaction agent turn, per batch
         runtime = irt.InteractionAgentRuntime()
         tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_agent_message(payload))))
 
@@ -188,7 +190,7 @@ async def run(
         "agents": agents,
         "gap": gap,
         "shared_batch": shared,
-        "talker_turns": state["turns"],
+        "interaction_turns": state["turns"],
         "llm_calls": state["llm_calls"],
         "user_messages": len(reply_at),
         "peak_concurrent_turns": state["peak"],
@@ -210,7 +212,7 @@ def main() -> None:
     ap.add_argument(
         "--shared-batch",
         action="store_true",
-        help="one batch manager for all agents (agents spawned by one talker turn)",
+        help="one batch manager for all agents (agents spawned by one interaction agent turn)",
     )
     ap.add_argument("--legacy-dispatch", action="store_true")
     ap.add_argument("--llm-latency", type=float, default=LLM_LATENCY)

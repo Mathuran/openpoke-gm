@@ -365,7 +365,7 @@ class Bench:
     @contextlib.contextmanager
     def capture_working_sets(self) -> Iterator[list[str]]:
         """Collect the roster block (the ``<active_agents>`` text) the interaction agent is shown on each turn, so a
-        routing miss can be split into "the ranker never showed the agent" and "the talker ignored it". Yields a list
+        routing miss can be split into "the ranker never showed the agent" and "the interaction agent ignored it". Yields a list
         that grows by one entry per turn; stays empty on a version without the ranked working set (the baseline)."""
 
         from server.agents.interaction_agent import runtime

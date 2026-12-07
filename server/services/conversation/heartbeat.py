@@ -1,4 +1,4 @@
-"""Gated heartbeat: lets the talker wake itself without costing anything when idle.
+"""Gated heartbeat: lets the interaction agent wake itself without costing anything when idle.
 
 Every ``interval`` seconds (default 300, ``OPENPOKE_HEARTBEAT_SECONDS``; 0 = off):
 
@@ -8,14 +8,14 @@ Every ``interval`` seconds (default 300, ``OPENPOKE_HEARTBEAT_SECONDS``; 0 = off
   event, no LLM call. The heartbeat keeps a fingerprint of the reasons it
   already acted on (fired or Jev said no) and goes on only if the current state
   holds a reason that isn't in it, so a standing condition, or one that only
-  shrinks, never re-wakes the talker. A reason that clears and later comes back
+  shrinks, never re-wakes the interaction agent. A reason that clears and later comes back
   counts as new.
 - It also stays quiet while a turn is running or when the user wrote in the
   last few minutes (``RECENT_USER``): don't interrupt a live conversation.
 - **Gate 2 (Jev yes/no):** "is anything here worth telling the user now?"
   Below 0.6 -> stop. If Jev is unavailable (no key, ``OPENPOKE_JEV=off``,
   timeout) gate 1 alone decides.
-- Only then a ``heartbeat`` event goes to the event queue. The talker turn defaults
+- Only then a ``heartbeat`` event goes to the event queue. The interaction agent turn defaults
   to ``wait`` (system prompt rule) and speaks only with something new.
 """
 
@@ -85,7 +85,7 @@ def collect_signals(event_queue: EventQueue, now: datetime | None = None) -> Sig
         # One-shot triggers only, keyed by id, never by fire time. A recurring
         # trigger is routine (it reports when it fires), and with its next fire
         # time in the text each occurrence looked new to the fingerprint: one Jev
-        # call, or with Jev off one talker turn, per occurrence even when idle.
+        # call, or with Jev off one interaction agent turn, per occurrence even when idle.
         sig.triggers_due_soon = [
             f"{t.agent_name} (trigger {t.id})" for t in due if not getattr(t, "recurrence_rule", None)
         ]
@@ -158,7 +158,7 @@ class Heartbeat:
         event_queue = self.event_queue
         last_user = event_queue.last_user_at
         if event_queue.turn_running or (last_user is not None and _now() - last_user < RECENT_USER):
-            # The talker is awake or the user is mid-conversation: don't interrupt.
+            # The interaction agent is awake or the user is mid-conversation: don't interrupt.
             self.stats["skipped_live"] += 1
             return False
         current = frozenset(self._signals(event_queue).reasons())

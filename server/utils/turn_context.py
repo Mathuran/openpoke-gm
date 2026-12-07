@@ -1,4 +1,4 @@
-"""The id of the talker turn the current code runs under.
+"""The id of the interaction agent turn the current code runs under.
 
 The event queue consumer sets it around each turn. Execution agents dispatched during
 a turn are asyncio tasks, which copy the context when they are created, so their

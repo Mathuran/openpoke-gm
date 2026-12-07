@@ -21,7 +21,7 @@ MIN_RANKED_SLOTS = 4
 ARCHIVE_IDLE_DAYS = 14
 # Archived agents are hidden from the working set, but one that is a strong match
 # for this turn (a stage-1 BM25 score at least ARCHIVED_RECALL_MIN_SCORE and in the
-# top WORKING_SET_K over all agents) is shown, marked archived, so the talker isn't
+# top WORKING_SET_K over all agents) is shown, marked archived, so the interaction agent isn't
 # left to guess that it should call find_agents. At most ARCHIVED_RECALL_MAX.
 ARCHIVED_RECALL_MAX = 2
 ARCHIVED_RECALL_MIN_SCORE = 4.0
@@ -32,7 +32,7 @@ SYSTEM_PROMPT = _prompt_path.read_text(encoding="utf-8").strip()
 
 # Load and return the pre-defined system prompt from markdown file
 def build_system_prompt() -> str:
-    """Fixed system prompt plus the talker's own core memory."""
+    """Fixed system prompt plus the interaction agent's own core memory."""
     try:
         from ...services.conversation.core_memory import get_core_memory
 

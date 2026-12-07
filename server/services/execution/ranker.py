@@ -24,10 +24,10 @@ NEW = "NEW"
 # "Likely match" is decided by the gap between Jev's top probabilities, not a
 # fixed bar. With ~51 options Jev spreads mass across near-duplicate cards (two
 # agents about the same person, say 0.41 / 0.37), so p >= 0.8 almost never fires
-# exactly when the talker most needs the hint.
+# exactly when the interaction agent most needs the hint.
 #   LIKELY_MARGIN 0.15: options within 0.15 of the leader are ones Jev can't
 #     really tell apart (near-duplicates split mass roughly evenly), so all of
-#     them are marked and the talker decides from the text; a lead of 0.15+ (e.g.
+#     them are marked and the interaction agent decides from the text; a lead of 0.15+ (e.g.
 #     0.45 vs 0.28) is a real preference, so only the leader is marked.
 #   LIKELY_FLOOR 0.2: ten times uniform over 51 options; below it every option is
 #     noise and nothing is marked.
@@ -141,7 +141,7 @@ def likely_matches(probs: dict[str, float]) -> tuple[list[str], bool]:
     ``LIKELY_FLOOR``) form the likely cluster; more than ``LIKELY_MAX`` close
     options, or a weak leader, marks nothing. NEW is reported only when it leads
     alone by the margin; when NEW is in a close cluster its agent rivals are
-    marked instead, so the talker checks them before creating a new agent.
+    marked instead, so the interaction agent checks them before creating a new agent.
     """
     ordered = sorted(probs.items(), key=lambda kv: kv[1], reverse=True)
     if not ordered or ordered[0][1] < LIKELY_FLOOR:

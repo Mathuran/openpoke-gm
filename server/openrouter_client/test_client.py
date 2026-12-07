@@ -41,7 +41,7 @@ async def test_other_models_and_opt_out_send_plain_prompts(captured, monkeypatch
     assert captured["payload"]["messages"][0]["content"] == "s"
 
 
-def test_talker_prompt_is_ordered_stable_to_volatile():
+def test_interaction_prompt_is_ordered_stable_to_volatile():
     from server.agents.interaction_agent.agent import prepare_message_with_history
 
     content = prepare_message_with_history("new event", "old history", active_agents="<agent name='A'/>")[0]["content"]

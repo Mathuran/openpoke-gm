@@ -160,7 +160,7 @@ def _signals_with_triggers(monkeypatch, triggers):
 
 def test_recurring_trigger_is_not_a_reason(monkeypatch):
     # Each occurrence of a recurring trigger used to read as a new reason (fire time in
-    # the text): one Jev call (or talker turn) per occurrence while the user was idle.
+    # the text): one Jev call (or interaction agent turn) per occurrence while the user was idle.
     from types import SimpleNamespace
 
     every5 = SimpleNamespace(

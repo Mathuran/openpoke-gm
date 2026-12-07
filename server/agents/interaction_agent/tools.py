@@ -210,7 +210,7 @@ async def find_agents(query: str) -> ToolResult:
 
 
 def update_memory(section: str, op: str, text: str, reason: str) -> ToolResult:
-    """Apply one audited edit to the talker's core memory."""
+    """Apply one audited edit to the interaction agent's core memory."""
     from ...services.conversation.core_memory import MemoryEditError, get_core_memory
 
     try:
@@ -250,7 +250,7 @@ async def send_message_to_agent(
         get_execution_agent_logs().record_request(name, instructions)
 
     # Search helpers' histories in the background when there is a choice to get wrong. Not when the
-    # talker is steering running work, or has insisted on a new helper.
+    # interaction agent is steering running work, or has insisted on a new helper.
     running = {p["agent_name"] for p in _EXECUTION_BATCH_MANAGER.get_pending_executions()}
     search = (
         history_search.enabled()

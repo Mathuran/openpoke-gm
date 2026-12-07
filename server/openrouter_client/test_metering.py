@@ -169,7 +169,7 @@ async def test_execution_tasks_inherit_the_turn_that_spawned_them(data):
         call(meter, module="server.agents.execution_agent.runtime")
 
     async def runner(events):
-        call(meter)  # the talker's own call
+        call(meter)  # the interaction agent's own call
         spawned.append(asyncio.get_running_loop().create_task(execution_agent()))
 
     event_queue = EventQueue(runner=runner, settle_seconds=0)
@@ -184,9 +184,9 @@ async def test_execution_tasks_inherit_the_turn_that_spawned_them(data):
     by_purpose = {}
     for trace in lines(data / "llm_trace.jsonl"):
         by_purpose.setdefault(trace["purpose"], []).append(trace["turn"])
-    talker, execution = by_purpose["interaction"], by_purpose["execution"]
-    assert len(set(talker)) == 2 and None not in talker  # one id per turn
-    assert sorted(execution) == sorted(talker)  # each agent carries the turn that dispatched it
+    interaction, execution = by_purpose["interaction"], by_purpose["execution"]
+    assert len(set(interaction)) == 2 and None not in interaction  # one id per turn
+    assert sorted(execution) == sorted(interaction)  # each agent carries the turn that dispatched it
 
 
 async def test_request_chat_completion_records_through_the_meter(data, monkeypatch):

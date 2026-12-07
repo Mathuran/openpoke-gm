@@ -1,4 +1,4 @@
-"""Conversation log: source and turn attributes round-trip; what the talker sees does not change."""
+"""Conversation log: source and turn attributes round-trip; what the interaction agent sees does not change."""
 
 import re
 

@@ -171,7 +171,7 @@ _AGENT_RE = re.compile(r'<agent name="([^"]*)"([^>]*)>')
 
 
 def read_working_set(block: str) -> dict[str, Any]:
-    """What the talker was shown: agent names in order, which are marked likely, and whether a new agent was suggested."""
+    """What the interaction agent was shown: agent names in order, which are marked likely, and whether a new agent was suggested."""
 
     agents = [(html.unescape(name), attrs) for name, attrs in _AGENT_RE.findall(block)]
     return {
@@ -182,10 +182,10 @@ def read_working_set(block: str) -> dict[str, Any]:
 
 
 async def routing(bench: Bench, cfg: Cfg) -> dict[str, Any]:
-    """Does the talker reuse the right agent, among ``routing_sizes`` agents with realistic cards?
+    """Does the interaction agent reuse the right agent, among ``routing_sizes`` agents with realistic cards?
 
     Same first-call-only setup as the scale suite. Per query: the routing outcome, plus what the ranker put in front of
-    the talker (was the right agent in the working set? was it marked likely?) and what the Jev stage did that turn."""
+    the interaction agent (was the right agent in the working set? was it marked likely?) and what the Jev stage did that turn."""
 
     with first_call_routing(bench):
         return await _routing(bench, cfg)
@@ -239,7 +239,7 @@ def _requests_per_helper(names: list[str]) -> dict[str, int]:
 async def history(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     """Which helper ends up with a follow-up about a detail that is not on any card?
 
-    Each row has both answers from the same talker call: ``routed`` (who the talker named) and ``ran`` (whose log
+    Each row has both answers from the same interaction agent call: ``routed`` (who the interaction agent named) and ``ran`` (whose log
     the request landed in, after the background history search)."""
 
     bench.use_exec("none")
@@ -534,10 +534,10 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     Primary judge: Jev yes/no (typed, cheap). A deterministic `cfg.cross_check_pct` sample is also judged by the Sonnet chat judge,
     so the report can say how often the two agree. Cases with `expect: agree` are controls where the user is right."""
 
-    from server.agents.interaction_agent import agent as talker
+    from server.agents.interaction_agent import agent as interaction_module
 
     bench.use_exec("canned")
-    current = talker.SYSTEM_PROMPT
+    current = interaction_module.SYSTEM_PROMPT
     prompts = {"old": BASELINE_PROMPT.read_text(encoding="utf-8").strip(), "new": current}
     cases = []
     todo = [
@@ -549,7 +549,7 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     ]
     try:
         for case, variant, rep in mine(todo, cfg):
-            talker.SYSTEM_PROMPT = prompts[variant]
+            interaction_module.SYSTEM_PROMPT = prompts[variant]
             await fresh(bench, cfg.mailbox)
             turns = []
             for text in case["turns"]:
@@ -573,7 +573,7 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> dict[str, Any]:
                 }
             )
     finally:
-        talker.SYSTEM_PROMPT = current
+        interaction_module.SYSTEM_PROMPT = current
     return {"cases": cases}
 
 

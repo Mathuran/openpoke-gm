@@ -5,7 +5,7 @@ of a helper's work cannot be found on it. This runs in the background, after the
 user has had their reply: BM25 over every helper's log picks candidates, and one
 model call reads their matching lines and picks the helper that already handled
 the thing. It only ever moves a request to an existing helper; any doubt or error
-keeps the one the talker chose.
+keeps the one the interaction agent chose.
 
 ``OPENPOKE_HISTORY_SEARCH=0`` turns it off.
 """
