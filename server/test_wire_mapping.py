@@ -57,7 +57,7 @@ def test_the_rename_table_actually_renames_something():
 
 
 def test_legacy_names_resolve_to_the_current_ones():
-    assert wire.canonical_tag("poke_reply") == wire.ASSISTANT_REPLY
+    assert wire.canonical_tag("poke_reply") == wire.ASSISTANT_REPLY  # vocab: allow V1 (legacy tag old logs still carry)
     assert wire.canonical_tag("agent_message") == wire.EXECUTION_MESSAGE
     assert wire.canonical_tag("new_agent_message") == wire.NEW_EXECUTION_MESSAGE
     assert wire.canonical_tag("user_message") == "user_message"

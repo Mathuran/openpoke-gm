@@ -18,9 +18,7 @@
     "benchmarks/report.py": 9,
     "benchmarks/report_html.py": 3,
     "benchmarks/suites.py": 1,
-    "benchmarks/test_smoke.py": 2,
-    "server/agents/interaction_agent/system_prompt.md": 1,
-    "server/agents/interaction_agent/tools.py": 1
+    "benchmarks/test_smoke.py": 2
   },
   "V9": {
     "server/agents/execution_agent/tools/triggers.py": 3,
