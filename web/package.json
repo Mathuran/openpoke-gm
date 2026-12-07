@@ -6,10 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . --ext .ts,.tsx --max-warnings 346",
+    "lint": "eslint . --ext .ts,.tsx --quiet --max-warnings 346",
     "typecheck": "tsc --noEmit --incremental false",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint:warnings": "eslint . --ext .ts,.tsx"
   },
   "dependencies": {
     "clsx": "^2.1.1",

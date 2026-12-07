@@ -4,6 +4,15 @@
 
 `./scripts/setup.sh` (the cloud environment runs it) installs everything: `.venv` with the app and test dependencies, `web/` packages, `.env`, and it puts `.venv/bin` on `PATH` in cloud/CI shells. It ends by checking that the tests collect and the benchmark CLI starts. Do not `pip install` into the system Python; if `python -c "import fastapi"` fails, run `./scripts/setup.sh` (about 15 s). Do not poll for other processes with `pgrep -f` loops; run commands in the foreground (or `run_in_background`) and wait for them.
 
+## Lint, format, types
+
+Python and web code is checked by `./scripts/lint.sh` (ruff lint and format, mypy, eslint, tsc, prettier; about 10 to 40 s, $0), which `./scripts/check.sh` runs before the tests, CI runs, and the Claude Code hooks in `.claude/settings.json` apply while you work (after each edit: ruff safe fixes and format, prettier for web; at the end of a turn that changed Python: `lint.sh --py`). Config lives in `pyproject.toml` (ruff, mypy) and `web/` (`.eslintrc.json`, `.prettierrc`, `tsconfig.json`); tool versions are pinned. `./scripts/lint.sh --fix` applies the fixers first.
+
+- Fix findings in the code. Do not add `# noqa`, `# type: ignore`, `eslint-disable` or a new `per-file-ignores`/mypy override to get green; if a rule is wrong for a case, say so in the PR instead.
+- The ratchet baselines (`per-file-ignores` below "Ratchet baseline" and the `[[tool.mypy.overrides]]` modules in `pyproject.toml`, `--max-warnings` in `web/package.json`) are existing debt: when you touch a listed file, fix its findings and delete its entry. Never add entries or raise the number.
+- Format commits are listed in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile .git-blame-ignore-revs`; GitHub reads it).
+- Python 3.12 is the floor (PEP 701 f-strings), line length 120.
+
 ## Benchmarks: spend money last
 
 `benchmarks/` measures OpenPoke with real LLM calls. Every paid call comes out of one OpenRouter balance that we do **not** top up, so follow the ladder below and stop at the first rung that answers the question.
@@ -61,4 +70,4 @@ curl -s -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api
 
 The baseline of the original OpenPoke (before the agent-directory, ranker, inbox and memory work) is frozen on the `reference/openpoke-baseline-2026-12-04` branch (pre-benchmark commit `bb05877` plus env-gated benchmark hooks): its report is `benchmarks/reports/openpoke-baseline-2026-12-04.html` with raw results in `benchmarks/reports/data/` (Haiku 5.5 and Sonnet 5.5). `main` has the improvements. The final benchmark of `main` uses the same suites and repeats as the baseline so the comparison is like for like; diff its `results.json` against the files in `benchmarks/reports/data/`.
 
-The only benchmark hooks in `server/` are env-gated no-ops (LLM metering, `OPENROUTER_BASE_URL`, `OPENPOKE_*_MODEL`, `OPENPOKE_DATA_DIR`). New on-disk state must use `data_dir()` from `server/config.py`, never a hard-coded path, or the benchmark would touch real data. If OpenPoke's turn plumbing changes (inbox, batching, execution agents), re-run `./scripts/check.sh` (free): it catches harness patches that no longer fit.
+The only benchmark hooks in `server/` are env-gated (`OPENROUTER_BASE_URL`, `OPENPOKE_*_MODEL`, `OPENPOKE_DATA_DIR`, `OPENPOKE_LLM_TRACE`); LLM metering is not a no-op: the app always records every call to `llm_trace.jsonl` and the request messages to `llm_prompts.jsonl` in the data dir (rotated at 20 MB and 50 MB), and the benchmark adds a spend cap. New on-disk state must use `data_dir()` from `server/config.py`, never a hard-coded path, or the benchmark would touch real data. If OpenPoke's turn plumbing changes (inbox, batching, execution agents), re-run `./scripts/check.sh` (free): it catches harness patches that no longer fit.

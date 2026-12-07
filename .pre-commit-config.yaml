@@ -1,0 +1,23 @@
+# Optional local gate (pip install pre-commit && pre-commit install). The same checks run in
+# scripts/lint.sh, scripts/check.sh and CI; Claude Code sessions get them from the hooks in .claude/settings.json.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.9  # keep equal to the ruff pin in server/requirements-dev.txt
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: .venv/bin/mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: prettier
+        name: prettier (web)
+        entry: web/node_modules/.bin/prettier --write
+        language: system
+        files: ^web/.*\.(ts|tsx|js|mjs|json|css)$
+        exclude: ^web/package-lock\.json$

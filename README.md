@@ -88,10 +88,10 @@ python -m benchmarks.run credits                                # OpenRouter bal
 ```
 Paid profiles need `--max-usd` (hard cap) and refuse to start if the balance is below it. `prod` means whatever `server/config.py` (or the `OPENPOKE_*_MODEL` env vars) selects (Haiku today); `--model <slug>` overrides it for all roles. `--repeat workload=3,injection=1` sets repeats per suite, `--suite` and `--tasks` pick suites and scripts, `combine` assembles one result from several runs, and `python -m benchmarks.report_html a.json b.json --out report.html` renders the HTML report. Output goes to `benchmarks/results/` (git-ignored); the committed baseline is in `benchmarks/reports/`. See `CLAUDE.md` for the spending rules.
 
-LLM calls are metered in one place (`server/openrouter_client/metering.py`), a no-op unless the benchmark enables it. The benchmark always uses a temp data dir, so it never touches `server/data/`.
+LLM calls are metered in one place (`server/openrouter_client/metering.py`). The app always records each call to `llm_trace.jsonl` and its request messages (which can contain email text) to `llm_prompts.jsonl` in the data dir, rotated at 20 MB and 50 MB; the benchmark also enables a spend cap. The benchmark always uses a temp data dir, so it never touches `server/data/`.
 
 ## Project Layout
-- `scripts/` – `setup.sh` (one-shot install), `check.sh` (offline tests and stub benchmark) and `dev.sh` (run both servers)
+- `scripts/` – `setup.sh` (one-shot install), `lint.sh` (ruff, mypy, eslint, tsc, prettier), `check.sh` (lint, offline tests and stub benchmark) and `dev.sh` (run both servers)
 - `server/` – FastAPI application and agents
 - `benchmarks/` – benchmark harness, suites and stub LLM
 - `web/` – Next.js app
