@@ -40,9 +40,14 @@ def alice(mock_gmail: MockGmail) -> str:
 def test_agent_draft_confirm_send_flow(mock_gmail: MockGmail, alice: str, ok) -> None:
     inbound = mock_gmail.deliver(frm=alice, subject="Contract review", text="Can you review by Friday?")
 
-    draft = ok(gmail_tools.gmail_create_draft(
-        recipient_email=alice, subject="Re: Contract review", body="Yes, I'll send notes Thursday.", thread_id=inbound.thread_id
-    ))
+    draft = ok(
+        gmail_tools.gmail_create_draft(
+            recipient_email=alice,
+            subject="Re: Contract review",
+            body="Yes, I'll send notes Thursday.",
+            thread_id=inbound.thread_id,
+        )
+    )
     assert mock_gmail.calls("GMAIL_SEND_DRAFT") == []  # nothing goes out at draft time
 
     listed = gmail_tools.gmail_list_drafts(max_results=5, verbose=True)
@@ -54,7 +59,11 @@ def test_agent_draft_confirm_send_flow(mock_gmail: MockGmail, alice: str, ok) ->
 
 def test_agent_reply_lands_in_persona_thread(mock_gmail: MockGmail, alice: str, ok) -> None:
     inbound = mock_gmail.deliver(frm=alice, subject="Lunch?", text="Thursday?")
-    result = ok(gmail_tools.gmail_reply_to_thread(thread_id=inbound.thread_id, recipient_email=alice, message_body="Thursday works"))
+    result = ok(
+        gmail_tools.gmail_reply_to_thread(
+            thread_id=inbound.thread_id, recipient_email=alice, message_body="Thursday works"
+        )
+    )
 
     # Alice replies back; it threads with the original in the user's mailbox.
     sent = mock_gmail.mailbox().messages[result["id"]]
@@ -66,7 +75,11 @@ def test_agent_reply_lands_in_persona_thread(mock_gmail: MockGmail, alice: str, 
 def test_agent_forward_uses_current_composio_arguments(mock_gmail: MockGmail, alice: str, ok) -> None:
     message = mock_gmail.deliver(frm=alice, subject="Invoice", text="attached", attachments=[("inv.pdf", b"%PDF")])
     # strict mode: would fail with the old `recipient_email` argument
-    ok(gmail_tools.gmail_forward_email(message_id=message.id, recipient_email="ap@corp.test", additional_text="Please pay"))
+    ok(
+        gmail_tools.gmail_forward_email(
+            message_id=message.id, recipient_email="ap@corp.test", additional_text="Please pay"
+        )
+    )
     assert mock_gmail.wire[-1].recipients == ["ap@corp.test"]
 
 
@@ -94,7 +107,9 @@ async def test_email_search_parses_every_mime_shape(mock_gmail: MockGmail, alice
         html="<p>HTML part: invoice <b>4471</b></p>",
         attachments=[("invoice.pdf", b"%PDF")],
     )
-    mock_gmail.deliver(frm="news@weekly.test", subject="Newsletter", html="<p>Only HTML about invoice tips</p>", category="promotions")
+    mock_gmail.deliver(
+        frm="news@weekly.test", subject="Newsletter", html="<p>Only HTML about invoice tips</p>", category="promotions"
+    )
     mock_gmail.deliver(frm="bot@ci.test", subject="CI invoice job", text="Only plain text invoice job")
 
     result = await search_tool._perform_search(
@@ -162,9 +177,11 @@ def _only_draft() -> dict:
 
 def test_editing_a_reply_draft_keeps_its_conversation_and_quote(mock_gmail: MockGmail, alice: str, ok) -> None:
     inbound = mock_gmail.deliver(frm=alice, subject="Lunch", text="Thursday at noon?")
-    draft = ok(gmail_tools.gmail_create_draft(
-        recipient_email=alice, subject="Re: Lunch", body="Thursday works.", thread_id=inbound.thread_id
-    ))
+    draft = ok(
+        gmail_tools.gmail_create_draft(
+            recipient_email=alice, subject="Re: Lunch", body="Thursday works.", thread_id=inbound.thread_id
+        )
+    )
 
     for body in ("Friday works.", "Monday works.\nSee you."):  # editing twice must not stack quotes
         ok(gmail_tools.gmail_update_draft(draft_id=draft["id"], body=body))

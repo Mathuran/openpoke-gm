@@ -20,7 +20,10 @@ _SCHEMAS: list[dict[str, Any]] = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": "Words to look for (names, subjects, addresses, topics)."},
+                    "query": {
+                        "type": "string",
+                        "description": "Words to look for (names, subjects, addresses, topics).",
+                    },
                     "limit": {"type": "integer", "description": "Max results (default 5, max 10)."},
                 },
                 "required": ["query"],
@@ -41,7 +44,13 @@ def search_agent_history(agent_name: str, query: str, limit: int = 5) -> dict[st
     return {
         "total_entries": len(entries),
         "results": [
-            {"index": i, "type": tag, "timestamp": ts, "content": truncate_middle(payload, 1500, 1000), "score": round(score, 3)}
+            {
+                "index": i,
+                "type": tag,
+                "timestamp": ts,
+                "content": truncate_middle(payload, 1500, 1000),
+                "score": round(score, 3),
+            }
             for i, (tag, ts, payload), score in hits
         ],
     }

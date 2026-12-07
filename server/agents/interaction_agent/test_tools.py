@@ -89,9 +89,13 @@ async def test_update_memory_tool(monkeypatch, tmp_path):
 
     mem = core_memory.CoreMemory(tmp_path / "m.md")
     monkeypatch.setattr(core_memory, "get_core_memory", lambda: mem)
-    r = await tools.handle_tool_call("update_memory", {"section": "user", "op": "add", "text": "Vegetarian", "reason": "said so"})
+    r = await tools.handle_tool_call(
+        "update_memory", {"section": "user", "op": "add", "text": "Vegetarian", "reason": "said so"}
+    )
     assert r.success and "Vegetarian" in r.payload["content"]
-    r = await tools.handle_tool_call("update_memory", {"section": "user", "op": "remove", "text": "nope", "reason": "x"})
+    r = await tools.handle_tool_call(
+        "update_memory", {"section": "user", "op": "remove", "text": "nope", "reason": "x"}
+    )
     assert not r.success and "not found" in r.payload["error"]
     names = [s["function"]["name"] for s in tools.get_tool_schemas()]
     assert "find_agents" in names and "update_memory" in names

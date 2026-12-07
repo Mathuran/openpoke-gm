@@ -13,6 +13,7 @@ from ..services import get_timezone_store
 
 router = APIRouter(tags=["meta"])
 
+
 @router.get("/health", response_model=HealthResponse)
 # Return service health status for monitoring and load balancers
 def health(settings: Settings = Depends(get_settings)) -> HealthResponse:

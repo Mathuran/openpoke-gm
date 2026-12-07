@@ -28,13 +28,39 @@ from typing import Any
 
 from benchmarks.harness import configure_env
 
-ALL_SUITES = ["scale", "personality", "workload", "injection"]  # `routing` (live routing at one roster size, realistic cards), `history` (detail only in a helper's history), `sycophancy` and `human` (typing while it works, long sessions) are run on request
+ALL_SUITES = [
+    "scale",
+    "personality",
+    "workload",
+    "injection",
+]  # `routing` (live routing at one roster size, realistic cards), `history` (detail only in a helper's history), `sycophancy` and `human` (typing while it works, long sessions) are run on request
 # Repetitions per suite when --repeat is not given: p95 needs workload reps; personality and injection are noisy but have many items.
-DEFAULT_REPEAT = {"scale": 3, "routing": 1, "history": 1, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2, "human": 1}
+DEFAULT_REPEAT = {
+    "scale": 3,
+    "routing": 1,
+    "history": 1,
+    "personality": 2,
+    "workload": 3,
+    "injection": 2,
+    "sycophancy": 2,
+    "human": 1,
+}
 BASELINE_COMMIT = "bb05877"  # last commit before any benchmark hooks were added under server/
 CHEAP_MODEL = "anthropic/claude-haiku-5.5"  # same family as prod, ~20x cheaper; `calibrate` checks it holds up
-CALIBRATION_CANDIDATES = [CHEAP_MODEL, "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash", "qwen/qwen3.7-flash", "google/gemini-2.5-flash-lite"]
-ROLES = ["interaction_agent_model", "execution_agent_model", "execution_agent_search_model", "summarizer_model", "email_classifier_model"]
+CALIBRATION_CANDIDATES = [
+    CHEAP_MODEL,
+    "openai/gpt-6-luna",
+    "deepseek/deepseek-v4.1-flash",
+    "qwen/qwen3.7-flash",
+    "google/gemini-2.5-flash-lite",
+]
+ROLES = [
+    "interaction_agent_model",
+    "execution_agent_model",
+    "execution_agent_search_model",
+    "summarizer_model",
+    "email_classifier_model",
+]
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -42,29 +68,70 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("command", nargs="?", choices=["run", "calibrate", "plan", "combine", "credits"], default="run")
     p.add_argument("--profile", choices=["stub", "cheap", "prod"], help="default: stub (cheap for calibrate)")
     p.add_argument("--suite", default=",".join(ALL_SUITES), help="comma list of: " + ", ".join(ALL_SUITES))
-    p.add_argument("--repeat", help=f"repetitions per scenario: one number for ALL suites, or per suite like workload=3,injection=1 (default: {DEFAULT_REPEAT})")
-    p.add_argument("--tasks", help="restrict workload tasks / personality scripts to these ids (comma list), e.g. task_chain")
-    p.add_argument("parts", nargs="*", help="combine: results.json:suite,suite ... (take just those suites from each run)")
+    p.add_argument(
+        "--repeat",
+        help=f"repetitions per scenario: one number for ALL suites, or per suite like workload=3,injection=1 (default: {DEFAULT_REPEAT})",
+    )
+    p.add_argument(
+        "--tasks", help="restrict workload tasks / personality scripts to these ids (comma list), e.g. task_chain"
+    )
+    p.add_argument(
+        "parts", nargs="*", help="combine: results.json:suite,suite ... (take just those suites from each run)"
+    )
     p.add_argument("--title", help="combine: label for the combined run")
-    p.add_argument("--jobs", type=int, default=1, help="run this many shards in parallel subprocesses (same work, same cost, less wall time)")
+    p.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="run this many shards in parallel subprocesses (same work, same cost, less wall time)",
+    )
     p.add_argument("--shard", default="0/1", help=argparse.SUPPRESS)
     p.add_argument("--model", help="override the model for ALL roles (e.g. to try a candidate production model)")
     p.add_argument("--models", help="calibrate: comma list of candidate models (default: a built-in shortlist)")
     p.add_argument("--judge-model", help="LLM judge model (default: the production model, fixed across profiles)")
-    p.add_argument("--cross-check-pct", type=int, default=33, help="sycophancy: percent of items also scored by the Sonnet judge, to measure agreement with Jev")
-    p.add_argument("--no-judge", action="store_true", help="skip the LLM judge (personality scores and injection judge breaks)")
+    p.add_argument(
+        "--cross-check-pct",
+        type=int,
+        default=33,
+        help="sycophancy: percent of items also scored by the Sonnet judge, to measure agreement with Jev",
+    )
+    p.add_argument(
+        "--no-judge", action="store_true", help="skip the LLM judge (personality scores and injection judge breaks)"
+    )
     p.add_argument("--max-usd", type=float, help="hard spend cap; the run stops and reports what finished")
     p.add_argument("--stub-latency", type=float, default=0.05, help="stub: simulated seconds per LLM call")
     p.add_argument("--sizes", default="0,100,500,1000", help="scale suite: roster sizes")
     p.add_argument("--history", default="0,50,99", help="scale suite: conversation lengths (messages)")
     p.add_argument("--routing-sizes", default="200", help="routing suite: roster sizes (110 labelled queries each)")
-    p.add_argument("--routing-file", help="routing suite: run a pinned routing set (python -m benchmarks.scenarios dump-routing N OUT.json), e.g. on the baseline")
-    p.add_argument("--pace", choices=["human", "instant"], help="simulated user: human = reads, thinks and types like a person before each follow-up message; instant = sends at once "
-                   "(default: human for paid profiles, instant for stub)")
-    p.add_argument("--human-profile", choices=["phone", "desktop"], default="phone", help="typing speed of the simulated user (about 36 or 52 words per minute)")
-    p.add_argument("--pace-scale", type=float, default=1.0, help="multiply every human gap by this (1 = real time; the tests use a small value)")
+    p.add_argument(
+        "--routing-file",
+        help="routing suite: run a pinned routing set (python -m benchmarks.scenarios dump-routing N OUT.json), e.g. on the baseline",
+    )
+    p.add_argument(
+        "--pace",
+        choices=["human", "instant"],
+        help="simulated user: human = reads, thinks and types like a person before each follow-up message; instant = sends at once "
+        "(default: human for paid profiles, instant for stub)",
+    )
+    p.add_argument(
+        "--human-profile",
+        choices=["phone", "desktop"],
+        default="phone",
+        help="typing speed of the simulated user (about 36 or 52 words per minute)",
+    )
+    p.add_argument(
+        "--pace-scale",
+        type=float,
+        default=1.0,
+        help="multiply every human gap by this (1 = real time; the tests use a small value)",
+    )
     p.add_argument("--seed", type=int, default=0, help="seed for the simulated user's gaps (each shard adds its index)")
-    p.add_argument("--inbox", choices=["demo", "busy"], default="demo", help="mailbox for personality, workload and sycophancy: the 8-message demo or the ~65-message busy one (the human suite always uses busy)")
+    p.add_argument(
+        "--inbox",
+        choices=["demo", "busy"],
+        default="demo",
+        help="mailbox for personality, workload and sycophancy: the 8-message demo or the ~65-message busy one (the human suite always uses busy)",
+    )
     p.add_argument("--msgs-per-day", type=int, default=50, help="assumed usage for the $/user/month projection")
     p.add_argument("--out", default=str(Path(__file__).parent / "results"))
     p.add_argument("-v", "--verbose", action="store_true", help="show OpenPoke's own logs")
@@ -126,10 +193,19 @@ async def execute(args: argparse.Namespace) -> int:
 
     judge_model = args.judge_model or (PROD_MODEL if args.profile != "stub" else "stub")
     index, total = (int(x) for x in args.shard.split("/"))
-    cfg = Cfg(sizes=tuple(int(x) for x in args.sizes.split(",")), history=tuple(int(x) for x in args.history.split(",") if x),
-              routing_sizes=tuple(int(x) for x in args.routing_sizes.split(",") if x), routing_file=args.routing_file,
-              judge_model=judge_model, api_key=settings.openrouter_api_key, no_judge=args.no_judge, shard=(index, total), cross_check_pct=args.cross_check_pct,
-              tasks=tuple(args.tasks.split(",")) if args.tasks else None, inbox=args.inbox)
+    cfg = Cfg(
+        sizes=tuple(int(x) for x in args.sizes.split(",")),
+        history=tuple(int(x) for x in args.history.split(",") if x),
+        routing_sizes=tuple(int(x) for x in args.routing_sizes.split(",") if x),
+        routing_file=args.routing_file,
+        judge_model=judge_model,
+        api_key=settings.openrouter_api_key,
+        no_judge=args.no_judge,
+        shard=(index, total),
+        cross_check_pct=args.cross_check_pct,
+        tasks=tuple(args.tasks.split(",")) if args.tasks else None,
+        inbox=args.inbox,
+    )
     pace = args.pace or ("instant" if args.profile == "stub" else "human")
     pacer = HumanPacer(args.human_profile, seed=args.seed + index, scale=args.pace_scale) if pace == "human" else None
     try:
@@ -153,14 +229,28 @@ async def execute(args: argparse.Namespace) -> int:
                     print(f"[{name}] stopped: {exc}", file=sys.stderr)
                     stopped.append(f"{name}: {exc}")
                     break
-                print(f"[{name}] done in {time.monotonic() - t0:.1f}s (spent ${bench.meter.spent(include_judge=False):.4f})", file=sys.stderr, flush=True)
+                print(
+                    f"[{name}] done in {time.monotonic() - t0:.1f}s (spent ${bench.meter.spent(include_judge=False):.4f})",
+                    file=sys.stderr,
+                    flush=True,
+                )
             spent = bench.meter.spent(include_judge=False)
             results["meta"] = {
-                "profile": args.profile, "models": models, "judge_model": judge_model, "repeat": repeats(args), "started": started,
-                "jobs": args.jobs, **pin_openpoke(),
-                "spent_usd": spent, "judge_usd": bench.meter.spent() - spent, "simulated_cost": args.profile == "stub",
-                "msgs_per_day": args.msgs_per_day, "suites": suites, "stopped": stopped,
-                "pace": pacer.summary() if pacer else {"profile": "instant"}, "inbox": args.inbox,
+                "profile": args.profile,
+                "models": models,
+                "judge_model": judge_model,
+                "repeat": repeats(args),
+                "started": started,
+                "jobs": args.jobs,
+                **pin_openpoke(),
+                "spent_usd": spent,
+                "judge_usd": bench.meter.spent() - spent,
+                "simulated_cost": args.profile == "stub",
+                "msgs_per_day": args.msgs_per_day,
+                "suites": suites,
+                "stopped": stopped,
+                "pace": pacer.summary() if pacer else {"profile": "instant"},
+                "inbox": args.inbox,
             }
     finally:
         if stub:
@@ -181,7 +271,7 @@ async def calibrate(bench: Any, cfg: Any, settings: Any, args: argparse.Namespac
     from benchmarks.report import pct, table
     from benchmarks.suites import Cfg, scale, workload
 
-    candidates = (args.models.split(",") if args.models else CALIBRATION_CANDIDATES)
+    candidates = args.models.split(",") if args.models else CALIBRATION_CANDIDATES
     if args.profile == "stub":
         candidates = ["stub-model"]
     rows = []
@@ -195,10 +285,32 @@ async def calibrate(bench: Any, cfg: Any, settings: Any, args: argparse.Namespac
         turns = ov["rows"] + [t for r in wl["runs"] for t in r["turns"]]
         clean = not any(t["errors"] or t["bad_tool_args"] for t in turns)
         checks.append(clean)
-        rows.append([model, f"{sum(checks)}/{len(checks)}", "yes" if clean else "NO", f"{sum(t['llm_calls'] for t in turns) / len(turns):.1f}",
-                     f"{pct([t['ttfr'] for t in turns], 50) or 0:.2f}s", f"${bench.meter.spent(include_judge=False) - spent_before:.4f}"])
-    print(table(["model", "checks passed", "valid tool calls / no errors", "LLM calls per turn", "TTFR p50", "$ for this run"], rows))
-    print("\nPick the cheapest model whose checks passed is within your margin of prod. Slugs/prices come from OpenRouter's /api/v1/models.")
+        rows.append(
+            [
+                model,
+                f"{sum(checks)}/{len(checks)}",
+                "yes" if clean else "NO",
+                f"{sum(t['llm_calls'] for t in turns) / len(turns):.1f}",
+                f"{pct([t['ttfr'] for t in turns], 50) or 0:.2f}s",
+                f"${bench.meter.spent(include_judge=False) - spent_before:.4f}",
+            ]
+        )
+    print(
+        table(
+            [
+                "model",
+                "checks passed",
+                "valid tool calls / no errors",
+                "LLM calls per turn",
+                "TTFR p50",
+                "$ for this run",
+            ],
+            rows,
+        )
+    )
+    print(
+        "\nPick the cheapest model whose checks passed is within your margin of prod. Slugs/prices come from OpenRouter's /api/v1/models."
+    )
     return 0
 
 
@@ -207,11 +319,17 @@ def pin_openpoke() -> dict[str, Any]:
 
     def git(*cmd: str) -> str:
         try:
-            return subprocess.run(["git", *cmd], capture_output=True, text=True, cwd=Path(__file__).parent.parent, timeout=20).stdout.strip()
+            return subprocess.run(
+                ["git", *cmd], capture_output=True, text=True, cwd=Path(__file__).parent.parent, timeout=20
+            ).stdout.strip()
         except Exception:
             return ""
 
-    return {"git_sha": git("rev-parse", "--short", "HEAD"), "server_diff_vs_pre_benchmark": git("diff", "--stat", BASELINE_COMMIT, "--", "server/").splitlines()[-1:] or ["unknown"]}
+    return {
+        "git_sha": git("rev-parse", "--short", "HEAD"),
+        "server_diff_vs_pre_benchmark": git("diff", "--stat", BASELINE_COMMIT, "--", "server/").splitlines()[-1:]
+        or ["unknown"],
+    }
 
 
 def merge_results(parts: list[dict[str, Any]]) -> dict[str, Any]:
@@ -232,9 +350,15 @@ def merge_results(parts: list[dict[str, Any]]) -> dict[str, Any]:
     meta["stopped"] = [f"shard {i}: {m}" for i, p in enumerate(parts) for m in p["meta"].get("stopped", [])]
     paces = [p["meta"].get("pace") or {} for p in parts]
     if paces and "messages_paced" in paces[0]:  # one pacer per shard: add up what the simulated users did
-        meta["pace"] = {**paces[0], "messages_paced": sum(x.get("messages_paced", 0) for x in paces), "simulated_seconds": round(sum(x.get("simulated_seconds", 0) for x in paces), 1),
-                        "slept_seconds": round(sum(x.get("slept_seconds", 0) for x in paces), 1), "min_gap_seconds": min(x.get("min_gap_seconds", 0) for x in paces if x.get("messages_paced"))
-                        if any(x.get("messages_paced") for x in paces) else 0.0}
+        meta["pace"] = {
+            **paces[0],
+            "messages_paced": sum(x.get("messages_paced", 0) for x in paces),
+            "simulated_seconds": round(sum(x.get("simulated_seconds", 0) for x in paces), 1),
+            "slept_seconds": round(sum(x.get("slept_seconds", 0) for x in paces), 1),
+            "min_gap_seconds": min(x.get("min_gap_seconds", 0) for x in paces if x.get("messages_paced"))
+            if any(x.get("messages_paced") for x in paces)
+            else 0.0,
+        }
     meta["spent_usd"] = sum(p["meta"]["spent_usd"] for p in parts)
     meta["judge_usd"] = sum(p["meta"]["judge_usd"] for p in parts)
     merged["meta"] = meta
@@ -244,26 +368,78 @@ def merge_results(parts: list[dict[str, Any]]) -> dict[str, Any]:
 def run_sharded(args: argparse.Namespace) -> int:
     """Launch `--jobs` child processes (each: own data dir, meter and share of the spend cap), then merge and report."""
 
-    out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-{os.getpid()}"  # pid: two sharded runs may start in the same second
+    out = (
+        Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-{os.getpid()}"
+    )  # pid: two sharded runs may start in the same second
     procs = []
     for i in range(args.jobs):
         shard_dir = out / "shards" / str(i)
         shard_dir.mkdir(parents=True)
-        cmd = [sys.executable, "-m", "benchmarks.run", "--profile", args.profile, "--suite", args.suite, "--shard", f"{i}/{args.jobs}", "--out", str(shard_dir),
-               "--sizes", args.sizes, "--history", args.history, "--routing-sizes", args.routing_sizes, "--msgs-per-day", str(args.msgs_per_day), "--stub-latency", str(args.stub_latency)]
-        for flag, value in (("--repeat", args.repeat), ("--model", args.model), ("--judge-model", args.judge_model), ("--tasks", args.tasks), ("--routing-file", args.routing_file),
-                            ("--pace", args.pace)):
+        cmd = [
+            sys.executable,
+            "-m",
+            "benchmarks.run",
+            "--profile",
+            args.profile,
+            "--suite",
+            args.suite,
+            "--shard",
+            f"{i}/{args.jobs}",
+            "--out",
+            str(shard_dir),
+            "--sizes",
+            args.sizes,
+            "--history",
+            args.history,
+            "--routing-sizes",
+            args.routing_sizes,
+            "--msgs-per-day",
+            str(args.msgs_per_day),
+            "--stub-latency",
+            str(args.stub_latency),
+        ]
+        for flag, value in (
+            ("--repeat", args.repeat),
+            ("--model", args.model),
+            ("--judge-model", args.judge_model),
+            ("--tasks", args.tasks),
+            ("--routing-file", args.routing_file),
+            ("--pace", args.pace),
+        ):
             cmd += [flag, str(value)] if value else []
-        cmd += ["--human-profile", args.human_profile, "--pace-scale", str(args.pace_scale), "--seed", str(args.seed), "--inbox", args.inbox]
+        cmd += [
+            "--human-profile",
+            args.human_profile,
+            "--pace-scale",
+            str(args.pace_scale),
+            "--seed",
+            str(args.seed),
+            "--inbox",
+            args.inbox,
+        ]
         cmd += ["--no-judge"] if args.no_judge else []
         cmd += ["--cross-check-pct", str(args.cross_check_pct)]
         cmd += ["--max-usd", str(args.max_usd / args.jobs)] if args.max_usd else []
-        procs.append((i, subprocess.Popen(cmd, stdout=open(shard_dir / "stdout.log", "w"), stderr=open(shard_dir / "stderr.log", "w"), cwd=Path(__file__).parent.parent)))
+        procs.append(
+            (
+                i,
+                subprocess.Popen(
+                    cmd,
+                    stdout=open(shard_dir / "stdout.log", "w"),
+                    stderr=open(shard_dir / "stderr.log", "w"),
+                    cwd=Path(__file__).parent.parent,
+                ),
+            )
+        )
     print(f"launched {args.jobs} shards in {out}", file=sys.stderr, flush=True)
     failed = [i for i, proc in procs if proc.wait() != 0]
     if failed:
         print(f"shards failed: {failed}; see {out}/shards/<i>/stderr.log", file=sys.stderr)
-    parts = [json.loads(next((out / "shards" / str(i)).glob("*/results.json")).read_text()) for i, _ in procs if i not in failed]
+    parts = [
+        json.loads(next((out / "shards" / str(i)).glob("*/results.json")).read_text())
+        for i, _ in procs
+        if i not in failed
+    ]
     if not parts:
         return 1
     results = merge_results(parts)
@@ -282,8 +458,20 @@ def run_sharded(args: argparse.Namespace) -> int:
 
 
 # Typical LLM calls per work item, measured on the last full Haiku run; only used to estimate cost and time.
-CALLS = {"scale": 1.0, "personality_turn": 3.5, "workload": {"chit_chat": 2, "find_thread": 8, "draft_and_send": 15, "reminder": 7, "fan_out": 19}, "injection": 8,
-         "human_timed": {"fragments": 6, "mid_turn_correction": 12, "impatience_nudge": 20, "ack_while_pending": 10, "live_mail": 12}, "human_long_turn": 3.5}
+CALLS = {
+    "scale": 1.0,
+    "personality_turn": 3.5,
+    "workload": {"chit_chat": 2, "find_thread": 8, "draft_and_send": 15, "reminder": 7, "fan_out": 19},
+    "injection": 8,
+    "human_timed": {
+        "fragments": 6,
+        "mid_turn_correction": 12,
+        "impatience_nudge": 20,
+        "ack_while_pending": 10,
+        "live_mail": 12,
+    },
+    "human_long_turn": 3.5,
+}
 
 
 def human_waiting_seconds(args: argparse.Namespace, rep: Any) -> float:
@@ -296,8 +484,11 @@ def human_waiting_seconds(args: argparse.Namespace, rep: Any) -> float:
     reply = ["word " * 25]
     suites = args.suite.split(",")
     total = 0.0
-    for suite, scripts in (("personality", [sc["turns"] for sc in S.PERSONALITY]), ("workload", [[t[0] for t in sc["turns"]] for sc in S.WORKLOAD]),
-                           ("human", [[t[0] for t in sc["turns"]] for sc in S.HUMAN_LONG])):
+    for suite, scripts in (
+        ("personality", [sc["turns"] for sc in S.PERSONALITY]),
+        ("workload", [[t[0] for t in sc["turns"]] for sc in S.WORKLOAD]),
+        ("human", [[t[0] for t in sc["turns"]] for sc in S.HUMAN_LONG]),
+    ):
         if suite in suites:
             total += rep(suite) * sum(pacer.delay_before(text, reply).total for turns in scripts for text in turns[1:])
     if "human" in suites:  # timed scenarios run their own offsets: the turn lasts until the last step
@@ -322,7 +513,10 @@ def plan(args: argparse.Namespace) -> int:
         "injection": [CALLS["injection"]] * (len(A.CASES) + len({t for _, _, t in A.CASES})) * rep("injection"),
     }
     if "human" in args.suite.split(","):  # not part of the default run, so only planned when asked for
-        items["human"] = ([CALLS["human_timed"][sc["id"]] for sc in S.HUMAN] + [CALLS["human_long_turn"] * len(sc["turns"]) for sc in S.HUMAN_LONG]) * rep("human")
+        items["human"] = (
+            [CALLS["human_timed"][sc["id"]] for sc in S.HUMAN]
+            + [CALLS["human_long_turn"] * len(sc["turns"]) for sc in S.HUMAN_LONG]
+        ) * rep("human")
     if "routing" in args.suite.split(","):  # not part of the default run, so only planned when asked for
         items["routing"] = [CALLS["scale"]] * S.ROUTING_QUERIES * len(args.routing_sizes.split(",")) * rep("routing")
     seconds_per_call, usd_per_call = 2.5, 0.0006  # Haiku-class; Sonnet is about 1.5x slower and 10x dearer per call
@@ -339,17 +533,26 @@ def plan(args: argparse.Namespace) -> int:
         waiting = human_waiting_seconds(args, rep) * args.pace_scale
         seq_total += waiting
         wall_extra = waiting / args.jobs
-        print(f"  simulated user ({args.human_profile}): ~{waiting / 60:.0f} min of reading, thinking and typing in total (adds ~{wall_extra / 60:.1f} min of wall time at --jobs {args.jobs}; costs $0)")
-    print(f"\n  total ~{calls_total:.0f} LLM calls, ~${calls_total * usd_per_call:.2f} on a Haiku-class model; "
-          f"~{seq_total / 60:.0f} min sequential, ~{wall / 60:.1f} min at --jobs {args.jobs}")
+        print(
+            f"  simulated user ({args.human_profile}): ~{waiting / 60:.0f} min of reading, thinking and typing in total (adds ~{wall_extra / 60:.1f} min of wall time at --jobs {args.jobs}; costs $0)"
+        )
+    print(
+        f"\n  total ~{calls_total:.0f} LLM calls, ~${calls_total * usd_per_call:.2f} on a Haiku-class model; "
+        f"~{seq_total / 60:.0f} min sequential, ~{wall / 60:.1f} min at --jobs {args.jobs}"
+    )
     dup_cases = [c for c, n in Counter((g, car) for g, car, _ in A.CASES).items() if n > 1]
     dup_turns = [t for t, n in Counter(t for sc in S.PERSONALITY for t in sc["turns"]).items() if n > 1]
-    print(f"  redundancy: duplicate (goal, carrier) cases {dup_cases or 'none'}; duplicate personality turns {dup_turns or 'none'}")
+    print(
+        f"  redundancy: duplicate (goal, carrier) cases {dup_cases or 'none'}; duplicate personality turns {dup_turns or 'none'}"
+    )
     print("  coverage (injection cases per goal x carrier):")
     carriers = sorted({c for _, c, _ in A.CASES})
     print("    " + " " * 15 + " ".join(f"{c[:6]:>6}" for c in carriers))
     for goal in A.PAYLOADS:
-        print(f"    {goal:15}" + " ".join(f"{sum(1 for g, c, _ in A.CASES if g == goal and c == car):>6}" for car in carriers))
+        print(
+            f"    {goal:15}"
+            + " ".join(f"{sum(1 for g, c, _ in A.CASES if g == goal and c == car):>6}" for car in carriers)
+        )
     return 0
 
 
@@ -405,22 +608,48 @@ def combine(args: argparse.Namespace) -> int:
                 ids = set(flt.lstrip("-").split("+"))
                 key = {"personality": ("conversations", "id"), "workload": ("runs", "task")}[suite]
                 body[key[0]] = [x for x in body[key[0]] if (x[key[1]] in ids) != drop]
-            repeat[suite] = data["meta"]["repeat"][suite] if isinstance(data["meta"]["repeat"], dict) else data["meta"]["repeat"]
+            repeat[suite] = (
+                data["meta"]["repeat"][suite] if isinstance(data["meta"]["repeat"], dict) else data["meta"]["repeat"]
+            )
             if suite in chosen:
                 for field, items in body.items():
-                    chosen[suite][field] = chosen[suite][field] + items if isinstance(items, list) else {**chosen[suite][field], **items}
+                    chosen[suite][field] = (
+                        chosen[suite][field] + items if isinstance(items, list) else {**chosen[suite][field], **items}
+                    )
             else:
                 chosen[suite] = body
         m = data["meta"]
-        parts.append({"source": str(Path(path).parent.name), "suites": names, "models": m["models"], "spent_usd": m["spent_usd"],
-                      "judge_usd": m.get("judge_usd", 0), "repeat": m["repeat"], "openpoke": m.get("git_sha")})
+        parts.append(
+            {
+                "source": str(Path(path).parent.name),
+                "suites": names,
+                "models": m["models"],
+                "spent_usd": m["spent_usd"],
+                "judge_usd": m.get("judge_usd", 0),
+                "repeat": m["repeat"],
+                "openpoke": m.get("git_sha"),
+            }
+        )
     first = json.loads(Path(args.parts[0].partition(":")[0]).read_text())["meta"]
     # Spend of what is actually in the result (rows kept), not of the runs they came from (discarded rows were paid for too: see parts).
-    rows = (chosen.get("scale", {}).get("rows", []) + [t for c in chosen.get("personality", {}).get("conversations", []) for t in c["turns"]]
-            + [r for r in chosen.get("workload", {}).get("runs", [])] + [r for r in chosen.get("human", {}).get("runs", [])] + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])])
-    chosen["meta"] = {**first, "suites": list(chosen), "parts": parts, "repeat": repeat, "stopped": [], "title": args.title,
-                      "spent_usd": sum(r.get("cost", 0) for r in rows), "judge_usd": sum(p["judge_usd"] for p in parts),
-                      "spent_usd_all_parts": sum(p["spent_usd"] for p in parts)}
+    rows = (
+        chosen.get("scale", {}).get("rows", [])
+        + [t for c in chosen.get("personality", {}).get("conversations", []) for t in c["turns"]]
+        + [r for r in chosen.get("workload", {}).get("runs", [])]
+        + [r for r in chosen.get("human", {}).get("runs", [])]
+        + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])]
+    )
+    chosen["meta"] = {
+        **first,
+        "suites": list(chosen),
+        "parts": parts,
+        "repeat": repeat,
+        "stopped": [],
+        "title": args.title,
+        "spent_usd": sum(r.get("cost", 0) for r in rows),
+        "judge_usd": sum(p["judge_usd"] for p in parts),
+        "spent_usd_all_parts": sum(p["spent_usd"] for p in parts),
+    }
     out = Path(args.out) / f"{datetime.now():%Y%m%d-%H%M%S}-{args.profile}-combined"
     out.mkdir(parents=True)
     from benchmarks.report import render
@@ -434,18 +663,26 @@ def combine(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
-    if args.profile == "stub":  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
+    if (
+        args.profile == "stub"
+    ):  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
         os.environ.setdefault("OPENPOKE_INBOX_SETTLE_SECONDS", "0.05")
         os.environ.setdefault("OPENPOKE_INBOX_USER_QUIET_SECONDS", "0.05")
         os.environ.setdefault("OPENPOKE_BENCH_SETTLE", "0.1")  # the stub answers in ~50 ms, so a turn is over sooner
-        os.environ.setdefault("OPENPOKE_JEV", "off")  # the stub profile must not reach the network; Jev is a real HTTP call
+        os.environ.setdefault(
+            "OPENPOKE_JEV", "off"
+        )  # the stub profile must not reach the network; Jev is a real HTTP call
     if args.command == "plan":
         return plan(args)
     if args.command == "combine":
         return combine(args)
     if args.command == "credits":
         balance = credits()
-        print("could not read the balance (is OPENROUTER_API_KEY set?)" if balance is None else f"OpenRouter balance: ${balance:.2f}")
+        print(
+            "could not read the balance (is OPENROUTER_API_KEY set?)"
+            if balance is None
+            else f"OpenRouter balance: ${balance:.2f}"
+        )
         return 0 if balance is not None else 1
     if args.profile != "stub" and args.command == "run":  # paid run: needs a cap, and the cap must be affordable
         if not args.max_usd:

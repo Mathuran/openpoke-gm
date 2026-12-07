@@ -399,7 +399,7 @@ def _quoted_original(message: dict[str, Any]) -> str:
     marker = html.find('class="gmail_quote')
     if marker < 0:
         return ""
-    return html[html.rfind("<div", 0, marker):].replace("</body>", "").replace("</html>", "").strip()
+    return html[html.rfind("<div", 0, marker) :].replace("</body>", "").replace("</html>", "").strip()
 
 
 # Edit an existing Gmail draft in place via Composio
@@ -430,7 +430,10 @@ def gmail_update_draft(
     current = _execute("GMAIL_GET_DRAFT", composio_user_id, {"draft_id": draft_id})
     message = (current.get("data") or {}).get("message")
     if current.get("successful") is False or not message:
-        return {"successful": False, "error": f"Could not read the draft, so nothing was changed. {current.get('error') or ''}".strip()}
+        return {
+            "successful": False,
+            "error": f"Could not read the draft, so nothing was changed. {current.get('error') or ''}".strip(),
+        }
     thread_id = message.get("threadId")
     if thread_id and thread_id != (message.get("messageId") or message.get("id")):  # a reply
         arguments["thread_id"] = thread_id

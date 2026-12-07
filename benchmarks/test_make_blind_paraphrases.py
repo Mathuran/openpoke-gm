@@ -34,8 +34,10 @@ def test_prompts_never_contain_card_text():
 
 def test_generate_with_fake_model_writes_a_loadable_fixture(tmp_path):
     async def fake(model, system, user):
-        return {"choices": [{"message": {"content": '"any news on that?"'}}],
-                "usage": {"prompt_tokens": 80, "completion_tokens": 10}}
+        return {
+            "choices": [{"message": {"content": '"any news on that?"'}}],
+            "usage": {"prompt_tokens": 80, "completion_tokens": 10},
+        }
 
     targets = rb.paraphrase_targets(sizes=(50,))
     fixture = asyncio.run(mbp.generate(targets, "example/model", (0.1, 0.5), max_usd=1.0, call=fake))

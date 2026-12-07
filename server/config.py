@@ -29,7 +29,9 @@ _load_env_file()
 
 DEFAULT_APP_NAME = "OpenPoke Server"
 DEFAULT_APP_VERSION = "0.3.0"
-DEFAULT_MODEL = "anthropic/claude-haiku-5.5"  # what OpenPoke runs on by default; each role can be overridden by env (see Settings)
+DEFAULT_MODEL = (
+    "anthropic/claude-haiku-5.5"  # what OpenPoke runs on by default; each role can be overridden by env (see Settings)
+)
 PROD_MODEL = "anthropic/claude-sonnet-5.5"  # the fixed LLM-judge model for benchmarks; not a Settings default
 
 
@@ -76,9 +78,7 @@ class Settings(BaseModel):
     mock_gmail_user_email: str = Field(default=os.getenv("MOCK_GMAIL_USER_EMAIL", "me@openpoke.test"))
     mock_gmail_user_name: str = Field(default=os.getenv("MOCK_GMAIL_USER_NAME", "OpenPoke Tester"))
     # JSON file the mock inbox persists to; set to "memory" to keep it in memory only.
-    mock_gmail_state_path: str = Field(
-        default=os.getenv("MOCK_GMAIL_STATE_PATH", str(data_dir() / "mock_gmail.json"))
-    )
+    mock_gmail_state_path: str = Field(default=os.getenv("MOCK_GMAIL_STATE_PATH", str(data_dir() / "mock_gmail.json")))
     mock_gmail_auto_connect: bool = Field(default=os.getenv("MOCK_GMAIL_AUTO_CONNECT", "1") != "0")
     mock_gmail_strict: bool = Field(default=os.getenv("MOCK_GMAIL_STRICT", "0") == "1")
     # Seed to load into an empty mock inbox: "demo" or "none".

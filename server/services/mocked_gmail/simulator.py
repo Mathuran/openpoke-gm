@@ -206,7 +206,9 @@ class MockGmail:
     def connection(self, connection_id: str) -> Connection | None:
         return self.store.state.connections.get(connection_id)
 
-    def connections(self, user_ids: Sequence[str] | None = None, statuses: Sequence[str] | None = None) -> list[Connection]:
+    def connections(
+        self, user_ids: Sequence[str] | None = None, statuses: Sequence[str] | None = None
+    ) -> list[Connection]:
         if self.auto_connect:
             for user_id in user_ids or []:
                 self._auto_connection(user_id)
@@ -239,9 +241,7 @@ class MockGmail:
     def mailbox_for_user(self, user_id: str) -> Mailbox:
         connection = self._auto_connection(user_id)
         if connection is None:
-            raise MockGmailNotConnected(
-                f"No connected account found for user ID {user_id} for toolkit {TOOLKIT_SLUG}"
-            )
+            raise MockGmailNotConnected(f"No connected account found for user ID {user_id} for toolkit {TOOLKIT_SLUG}")
         return self.mailbox(connection.mailbox_email)
 
     # ------------------------------------------------------------------
@@ -293,10 +293,14 @@ class MockGmail:
         name, addr = parseaddr(address)
         return self.store.ensure_mailbox(addr, name or None, signature).email
 
-    def add_contact(self, address: str, *, phone: str | None = None, organization: str | None = None, owner: str | None = None) -> None:
+    def add_contact(
+        self, address: str, *, phone: str | None = None, organization: str | None = None, owner: str | None = None
+    ) -> None:
         box = self.mailbox(owner)
         with self.store.mutate():
-            contact = contact_from(address, phone=phone, organization=organization, resource_id=self.store._next_counter())
+            contact = contact_from(
+                address, phone=phone, organization=organization, resource_id=self.store._next_counter()
+            )
             box.contacts[contact.resource_name] = contact
 
     def _when(self, at: When) -> datetime:
@@ -445,7 +449,11 @@ class MockGmail:
             to = list(target.to)
         else:
             to = [target.sender]
-        cc = [a for a in [*target.to, *target.cc] if reply_all and address_of(a) not in (persona_addr, *map(address_of, to))]
+        cc = [
+            a
+            for a in [*target.to, *target.cc]
+            if reply_all and address_of(a) not in (persona_addr, *map(address_of, to))
+        ]
 
         persona_box = self.store.mailbox(persona_addr)
         mail = reply_mail(
@@ -532,7 +540,9 @@ class MockGmail:
     # ------------------------------------------------------------------
     # Inspection
     # ------------------------------------------------------------------
-    def messages(self, query: str | None = None, *, owner: str | None = None, include_spam_trash: bool = True) -> list[Message]:
+    def messages(
+        self, query: str | None = None, *, owner: str | None = None, include_spam_trash: bool = True
+    ) -> list[Message]:
         return search(self.mailbox(owner), query, now=self.clock.now(), include_spam_trash=include_spam_trash)
 
     def thread(self, thread_id: str, *, owner: str | None = None) -> list[Message]:

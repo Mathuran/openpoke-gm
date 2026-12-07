@@ -76,9 +76,7 @@ def collect_signals(inbox: Inbox, now: datetime | None = None) -> Signals:
     except Exception:  # pragma: no cover - defensive
         pending = []
     sig.pending_work = len(pending)
-    sig.stalled_agents = [
-        str(p["agent_name"]) for p in pending if float(p.get("elapsed_seconds", 0)) > STALL_SECONDS
-    ]
+    sig.stalled_agents = [str(p["agent_name"]) for p in pending if float(p.get("elapsed_seconds", 0)) > STALL_SECONDS]
 
     try:
         from ..triggers import get_trigger_service

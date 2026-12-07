@@ -30,7 +30,11 @@ def test_a_person_cannot_send_ten_messages_in_a_few_seconds():
 
 def test_reading_time_grows_with_the_reply_and_long_replies_are_skimmed():
     pacer = HumanPacer()
-    short, medium, long_ = pacer.read_seconds(["word " * 10]), pacer.read_seconds(["word " * 50]), pacer.read_seconds(["word " * 200])
+    short, medium, long_ = (
+        pacer.read_seconds(["word " * 10]),
+        pacer.read_seconds(["word " * 50]),
+        pacer.read_seconds(["word " * 200]),
+    )
     assert short < medium
     assert 2.0 < medium < 20 and long_ <= 20.0  # capped
     assert pacer.read_seconds(["word " * 100]) < 100 / (250 / 60)  # skimmed below the plain reading time

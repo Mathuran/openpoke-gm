@@ -60,7 +60,41 @@ _RECENCY_HALF_LIFE_DAYS = 14.0
 
 _TOKEN_RE = re.compile(r"[a-z0-9@._+-]+")
 _STOP = frozenset(
-    ["a", "an", "the", "to", "of", "and", "or", "for", "in", "on", "at", "with", "by", "from", "is", "are", "be", "it", "this", "that", "my", "me", "i", "you", "please", "can", "could", "would", "should", "about", "re", "fw", "fwd"]
+    [
+        "a",
+        "an",
+        "the",
+        "to",
+        "of",
+        "and",
+        "or",
+        "for",
+        "in",
+        "on",
+        "at",
+        "with",
+        "by",
+        "from",
+        "is",
+        "are",
+        "be",
+        "it",
+        "this",
+        "that",
+        "my",
+        "me",
+        "i",
+        "you",
+        "please",
+        "can",
+        "could",
+        "would",
+        "should",
+        "about",
+        "re",
+        "fw",
+        "fwd",
+    ]
 )
 
 

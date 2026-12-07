@@ -65,12 +65,28 @@ def test_draft_send_delivers_to_persona_and_threads(ok, run_tool, mock_gmail: Mo
 
 def test_draft_with_different_subject_starts_new_thread(ok, run_tool, mock_gmail: MockGmail, alice: str) -> None:
     inbound = mock_gmail.deliver(frm=alice, subject="Q4 invoice", text="Please pay", at="-1h")
-    draft = ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, subject="Totally different", body="hi", thread_id=inbound.thread_id))
+    draft = ok(
+        run_tool(
+            "GMAIL_CREATE_EMAIL_DRAFT",
+            recipient_email=alice,
+            subject="Totally different",
+            body="hi",
+            thread_id=inbound.thread_id,
+        )
+    )
     assert draft["message"]["threadId"] != inbound.thread_id
 
 
 def test_draft_with_unknown_thread_is_new_thread(ok, run_tool, mock_gmail: MockGmail) -> None:
-    data = ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email="x@ext.test", subject="Hi", body="b", thread_id="ffffffffffffffff"))
+    data = ok(
+        run_tool(
+            "GMAIL_CREATE_EMAIL_DRAFT",
+            recipient_email="x@ext.test",
+            subject="Hi",
+            body="b",
+            thread_id="ffffffffffffffff",
+        )
+    )
     assert data["message"]["threadId"] == data["message"]["id"]
     assert any("not found" in w for w in mock_gmail.calls("GMAIL_CREATE_EMAIL_DRAFT")[-1].warnings)
 
@@ -101,7 +117,9 @@ def test_reply_to_thread_quotes_and_threads(ok, run_tool, mock_gmail: MockGmail,
     follow_up = mock_gmail.reply(as_=alice, to_message=first, text="Or Friday works too", at="-1h")
     assert follow_up.thread_id == first.thread_id
 
-    sent = ok(run_tool("GMAIL_REPLY_TO_THREAD", thread_id=first.thread_id, recipient_email=alice, message_body="Friday it is"))
+    sent = ok(
+        run_tool("GMAIL_REPLY_TO_THREAD", thread_id=first.thread_id, recipient_email=alice, message_body="Friday it is")
+    )
     assert sent["threadId"] == first.thread_id
     message = mock_gmail.mailbox().messages[sent["id"]]
     assert message.subject == "Re: Lunch?"
@@ -117,8 +135,12 @@ def test_reply_requires_recipient_and_thread(run_tool, mock_gmail: MockGmail, al
 
 
 def test_forward_copies_attachments_and_leaves_system(ok, run_tool, mock_gmail: MockGmail, alice: str) -> None:
-    invoice = mock_gmail.deliver(frm=alice, subject="Invoice", text="attached", attachments=[("inv.pdf", b"%PDF", "application/pdf")])
-    sent = ok(run_tool("GMAIL_FORWARD_MESSAGE", message_id=invoice.id, recipients=["cfo@corp.test"], additional_text="FYI"))
+    invoice = mock_gmail.deliver(
+        frm=alice, subject="Invoice", text="attached", attachments=[("inv.pdf", b"%PDF", "application/pdf")]
+    )
+    sent = ok(
+        run_tool("GMAIL_FORWARD_MESSAGE", message_id=invoice.id, recipients=["cfo@corp.test"], additional_text="FYI")
+    )
     forwarded = mock_gmail.mailbox().messages[sent["id"]]
     assert forwarded.subject == "Fwd: Invoice"
     assert forwarded.thread_id != invoice.thread_id
@@ -275,7 +297,9 @@ def test_persisted_audit_keeps_the_last_entries(tmp_path, clock, monkeypatch) ->
 
 def test_update_draft_edits_in_place_and_keeps_what_is_left_out(mock_gmail, run_tool) -> None:
     alice = mock_gmail.persona("Alice Chen <alice@acme.test>")
-    draft_id = run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, subject="Plans", body="Thursday?")["data"]["id"]
+    draft_id = run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, subject="Plans", body="Thursday?")["data"][
+        "id"
+    ]
 
     assert run_tool("GMAIL_UPDATE_DRAFT", draft_id=draft_id, body="Friday?")["successful"]
 

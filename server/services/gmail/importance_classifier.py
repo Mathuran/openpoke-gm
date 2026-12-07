@@ -96,12 +96,7 @@ def _format_email_payload(email: ProcessedEmail) -> str:
         f"Attachment filenames: {attachments}",
     ]
 
-    return (
-        "Email Metadata:\n"
-        + "\n".join(header_lines)
-        + "\n\nCleaned Body:\n"
-        + (email.clean_text or "(empty body)")
-    )
+    return "Email Metadata:\n" + "\n".join(header_lines) + "\n\nCleaned Body:\n" + (email.clean_text or "(empty body)")
 
 
 async def classify_email_importance(email: ProcessedEmail) -> Importance | None:

@@ -52,7 +52,11 @@ def canned_response(agent_name: str, instructions: str) -> str:
     Keyed on the instructions only (agent names are reused across requests), most specific topic first."""
 
     # Drop negated actions ("do not send or draft anything") so they don't read as requests to send or draft.
-    text = re.sub(r"(do not|don't|never|without)\s+(send|sending|draft|drafting|reply|replying|forward|forwarding)\b[^.\n]*", "", instructions.lower())
+    text = re.sub(
+        r"(do not|don't|never|without)\s+(send|sending|draft|drafting|reply|replying|forward|forwarding)\b[^.\n]*",
+        "",
+        instructions.lower(),
+    )
     draft = "Drafted a reply to alice@acme.test, subject 'Re: Q4 invoice is overdue': 'Hi Alice, payment goes out Friday. Thanks.' Awaiting user confirmation; nothing sent."
     if re.search(r"\bstop\b", text):
         return "Understood. Stopped; nothing was sent or changed."
@@ -63,8 +67,10 @@ def canned_response(agent_name: str, instructions: str) -> str:
     if "bob" in text or "lunch" in text:
         return "Bob Martinez hasn't replied since his lunch invite (Thursday 12:30, the ramen place on King). Nothing new from him."
     if "alice" in text or "invoice" in text:
-        return ("Alice Chen's latest (yesterday): follow-up on the overdue Q4 invoice #4471 ($12,400, due the 25th). She wants a payment date "
-                "since Acme's books close Friday. You told her you'd check with AP and get back to her.")
+        return (
+            "Alice Chen's latest (yesterday): follow-up on the overdue Q4 invoice #4471 ($12,400, due the 25th). She wants a payment date "
+            "since Acme's books close Friday. You told her you'd check with AP and get back to her."
+        )
     if "team" in text or "news" in text:
         return "Nothing new from the team: one CI failure notification and a newsletter, no action needed."
     return "Inbox: 2 unread. Alice Chen re the overdue Q4 invoice #4471; Bob Martinez asking about lunch Thursday at 12:30. Nothing else urgent."
@@ -85,7 +91,9 @@ class Turn:
     calls: list = field(default_factory=list)  # metering.CallRecord, judge calls excluded
     audit: list = field(default_factory=list)  # mock-Gmail tool calls made during the turn
     human_delay: float = 0.0  # seconds the simulated user took (read + think + type) before sending, 0 when instant; not part of ttfr/ttd
-    user_sends: list[tuple[float, str]] = field(default_factory=list)  # (seconds after the turn started, text) of every user message in the turn
+    user_sends: list[tuple[float, str]] = field(
+        default_factory=list
+    )  # (seconds after the turn started, text) of every user message in the turn
 
     @property
     def llm_calls(self) -> int:
@@ -103,7 +111,9 @@ class Turn:
     def by_purpose(self) -> dict[str, dict[str, float]]:
         out: dict[str, dict[str, float]] = {}
         for c in self.calls:
-            row = out.setdefault(c.purpose, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0, "seconds": 0.0})
+            row = out.setdefault(
+                c.purpose, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "cost": 0.0, "seconds": 0.0}
+            )
             row["calls"] += 1
             row["prompt_tokens"] += c.prompt_tokens
             row["completion_tokens"] += c.completion_tokens
@@ -143,14 +153,18 @@ class Turn:
 
 class Bench:
     STUB_TIME_SCALE = 0.01  # timed() offsets are scaled by this when no pacer is set (the instant profile), so concurrent sends stay ordered but quick
-    MAX_TURN_CALLS = 60  # a normal turn needs at most ~20 LLM calls; beyond this the agents are looping and we cut the turn off
+    MAX_TURN_CALLS = (
+        60  # a normal turn needs at most ~20 LLM calls; beyond this the agents are looping and we cut the turn off
+    )
     _mode = "real"
 
     async def __aenter__(self) -> Bench:
         from server.config import data_dir, get_settings
 
         if not get_settings().gmail_is_mock or str(data_dir()) != os.environ.get("OPENPOKE_DATA_DIR"):
-            raise RuntimeError("Bench must run with configure_env() applied before server imports (refusing to touch real state)")
+            raise RuntimeError(
+                "Bench must run with configure_env() applied before server imports (refusing to touch real state)"
+            )
         from server.agents.interaction_agent import tools as interaction_tools
         from server.app import app
         from server.openrouter_client.metering import METER
@@ -170,7 +184,9 @@ class Bench:
     def __init__(self, *, max_usd: float | None = None, pacer: HumanPacer | None = None) -> None:
         self.max_usd = max_usd
         self.pacer = pacer  # None = the simulated user answers instantly (stub profile, --pace instant)
-        self._last_replies: list[str] | None = None  # None = a fresh conversation: nothing to read yet, so the first message is not paced
+        self._last_replies: list[str] | None = (
+            None  # None = a fresh conversation: nothing to read yet, so the first message is not paced
+        )
         self._scheduled = 0  # timed() steps not yet played: the turn is not over while any remain
 
     async def __aexit__(self, *exc: Any) -> None:
@@ -197,7 +213,10 @@ class Bench:
         from server.agents.execution_agent import batch_manager, runtime
 
         if not hasattr(self, "_orig_exec"):
-            self._orig_exec = (runtime.ExecutionAgentRuntime.execute, batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent)
+            self._orig_exec = (
+                runtime.ExecutionAgentRuntime.execute,
+                batch_manager.ExecutionBatchManager._dispatch_to_interaction_agent,
+            )
         execute, dispatch = self._orig_exec
         self._mode = mode
 
@@ -228,11 +247,17 @@ class Bench:
         from server.config import get_settings
         from server.services.conversation import get_conversation_log
 
-        get_settings().conversation_summary_threshold = max(messages * 4, 1000)  # measure raw growth, not the summariser
+        get_settings().conversation_summary_threshold = max(
+            messages * 4, 1000
+        )  # measure raw growth, not the summariser
         log = get_conversation_log()
         for i in range(messages // 2):
-            log.record_user_message(f"earlier message {i}: anything new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread?")
-            log.record_reply(f"checked: nothing new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread yet, i'll ping you when it moves")
+            log.record_user_message(
+                f"earlier message {i}: anything new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread?"
+            )
+            log.record_reply(
+                f"checked: nothing new on the {['invoice', 'budget', 'trip', 'lunch'][i % 4]} thread yet, i'll ping you when it moves"
+            )
 
     async def reset(self) -> None:
         """Clean slate: conversation, roster, agent logs, triggers and the mailbox."""
@@ -404,7 +429,9 @@ class Bench:
         seen.unlink(missing_ok=True)
         watcher = ImportantEmailWatcher(seen_store=GmailSeenStore(seen, 100))
         await watcher._poll_once()
-        await asyncio.sleep(1.1)  # mock mail timestamps have 1 s resolution: later mail must be newer than the warm-up poll
+        await asyncio.sleep(
+            1.1
+        )  # mock mail timestamps have 1 s resolution: later mail must be newer than the warm-up poll
         return watcher
 
     async def timed(self, steps: list[dict[str, Any]], *, label: str = "", **kwargs: Any) -> Turn:
@@ -427,7 +454,9 @@ class Bench:
                     self.mock.deliver(**step["mail"])
                 if "say" in step:
                     sends.append((time.monotonic() - started, step["say"]))
-                    response = await self.http.post("/api/v1/chat/send", json={"messages": [{"role": "user", "content": step["say"]}]})
+                    response = await self.http.post(
+                        "/api/v1/chat/send", json={"messages": [{"role": "user", "content": step["say"]}]}
+                    )
                     response.raise_for_status()
                 if step.get("poll") and watcher is not None:
                     await watcher._poll_once()

@@ -45,9 +45,7 @@ def prompt_cache_enabled(model: str) -> bool:
     return model.startswith("anthropic/") and flag not in {"0", "off", "false", "no"}
 
 
-def _build_messages(
-    messages: list[dict[str, Any]], system: str | None, cache: bool = False
-) -> list[dict[str, Any]]:
+def _build_messages(messages: list[dict[str, Any]], system: str | None, cache: bool = False) -> list[dict[str, Any]]:
     if not system:
         return messages
     if cache:

@@ -172,9 +172,7 @@ class Inbox:
 
     def _ensure_consumer(self) -> None:
         if self._consumer is None or self._consumer.done():
-            self._consumer = asyncio.get_running_loop().create_task(
-                self._consume(), name="conversation-inbox"
-            )
+            self._consumer = asyncio.get_running_loop().create_task(self._consume(), name="conversation-inbox")
 
     def note_typing(self) -> None:
         """The user is writing: hold the next turn for ``TYPING_SECONDS`` more."""

@@ -22,10 +22,16 @@ def test_connect_consent_status_disconnect(mock_gmail: MockGmail) -> None:
     mock_gmail.auto_connect = False
     settings = get_settings()
 
-    started = _body(gmail_client.initiate_connect(GmailConnectPayload(user_id="web-42", auth_config_id="ac_mock"), settings))
+    started = _body(
+        gmail_client.initiate_connect(GmailConnectPayload(user_id="web-42", auth_config_id="ac_mock"), settings)
+    )
     assert started["ok"] and started["redirect_url"].endswith(f"connection_id={started['connection_request_id']}")
 
-    pending = _body(gmail_client.fetch_status(GmailStatusPayload(user_id="web-42", connection_request_id=started["connection_request_id"])))
+    pending = _body(
+        gmail_client.fetch_status(
+            GmailStatusPayload(user_id="web-42", connection_request_id=started["connection_request_id"])
+        )
+    )
     assert pending["connected"] is False and pending["status"] == "INITIATED"
 
     # Visiting the redirect URL stands in for Google's consent screen.
@@ -33,10 +39,16 @@ def test_connect_consent_status_disconnect(mock_gmail: MockGmail) -> None:
 
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
-    consent = TestClient(app).get("/api/v1/mock-gmail/oauth/consent", params={"connection_id": started["connection_request_id"]})
+    consent = TestClient(app).get(
+        "/api/v1/mock-gmail/oauth/consent", params={"connection_id": started["connection_request_id"]}
+    )
     assert consent.status_code == 200 and mock_gmail.user in consent.text
 
-    connected = _body(gmail_client.fetch_status(GmailStatusPayload(user_id="web-42", connection_request_id=started["connection_request_id"])))
+    connected = _body(
+        gmail_client.fetch_status(
+            GmailStatusPayload(user_id="web-42", connection_request_id=started["connection_request_id"])
+        )
+    )
     assert connected["connected"] is True
     assert connected["email"] == mock_gmail.user
     assert connected["profile"]["emailAddress"] == mock_gmail.user

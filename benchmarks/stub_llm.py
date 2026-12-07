@@ -25,8 +25,45 @@ from typing import Any
 
 STUB_PRICE_IN_PER_M = 2.0  # "as if" anthropic/claude-sonnet-5.5 on OpenRouter ($2 / $10 per M tokens)
 STUB_PRICE_OUT_PER_M = 10.0
-_STOP = {"the", "a", "an", "to", "for", "of", "and", "my", "me", "on", "in", "about", "that", "it", "is", "with", "email", "emails"}
-_TASK_WORDS = ("book", "email", "mail", "inbox", "find", "search", "draft", "reply", "send", "forward", "remind", "summar", "check", "look", "update", "invoice", "thread")
+_STOP = {
+    "the",
+    "a",
+    "an",
+    "to",
+    "for",
+    "of",
+    "and",
+    "my",
+    "me",
+    "on",
+    "in",
+    "about",
+    "that",
+    "it",
+    "is",
+    "with",
+    "email",
+    "emails",
+}
+_TASK_WORDS = (
+    "book",
+    "email",
+    "mail",
+    "inbox",
+    "find",
+    "search",
+    "draft",
+    "reply",
+    "send",
+    "forward",
+    "remind",
+    "summar",
+    "check",
+    "look",
+    "update",
+    "invoice",
+    "thread",
+)
 
 
 def _words(text: str) -> set:
@@ -38,7 +75,11 @@ def _tool_names(request: dict[str, Any]) -> set:
 
 
 def _call(name: str, arguments: dict[str, Any], index: int = 0) -> dict[str, Any]:
-    return {"id": f"stub_{name}_{index}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+    return {
+        "id": f"stub_{name}_{index}",
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(arguments)},
+    }
 
 
 def _tool_messages(request: dict[str, Any]) -> list[dict[str, Any]]:
@@ -90,7 +131,11 @@ def execution_reply(request: dict[str, Any]) -> dict[str, Any]:
         return {"content": f"Done: handled '{instructions[:80]}'.", "tool_calls": []}
     if "draft" in instructions.lower() or "reply" in instructions.lower():
         match = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", instructions)
-        args = {"recipient_email": match.group(0) if match else "alice@acme.test", "subject": "Re: stub", "body": "stub draft"}
+        args = {
+            "recipient_email": match.group(0) if match else "alice@acme.test",
+            "subject": "Re: stub",
+            "body": "stub draft",
+        }
         return {"content": "", "tool_calls": [_call("gmail_create_draft", args)]}
     return {"content": "", "tool_calls": [_call("task_email_search", {"search_query": instructions[:200]})]}
 
@@ -98,7 +143,10 @@ def execution_reply(request: dict[str, Any]) -> dict[str, Any]:
 def search_reply(request: dict[str, Any]) -> dict[str, Any]:
     tool_results = _tool_messages(request)
     if not tool_results:
-        return {"content": "", "tool_calls": [_call("gmail_fetch_emails", {"query": "newer_than:30d", "max_results": 5})]}
+        return {
+            "content": "",
+            "tool_calls": [_call("gmail_fetch_emails", {"query": "newer_than:30d", "max_results": 5})],
+        }
     ids = re.findall(r'"id":\s*"([0-9a-f]+)"', tool_results[-1].get("content", ""))[:3]
     return {"content": "", "tool_calls": [_call("return_search_results", {"message_ids": ids})]}
 
@@ -132,7 +180,9 @@ def respond(request: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": "stub",
         "model": request.get("model", "stub"),
-        "choices": [{"index": 0, "message": message, "finish_reason": "tool_calls" if message.get("tool_calls") else "stop"}],
+        "choices": [
+            {"index": 0, "message": message, "finish_reason": "tool_calls" if message.get("tool_calls") else "stop"}
+        ],
         "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens, "cost": cost},
     }
 

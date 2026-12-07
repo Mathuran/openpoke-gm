@@ -17,8 +17,22 @@ REAL_DATA_DIR = metering._data_dir
 
 # Fields the benchmark's traces.jsonl had before this change; they must all stay.
 BENCH_FIELDS = {
-    "purpose", "model", "started", "ended", "prompt_tokens", "completion_tokens", "cached_tokens",
-    "cost_usd", "cost_source", "prompt_chars", "n_messages", "n_tools", "tool_calls", "reply", "error", "latency",
+    "purpose",
+    "model",
+    "started",
+    "ended",
+    "prompt_tokens",
+    "completion_tokens",
+    "cached_tokens",
+    "cost_usd",
+    "cost_source",
+    "prompt_chars",
+    "n_messages",
+    "n_tools",
+    "tool_calls",
+    "reply",
+    "error",
+    "latency",
 }
 
 RESPONSE = {
@@ -43,7 +57,9 @@ def data(tmp_path, monkeypatch):
 
 
 def call(meter, messages=None, module="server.agents.interaction_agent.runtime", response=RESPONSE):
-    record = meter.begin("anthropic/claude-haiku-5.5", {"messages": messages or [{"role": "user", "content": "hi"}]}, module)
+    record = meter.begin(
+        "anthropic/claude-haiku-5.5", {"messages": messages or [{"role": "user", "content": "hi"}]}, module
+    )
     meter.end(record, response)
     return record
 
@@ -98,11 +114,16 @@ def test_prompt_sidecar_is_capped_per_call(data):
 def test_cap_messages_edge_cases():
     small = [{"role": "user", "content": "hi"}]
     assert cap_messages(small, 1_000) == (small, False)
-    blocks = [{"role": "system", "content": [{"type": "text", "text": "T" * 5_000, "cache_control": {"type": "ephemeral"}}]}]
+    blocks = [
+        {"role": "system", "content": [{"type": "text", "text": "T" * 5_000, "cache_control": {"type": "ephemeral"}}]}
+    ]
     capped, truncated = cap_messages(blocks, 2_000)
     assert truncated and len(json.dumps(capped)) <= 2_000
     # Two messages full of non-content fields: falls back to cut JSON text, still within the cap.
-    odd = [{"role": "user", "content": "a", "extra": '"' * 5_000}, {"role": "user", "content": "b", "extra": "y" * 5_000}]
+    odd = [
+        {"role": "user", "content": "a", "extra": '"' * 5_000},
+        {"role": "user", "content": "b", "extra": "y" * 5_000},
+    ]
     capped, truncated = cap_messages(odd, 1_000)
     assert truncated and isinstance(capped, str) and len(json.dumps(capped)) <= 1_000
 

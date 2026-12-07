@@ -122,9 +122,9 @@ def recall_archived(
         ranked = stage1([*active, *archived], query, now, k=WORKING_SET_K)
     except Exception:  # pragma: no cover - defensive: never block a turn on recall
         return []
-    return [
-        rec for rec, score in ranked if rec.status == "archived" and score >= ARCHIVED_RECALL_MIN_SCORE
-    ][:ARCHIVED_RECALL_MAX]
+    return [rec for rec, score in ranked if rec.status == "archived" and score >= ARCHIVED_RECALL_MIN_SCORE][
+        :ARCHIVED_RECALL_MAX
+    ]
 
 
 def rank_pins(
@@ -175,8 +175,10 @@ def render_working_set(
     chosen: list[AgentRecord] = [by_name[n] for n in pin_order if n in by_name][:max_pins]
     pinned_set = {r.name for r in chosen}  # pins over the limit can still earn a ranked slot
     if ranked is None:
-            ranked = stage1(active, query, now, k=len(active)) if query.strip() else sorted(
-            ((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True
+        ranked = (
+            stage1(active, query, now, k=len(active))
+            if query.strip()
+            else sorted(((r, 0.0) for r in active), key=lambda x: x[0].last_used_at, reverse=True)
         )
     extra = 0
     for rec, _ in ranked:
@@ -198,7 +200,9 @@ def render_working_set(
         card = escape(rec.one_line() or rec.description, quote=False)
         lines.append(f"<agent {' '.join(attrs)}>{card}</agent>" if card else f"<agent {' '.join(attrs)} />")
     if likely_new:
-        lines.append("<likely_new_agent>None of these agents looks like the right one; a new agent is likely needed.</likely_new_agent>")
+        lines.append(
+            "<likely_new_agent>None of these agents looks like the right one; a new agent is likely needed.</likely_new_agent>"
+        )
     hidden = len(active) - len(chosen)
     if hidden > 0:
         lines.append(f"<!-- {hidden} other agents not shown; use find_agents to search them (archived ones too). -->")

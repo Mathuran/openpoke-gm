@@ -18,7 +18,10 @@ def test_available_respects_off(monkeypatch):
 
 def test_parse_choice_probabilities_and_label():
     opts = {"a": "x", "b": "y", "NEW": "z"}
-    assert jev.parse_choice({"choice": "a", "probabilities": {"a": 0.7, "b": 0.2, "zz": 0.1}}, opts) == {"a": 0.7, "b": 0.2}
+    assert jev.parse_choice({"choice": "a", "probabilities": {"a": 0.7, "b": 0.2, "zz": 0.1}}, opts) == {
+        "a": 0.7,
+        "b": 0.2,
+    }
     assert jev.parse_choice({"choice": "b"}, opts) == {"b": 1.0}
     assert jev.parse_choice({"choice": "nope"}, opts) is None
 

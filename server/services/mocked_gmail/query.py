@@ -27,15 +27,43 @@ from .mime import html_to_text
 from .models import CATEGORY_ALIASES, Mailbox, Message, address_of
 
 KNOWN_OPS = {
-    "from", "to", "cc", "bcc", "deliveredto", "subject", "label", "in", "is", "has",
-    "filename", "category", "after", "before", "older", "newer", "older_than",
-    "newer_than", "larger", "smaller", "size", "rfc822msgid", "list",
+    "from",
+    "to",
+    "cc",
+    "bcc",
+    "deliveredto",
+    "subject",
+    "label",
+    "in",
+    "is",
+    "has",
+    "filename",
+    "category",
+    "after",
+    "before",
+    "older",
+    "newer",
+    "older_than",
+    "newer_than",
+    "larger",
+    "smaller",
+    "size",
+    "rfc822msgid",
+    "list",
 }
 
 _LABEL_SCOPE = {
-    "inbox": "INBOX", "sent": "SENT", "draft": "DRAFT", "drafts": "DRAFT", "spam": "SPAM",
-    "trash": "TRASH", "starred": "STARRED", "important": "IMPORTANT", "unread": "UNREAD",
-    "chat": "CHAT", "chats": "CHAT",
+    "inbox": "INBOX",
+    "sent": "SENT",
+    "draft": "DRAFT",
+    "drafts": "DRAFT",
+    "spam": "SPAM",
+    "trash": "TRASH",
+    "starred": "STARRED",
+    "important": "IMPORTANT",
+    "unread": "UNREAD",
+    "chat": "CHAT",
+    "chats": "CHAT",
 }
 
 
@@ -406,8 +434,7 @@ def _match_term(term: Term, message: Message, ctx: EvalContext) -> bool:
     if op == "filename":
         needle = value.lower()
         return any(
-            needle in a.filename.lower() or a.filename.lower().endswith("." + needle)
-            for a in message.attachments
+            needle in a.filename.lower() or a.filename.lower().endswith("." + needle) for a in message.attachments
         )
     if op == "category":
         label_id = CATEGORY_ALIASES.get(value.lower())

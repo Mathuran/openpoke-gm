@@ -100,6 +100,7 @@ _COMPLETION_SCHEMAS: list[dict[str, Any]] = [
     }
 ]
 
+
 def get_completion_schema() -> dict[str, Any]:
     return _COMPLETION_SCHEMAS[0]
 

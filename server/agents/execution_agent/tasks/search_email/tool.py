@@ -45,7 +45,6 @@ ERROR_TOOL_ARGUMENTS_INVALID = "Tool arguments must be an object"
 ERROR_ITERATION_LIMIT = "Email search orchestrator exceeded iteration limit"
 
 
-
 _COMPLETION_TOOL_SCHEMA = get_completion_schema()
 _LOG_STORE = get_execution_agent_logs()
 _EMAIL_CLEANER = EmailTextCleaner(max_url_length=40)
@@ -138,9 +137,7 @@ async def _run_email_search(
     api_key: str,
 ) -> list[dict[str, Any]]:
     """Execute the main email search orchestration loop."""
-    messages: list[dict[str, Any]] = [
-        {"role": "user", "content": _render_user_message(search_query)}
-    ]
+    messages: list[dict[str, Any]] = [{"role": "user", "content": _render_user_message(search_query)}]
     queries: list[str] = []
     emails: dict[str, GmailSearchEmail] = {}
     selected_ids: list[str] | None = None
@@ -189,11 +186,13 @@ async def _run_email_search(
 
         # Add tool responses to conversation
         for call_id, content in tool_responses:
-            messages.append({
-                "role": "tool",
-                "tool_call_id": call_id,
-                "content": content,
-            })
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call_id,
+                    "content": content,
+                }
+            )
 
         # Check if search is complete
         if completed_ids is not None:
@@ -206,10 +205,10 @@ async def _run_email_search(
 
     final_result = _build_response(queries, emails, selected_ids or [])
     unique_queries = list(dict.fromkeys(queries))
-    logger.info(f"[EMAIL_SEARCH] Completed - {len(unique_queries)} queries executed, {len(final_result)} emails selected")
+    logger.info(
+        f"[EMAIL_SEARCH] Completed - {len(unique_queries)} queries executed, {len(final_result)} emails selected"
+    )
     return final_result
-
-
 
 
 # Create user message for the LLM with search context
@@ -384,10 +383,7 @@ def _build_response(
 
     _LOG_STORE.record_action(
         TASK_TOOL_NAME,
-        description=(
-            f"{TASK_TOOL_NAME} completed | queries={len(unique_queries)} "
-            f"| emails={len(selected_emails)}"
-        ),
+        description=(f"{TASK_TOOL_NAME} completed | queries={len(unique_queries)} | emails={len(selected_emails)}"),
     )
 
     return [email.model_dump(exclude_none=True) for email in payload.emails]
@@ -412,7 +408,6 @@ def _parse_arguments(raw_arguments: Any) -> tuple[dict[str, Any], str | None]:
     return {}, ERROR_TOOL_ARGUMENTS_INVALID
 
 
-
 def _handle_completion_tool(arguments: dict[str, Any]) -> tuple[list[str] | None, dict[str, Any]]:
     """Handle completion tool call, parsing message IDs and returning response."""
     raw_ids = arguments.get("message_ids")
@@ -433,9 +428,6 @@ def _safe_json_dumps(payload: Any) -> str:
         return json.dumps(payload, ensure_ascii=False)
     except (TypeError, ValueError):
         return json.dumps({"repr": repr(payload)})
-
-
-
 
 
 def _processed_to_schema(email: ProcessedEmail) -> GmailSearchEmail:

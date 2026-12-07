@@ -30,7 +30,11 @@ def test_seed_cards_goes_through_the_directory_and_drops_ungrounded_aliases():
     assert done.returncode == 0, done.stderr[-2000:]
     out = json.loads(done.stdout.strip().splitlines()[-1])
     card = out["card"]
-    assert out["counts"] == {"cards": 50, "aliases_proposed": 150, "aliases_kept": 100}  # 2 of 3 per card are in the user's words
+    assert out["counts"] == {
+        "cards": 50,
+        "aliases_proposed": 150,
+        "aliases_kept": 100,
+    }  # 2 of 3 per card are in the user's words
     assert out["active"] == 50
     assert out["description"] == card["request"]
     assert out["summary"].startswith(card["response"].split(" Last contact")[0])

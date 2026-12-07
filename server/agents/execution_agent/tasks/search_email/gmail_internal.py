@@ -51,7 +51,7 @@ def gmail_fetch_emails(
     verbose: bool | None = None,
 ) -> dict[str, Any]:
     """Fetch Gmail messages with optional filters and verbosity controls.
-    
+
     This is an internal function for the search_email task and should not
     be exposed as a public tool to execution agents.
     """

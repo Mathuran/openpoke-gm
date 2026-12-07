@@ -163,7 +163,9 @@ def test_recurring_trigger_is_not_a_reason(monkeypatch):
     # the text): one Jev call (or talker turn) per occurrence while the user was idle.
     from types import SimpleNamespace
 
-    every5 = SimpleNamespace(id=1, agent_name="Standup", next_trigger="2026-12-05T10:00:00Z", recurrence_rule="FREQ=MINUTELY;INTERVAL=5")
+    every5 = SimpleNamespace(
+        id=1, agent_name="Standup", next_trigger="2026-12-05T10:00:00Z", recurrence_rule="FREQ=MINUTELY;INTERVAL=5"
+    )
     assert _signals_with_triggers(monkeypatch, [every5]).triggers_due_soon == []
 
 

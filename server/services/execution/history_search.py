@@ -64,7 +64,9 @@ def candidates(proposed: str, request: str) -> list[tuple[str, str, list[str]]]:
     by_history = list(lines)[:HISTORY_CANDIDATES]  # search results come best first
     by_card = [r.name for r, _ in stage1(list(records.values()), request, datetime.now(UTC), k=CARD_CANDIDATES)]
     names = dict.fromkeys(n for n in [proposed, *by_history, *by_card] if n in records)
-    return [(n, records[n].one_line() or n, [" ".join(p.split())[:LINE_CHARS] for p in lines.get(n, [])]) for n in names]
+    return [
+        (n, records[n].one_line() or n, [" ".join(p.split())[:LINE_CHARS] for p in lines.get(n, [])]) for n in names
+    ]
 
 
 async def resolve_helper(proposed: str, request: str) -> str:

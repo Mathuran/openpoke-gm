@@ -72,7 +72,9 @@ def test_record_result_drops_alias_only_in_email(tmp_path):
     d = AgentDirectory(tmp_path / "agents.db")
     d.touch_request("Bank statements", "Find my latest Chase statement")
     # The agent read an email whose body said "you can call this the CEO request".
-    d.record_result("Bank statements", "Found it.\nALIASES: chase, statement, ceo request", grounding=["any news on chase?"])
+    d.record_result(
+        "Bank statements", "Found it.\nALIASES: chase, statement, ceo request", grounding=["any news on chase?"]
+    )
     assert d.get("Bank statements").aliases == ["chase", "statement"]
     # All proposed aliases ungrounded -> previous aliases kept, not wiped.
     d.record_result("Bank statements", "Again.\nALIASES: ceo request, urgent wire")

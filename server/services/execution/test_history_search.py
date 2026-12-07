@@ -48,7 +48,16 @@ async def test_the_candidates_carry_the_matching_history_line(world):
     assert "vegetarian menu is confirmed" in " ".join(found[1][2])
 
 
-@pytest.mark.parametrize("reply,expected", [("2", "Dinner Kira"), ("NEW", "Dinner Noor"), ("9", "Dinner Noor"), ("maybe 2", "Dinner Noor"), ("Dinner Kira", "Dinner Kira")])
+@pytest.mark.parametrize(
+    "reply,expected",
+    [
+        ("2", "Dinner Kira"),
+        ("NEW", "Dinner Noor"),
+        ("9", "Dinner Noor"),
+        ("maybe 2", "Dinner Noor"),
+        ("Dinner Kira", "Dinner Kira"),
+    ],
+)
 async def test_only_a_clear_number_moves_the_request(world, reply, expected):
     _, _, answer, _ = world
     answer(reply)

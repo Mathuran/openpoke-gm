@@ -69,12 +69,12 @@ class EmailTextCleaner:
             "header",
             ".footer",
             ".header",
-            "[class*=\"footer\"]",
-            "[class*=\"header\"]",
-            "[class*=\"tracking\"]",
-            "[class*=\"pixel\"]",
-            "[style*=\"display:none\"]",
-            "[style*=\"display: none\"]",
+            '[class*="footer"]',
+            '[class*="header"]',
+            '[class*="tracking"]',
+            '[class*="pixel"]',
+            '[style*="display:none"]',
+            '[style*="display: none"]',
         ]
 
     # ------------------------------------------------------------------
@@ -161,11 +161,7 @@ class EmailTextCleaner:
             }
 
             query_params = parse_qs(parsed.query, keep_blank_values=False)
-            cleaned_params = {
-                key: value
-                for key, value in query_params.items()
-                if key.lower() not in tracking_params
-            }
+            cleaned_params = {key: value for key, value in query_params.items() if key.lower() not in tracking_params}
 
             new_query = urlencode(cleaned_params, doseq=True)
             new_parsed = parsed._replace(query=new_query)
@@ -264,6 +260,7 @@ class ProcessedEmail:
 # Helpers shared across modules
 # ----------------------------------------------------------------------
 
+
 # Parse Gmail timestamp string into timezone-aware datetime object
 def parse_gmail_timestamp(raw: str | None) -> datetime | None:
     if not raw:
@@ -359,9 +356,7 @@ def parse_gmail_fetch_response(
     emails: list[ProcessedEmail] = []
     next_page: str | None = None
 
-    containers = [raw_result] if isinstance(raw_result, dict) else (
-        raw_result if isinstance(raw_result, list) else []
-    )
+    containers = [raw_result] if isinstance(raw_result, dict) else (raw_result if isinstance(raw_result, list) else [])
 
     for container in containers:
         if not isinstance(container, dict):

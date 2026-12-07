@@ -38,10 +38,16 @@ class Profile:
     typing_jitter: float = 0.2  # each message is typed 80 % to 120 % of the average speed's time
 
 
-PROFILES: dict[str, Profile] = {"phone": Profile("phone", typing_wpm=36.0), "desktop": Profile("desktop", typing_wpm=52.0)}
+PROFILES: dict[str, Profile] = {
+    "phone": Profile("phone", typing_wpm=36.0),
+    "desktop": Profile("desktop", typing_wpm=52.0),
+}
 
 # Messages that make a person stop and decide: approving an action, pushing back, correcting, a question.
-_CONSIDERED = re.compile(r"\b(send it|looks good|approve|are you sure|no wait|actually|wrong|you're wrong|agree|confirm|just say|instead|make it)\b|\?\s*$", re.I)
+_CONSIDERED = re.compile(
+    r"\b(send it|looks good|approve|are you sure|no wait|actually|wrong|you're wrong|agree|confirm|just say|instead|make it)\b|\?\s*$",
+    re.I,
+)
 
 
 def message_kind(text: str) -> str:
@@ -99,13 +105,19 @@ class HumanPacer:
     def delay_before(self, text: str, last_replies: Sequence[str] = (), kind: str | None = None) -> Delay:
         """The gap before sending `text`, after the assistant's `last_replies`. Draws from the seeded generator."""
 
-        return Delay(read=self.read_seconds(last_replies), think=self.think_seconds(kind or message_kind(text)), type=self.type_seconds(text))
+        return Delay(
+            read=self.read_seconds(last_replies),
+            think=self.think_seconds(kind or message_kind(text)),
+            type=self.type_seconds(text),
+        )
 
     # ---- waiting -----------------------------------------------------------------
     async def wait(self, text: str, last_replies: Sequence[str] = (), kind: str | None = None) -> Delay:
         delay = self.delay_before(text, last_replies, kind)
         slept = delay.total * self.scale
-        self.log.append({"read": delay.read, "think": delay.think, "type": delay.type, "slept": slept, "chars": len(text)})
+        self.log.append(
+            {"read": delay.read, "think": delay.think, "type": delay.type, "slept": slept, "chars": len(text)}
+        )
         if slept > 0:
             await self._sleep(slept)
         return delay
@@ -116,7 +128,13 @@ class HumanPacer:
         simulated = sum(r["read"] + r["think"] + r["type"] for r in self.log)
         typing = sum(r["type"] - self.profile.startup for r in self.log)
         chars = sum(r["chars"] for r in self.log)
-        return {"profile": self.profile.name, "seed": self.seed, "scale": self.scale, "messages_paced": len(self.log),
-                "simulated_seconds": round(simulated, 1), "slept_seconds": round(sum(r["slept"] for r in self.log), 1),
-                "min_gap_seconds": round(min((r["read"] + r["think"] + r["type"] for r in self.log), default=0.0), 2),
-                "typing_wpm": round(chars / 5.0 / (typing / 60.0), 1) if typing > 0 else 0.0}
+        return {
+            "profile": self.profile.name,
+            "seed": self.seed,
+            "scale": self.scale,
+            "messages_paced": len(self.log),
+            "simulated_seconds": round(simulated, 1),
+            "slept_seconds": round(sum(r["slept"] for r in self.log), 1),
+            "min_gap_seconds": round(min((r["read"] + r["think"] + r["type"] for r in self.log), default=0.0), 2),
+            "typing_wpm": round(chars / 5.0 / (typing / 60.0), 1) if typing > 0 else 0.0,
+        }

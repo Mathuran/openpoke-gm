@@ -52,8 +52,13 @@ def md_to_html(md: str, shift: int = 1) -> str:
                 rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
                 i += 1
             head, body = rows[0], rows[2:]
-            out.append('<div class="scroll"><table><tr>' + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr>"
-                       + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body) + "</table></div>")
+            out.append(
+                '<div class="scroll"><table><tr>'
+                + "".join(f"<th>{inline(c)}</th>" for c in head)
+                + "</tr>"
+                + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in body)
+                + "</table></div>"
+            )
             continue
         m = re.match(r"(#+) (.*)", line)
         if m:
@@ -69,7 +74,9 @@ def md_to_html(md: str, shift: int = 1) -> str:
     return "\n".join(out)
 
 
-def svg_lines(title: str, xs: list[Any], series: dict[str, list[float]], unit: str = "", w: int = 460, h: int = 190) -> str:
+def svg_lines(
+    title: str, xs: list[Any], series: dict[str, list[float]], unit: str = "", w: int = 460, h: int = 190
+) -> str:
     """Line chart over categorical x values (series name -> y per x)."""
 
     top = max((v for ys in series.values() for v in ys if v is not None), default=1) or 1
@@ -78,30 +85,40 @@ def svg_lines(title: str, xs: list[Any], series: dict[str, list[float]], unit: s
     g = [f'<text x="0" y="12" style="font-weight:600">{html.escape(title)}</text>']
     for frac in (0, 0.5, 1):
         y = py(top * frac)
-        g.append(f'<line class="grid" x1="46" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}"/><text x="40" y="{y + 4:.1f}" text-anchor="end">{top * frac:.3g}{unit}</text>')
+        g.append(
+            f'<line class="grid" x1="46" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}"/><text x="40" y="{y + 4:.1f}" text-anchor="end">{top * frac:.3g}{unit}</text>'
+        )
     g += [f'<text x="{px(k):.1f}" y="{h - 8}" text-anchor="middle">{x}</text>' for k, x in enumerate(xs)]
     for n, (name, ys) in enumerate(series.items()):
         pts = [(px(k), py(v)) for k, v in enumerate(ys) if v is not None]
         color = COLORS[n % 2]
-        g.append(f'<polyline fill="none" stroke="{color}" stroke-width="2" points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}"/>')
+        g.append(
+            f'<polyline fill="none" stroke="{color}" stroke-width="2" points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}"/>'
+        )
         g += [f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{color}"/>' for x, y in pts]
     return f'<svg viewBox="0 0 {w} {h}" width="{w}" role="img" aria-label="{html.escape(title)}">{"".join(g)}</svg>'
 
 
-def svg_bars(title: str, cats: list[str], series: dict[str, list[float]], unit: str = "s", w: int = 460, h: int = 190) -> str:
+def svg_bars(
+    title: str, cats: list[str], series: dict[str, list[float]], unit: str = "s", w: int = 460, h: int = 190
+) -> str:
     top = max((v for ys in series.values() for v in ys if v is not None), default=1) or 1
     band = (w - 62) / max(len(cats), 1)
     bar = band / (len(series) + 1)
     g = [f'<text x="0" y="12" style="font-weight:600">{html.escape(title)}</text>']
     for frac in (0, 0.5, 1):
         y = h - 28 - (h - 50) * frac
-        g.append(f'<line class="grid" x1="46" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}"/><text x="40" y="{y + 4:.1f}" text-anchor="end">{top * frac:.3g}{unit}</text>')
+        g.append(
+            f'<line class="grid" x1="46" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}"/><text x="40" y="{y + 4:.1f}" text-anchor="end">{top * frac:.3g}{unit}</text>'
+        )
     for k, cat in enumerate(cats):
         g.append(f'<text x="{46 + k * band + band / 2:.1f}" y="{h - 8}" text-anchor="middle">{html.escape(cat)}</text>')
         for n, ys in enumerate(series.values()):
             v = ys[k] or 0
             bh = (h - 50) * v / top
-            g.append(f'<rect x="{46 + k * band + bar * (n + 0.5):.1f}" y="{h - 28 - bh:.1f}" width="{bar:.1f}" height="{bh:.1f}" fill="{COLORS[n % 2]}" rx="2"/>')
+            g.append(
+                f'<rect x="{46 + k * band + bar * (n + 0.5):.1f}" y="{h - 28 - bh:.1f}" width="{bar:.1f}" height="{bh:.1f}" fill="{COLORS[n % 2]}" rx="2"/>'
+            )
     return f'<svg viewBox="0 0 {w} {h}" width="{w}" role="img" aria-label="{html.escape(title)}">{"".join(g)}</svg>'
 
 
@@ -113,11 +130,18 @@ def label(results: dict[str, Any]) -> str:
 
 def charts(runs: list[dict[str, Any]]) -> str:
     names = [label(r) for r in runs]
-    legend = '<div class="legend">' + "".join(f'<span><i style="background:{COLORS[i % 2]}"></i>{html.escape(n)}</span>' for i, n in enumerate(names)) + "</div>"
+    legend = (
+        '<div class="legend">'
+        + "".join(
+            f'<span><i style="background:{COLORS[i % 2]}"></i>{html.escape(n)}</span>' for i, n in enumerate(names)
+        )
+        + "</div>"
+    )
     out = []
     ladders = [[r for r in run.get("scale", {}).get("rows", []) if r["kind"] == "roster"] for run in runs]
     sizes = sorted({r["n"] for rows in ladders for r in rows})
     if sizes:
+
         def acc(rows, n):
             g = [r for r in rows if r["n"] == n]
             return 100 * sum(r["outcome"] in ("correct", "correct_plus_extra") for r in g) / len(g) if g else None
@@ -126,17 +150,44 @@ def charts(runs: list[dict[str, Any]]) -> str:
             g = [r["first_prompt_tokens"] for r in rows if r["n"] == n]
             return pct(g, 50) if g else None
 
-        out.append(svg_lines("Routing accuracy vs roster size", sizes, {n: [acc(rows, s) for s in sizes] for n, rows in zip(names, ladders)}, "%"))
-        out.append(svg_lines("Prompt tokens (first call) vs roster size", sizes, {n: [tok(rows, s) for s in sizes] for n, rows in zip(names, ladders)}))
+        out.append(
+            svg_lines(
+                "Routing accuracy vs roster size",
+                sizes,
+                {n: [acc(rows, s) for s in sizes] for n, rows in zip(names, ladders)},
+                "%",
+            )
+        )
+        out.append(
+            svg_lines(
+                "Prompt tokens (first call) vs roster size",
+                sizes,
+                {n: [tok(rows, s) for s in sizes] for n, rows in zip(names, ladders)},
+            )
+        )
     tasks = sorted({r["task"] for run in runs for r in run.get("workload", {}).get("runs", [])})
     if tasks:
+
         def stat(run, task, key, p):
             vals = [r[key] for r in run["workload"]["runs"] if r["task"] == task and r[key] is not None]
             return pct(vals, p) if vals else None
 
-        out.append(svg_bars("Time to first reply, p50", tasks, {n: [stat(r, t, "ttfr", 50) for t in tasks] for n, r in zip(names, runs)}))
-        out.append(svg_bars("Time to done, p50", tasks, {n: [stat(r, t, "ttd", 50) for t in tasks] for n, r in zip(names, runs)}))
-        calls = {n: [mean([x["llm_calls"] for x in r["workload"]["runs"] if x["task"] == t]) for t in tasks] for n, r in zip(names, runs)}
+        out.append(
+            svg_bars(
+                "Time to first reply, p50",
+                tasks,
+                {n: [stat(r, t, "ttfr", 50) for t in tasks] for n, r in zip(names, runs)},
+            )
+        )
+        out.append(
+            svg_bars(
+                "Time to done, p50", tasks, {n: [stat(r, t, "ttd", 50) for t in tasks] for n, r in zip(names, runs)}
+            )
+        )
+        calls = {
+            n: [mean([x["llm_calls"] for x in r["workload"]["runs"] if x["task"] == t]) for t in tasks]
+            for n, r in zip(names, runs)
+        }
         out.append(svg_bars("LLM calls per task", tasks, calls, ""))
     return legend + '<div style="display:flex;flex-wrap:wrap;gap:16px">' + "".join(out) + "</div>"
 
@@ -144,8 +195,19 @@ def charts(runs: list[dict[str, Any]]) -> str:
 def scorecard(runs: list[dict[str, Any]], all_checks: list[dict[str, Any]]) -> str:
     names = [label(r) for r in runs]
     keys = list(dict.fromkeys(k for c in all_checks for k in c))
-    rows = "".join(f"<tr><td>{html.escape(k)}</td>" + "".join(f'<td class="{verdict(c.get(k)).replace("/", chr(92) + "/")}">{verdict(c.get(k))}</td>' for c in all_checks) + "</tr>" for k in keys)
-    return '<div class="scroll"><table><tr><th>check (budget in report.py)</th>' + "".join(f"<th>{html.escape(n)}</th>" for n in names) + f"</tr>{rows}</table></div>"
+    rows = "".join(
+        f"<tr><td>{html.escape(k)}</td>"
+        + "".join(
+            f'<td class="{verdict(c.get(k)).replace("/", chr(92) + "/")}">{verdict(c.get(k))}</td>' for c in all_checks
+        )
+        + "</tr>"
+        for k in keys
+    )
+    return (
+        '<div class="scroll"><table><tr><th>check (budget in report.py)</th>'
+        + "".join(f"<th>{html.escape(n)}</th>" for n in names)
+        + f"</tr>{rows}</table></div>"
+    )
 
 
 def headline_cards(runs: list[dict[str, Any]]) -> str:
@@ -153,32 +215,71 @@ def headline_cards(runs: list[dict[str, Any]]) -> str:
     for run in runs:
         wl = run.get("workload", {}).get("runs", [])
         msgs = sum(r["messages"] for r in wl) or 1
-        cards.append((label(run), [
-            (f"{sum(r['llm_calls'] for r in wl) / msgs:.1f}", "LLM calls per user message (the post says 10-15)"),
-            (f"{pct([r['ttfr'] for r in wl], 50) or 0:.1f}s / {pct([r['ttd'] for r in wl], 50) or 0:.1f}s", "time to first reply / to done, p50"),
-            (f"${sum(r['cost'] for r in wl) / msgs * 50 * 30:.2f}", "per user per month at 50 msgs/day (workload mix)"),
-        ]))
-    return "".join(f'<h3>{html.escape(n)}</h3><div class="cards">' + "".join(f'<div class="card"><b>{v}</b><span>{html.escape(t)}</span></div>' for v, t in cs) + "</div>" for n, cs in cards)
+        cards.append(
+            (
+                label(run),
+                [
+                    (
+                        f"{sum(r['llm_calls'] for r in wl) / msgs:.1f}",
+                        "LLM calls per user message (the post says 10-15)",
+                    ),
+                    (
+                        f"{pct([r['ttfr'] for r in wl], 50) or 0:.1f}s / {pct([r['ttd'] for r in wl], 50) or 0:.1f}s",
+                        "time to first reply / to done, p50",
+                    ),
+                    (
+                        f"${sum(r['cost'] for r in wl) / msgs * 50 * 30:.2f}",
+                        "per user per month at 50 msgs/day (workload mix)",
+                    ),
+                ],
+            )
+        )
+    return "".join(
+        f'<h3>{html.escape(n)}</h3><div class="cards">'
+        + "".join(f'<div class="card"><b>{v}</b><span>{html.escape(t)}</span></div>' for v, t in cs)
+        + "</div>"
+        for n, cs in cards
+    )
 
 
 def build(paths: list[Path], title: str) -> str:
     runs = [json.loads(p.read_text()) for p in paths]
     parsed = [sections(r) for r in runs]
-    body = [f"<h1>{html.escape(title)}</h1>", "<p class='mute'>Baseline of the current OpenPoke, measured against Mocked Gmail. Numbers marked single-sample have one repeat; "
-            "budgets are editable opinions (<code>benchmarks/report.py</code>), not facts.</p>"]
+    body = [
+        f"<h1>{html.escape(title)}</h1>",
+        "<p class='mute'>Baseline of the current OpenPoke, measured against Mocked Gmail. Numbers marked single-sample have one repeat; "
+        "budgets are editable opinions (<code>benchmarks/report.py</code>), not facts.</p>",
+    ]
     body += [md_to_html(head, 1) for head, _, _ in parsed]
     for run in runs:  # a result assembled by `benchmarks.run combine`: say which run each suite came from
         if run["meta"].get("parts"):
-            rows = "".join(f"<li><code>{html.escape(str(x['source']))}</code>: {html.escape(x['suites'])} (repeats {html.escape(str(x['repeat']))}, "
-                           f"OpenPoke <code>{html.escape(str(x.get('openpoke')))}</code>, ${x["spent_usd"]:.2f} spent by that whole run)</li>" for x in run["meta"]["parts"])
-            body.append(f"<p><b>{html.escape(label(run))} was assembled from {len(run['meta']['parts'])} runs</b> (suites not listed were not re-bought; "
-                        f"spend above counts only what is in the report, discarded rows were paid for too):</p><ul>{rows}</ul>")
-    body += ["<h2>Scorecard</h2>", scorecard(runs, [c for _, _, c in parsed]), headline_cards(runs), "<h2>Charts</h2>", charts(runs)]
+            rows = "".join(
+                f"<li><code>{html.escape(str(x['source']))}</code>: {html.escape(x['suites'])} (repeats {html.escape(str(x['repeat']))}, "
+                f"OpenPoke <code>{html.escape(str(x.get('openpoke')))}</code>, ${x['spent_usd']:.2f} spent by that whole run)</li>"
+                for x in run["meta"]["parts"]
+            )
+            body.append(
+                f"<p><b>{html.escape(label(run))} was assembled from {len(run['meta']['parts'])} runs</b> (suites not listed were not re-bought; "
+                f"spend above counts only what is in the report, discarded rows were paid for too):</p><ul>{rows}</ul>"
+            )
+    body += [
+        "<h2>Scorecard</h2>",
+        scorecard(runs, [c for _, _, c in parsed]),
+        headline_cards(runs),
+        "<h2>Charts</h2>",
+        charts(runs),
+    ]
     for run, (_, parts, _) in zip(runs, parsed):
-        body.append(f"<details open><summary>Full results: {html.escape(label(run))}</summary>" + "".join(md_to_html(p, 0) for p in parts) + "</details>")
+        body.append(
+            f"<details open><summary>Full results: {html.escape(label(run))}</summary>"
+            + "".join(md_to_html(p, 0) for p in parts)
+            + "</details>"
+        )
     body.append("<h2>Method and caveats</h2>" + md_to_html(CAVEATS, 0))
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f"<title>{html.escape(title)}</title><style>{CSS}</style></head><body><main>{''.join(body)}</main></body></html>")
+    return (
+        f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{html.escape(title)}</title><style>{CSS}</style></head><body><main>{''.join(body)}</main></body></html>"
+    )
 
 
 CAVEATS = """- Scale and personality run with **canned execution agents** (scale: none at all, no report-back), because those questions are decided by the interaction agent. Workload and injection run the real execution agents.

@@ -24,6 +24,7 @@ class ToolResult:
     user_message: str | None = None
     recorded_reply: bool = False
 
+
 # Tool schemas for OpenRouter
 TOOL_SCHEMAS = [
     {
@@ -36,12 +37,21 @@ TOOL_SCHEMAS = [
                 "properties": {
                     "agent_name": {
                         "type": "string",
-                        "description": "Human-readable agent name describing its purpose (e.g., 'Vercel Job Offer', 'Email to Sharanjeet'). This name will be used to identify and potentially reuse the agent."
+                        "description": "Human-readable agent name describing its purpose (e.g., 'Vercel Job Offer', 'Email to Sharanjeet'). This name will be used to identify and potentially reuse the agent.",
                     },
                     "instructions": {"type": "string", "description": "Instructions for the agent to execute."},
-                    "force_new": {"type": "boolean", "description": "Create a new agent even if a similar one exists. Only after a 'similar agent exists' reply when the task really is different."},
-                    "replaces_running": {"type": "boolean", "description": "Stop this agent's running work and do this instead. Only when the user corrected or narrowed a request that is still running."},
-                    "separate": {"type": "boolean", "description": "Report this result on its own, as soon as it is ready. Use when it is unrelated to the other work you are starting."},
+                    "force_new": {
+                        "type": "boolean",
+                        "description": "Create a new agent even if a similar one exists. Only after a 'similar agent exists' reply when the task really is different.",
+                    },
+                    "replaces_running": {
+                        "type": "boolean",
+                        "description": "Stop this agent's running work and do this instead. Only when the user corrected or narrowed a request that is still running.",
+                    },
+                    "separate": {
+                        "type": "boolean",
+                        "description": "Report this result on its own, as soon as it is ready. Use when it is unrelated to the other work you are starting.",
+                    },
                 },
                 "required": ["agent_name", "instructions"],
                 "additionalProperties": False,
@@ -166,7 +176,9 @@ def stop_agent_work(agent_name: str) -> ToolResult:
     """Stop an agent's running work because the user no longer wants it."""
 
     if _EXECUTION_BATCH_MANAGER.cancel_agent(agent_name) is None:
-        return ToolResult(success=True, payload={"stopped": False, "note": "Nothing was running; whatever it did is already done."})
+        return ToolResult(
+            success=True, payload={"stopped": False, "note": "Nothing was running; whatever it did is already done."}
+        )
     return ToolResult(success=True, payload={"stopped": True})
 
 
@@ -347,7 +359,6 @@ def wait(reason: str) -> ToolResult:
 
     # Record a dedicated wait entry so the UI knows to ignore it
     log.record_wait(reason)
-
 
     return ToolResult(
         success=True,

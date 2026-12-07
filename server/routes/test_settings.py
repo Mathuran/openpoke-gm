@@ -89,7 +89,9 @@ async def test_empty_put_changes_nothing(http):
     ],
 )
 async def test_invalid_put_is_422_and_applies_nothing(http, body):
-    response = await http.put(SETTINGS_URL, json={"gmail_backend": "mock", **body} if "gmail_backend" not in body else body)
+    response = await http.put(
+        SETTINGS_URL, json={"gmail_backend": "mock", **body} if "gmail_backend" not in body else body
+    )
     assert response.status_code == 422
     assert response.json()["ok"] is False
     assert not rs.settings_path().exists()  # a rejected request does not half-apply (the valid backend is not stored)

@@ -11,8 +11,17 @@ NOW = datetime(2026, 12, 3, tzinfo=UTC)
 
 
 def roster(n):
-    recs = [AgentRecord(name=f"Agent {i}", description=f"task {i}", last_used_at=NOW - timedelta(hours=i)) for i in range(n)]
-    recs.append(AgentRecord(name="Email Alice", description="reply to alice@acme.test", aliases=["invoice"], last_used_at=NOW - timedelta(days=9)))
+    recs = [
+        AgentRecord(name=f"Agent {i}", description=f"task {i}", last_used_at=NOW - timedelta(hours=i)) for i in range(n)
+    ]
+    recs.append(
+        AgentRecord(
+            name="Email Alice",
+            description="reply to alice@acme.test",
+            aliases=["invoice"],
+            last_used_at=NOW - timedelta(days=9),
+        )
+    )
     return recs
 
 
@@ -102,7 +111,7 @@ def test_ranked_overrides_order_pins_still_first():
     ranked = [(agent_by(recs, "Agent 29"), 0.9), (agent_by(recs, "Agent 28"), 0.5)]
     out = agent.render_working_set(recs, "alice invoice", NOW, pinned={"Agent 5"}, ranked=ranked, likely="Agent 29")
     lines = [l for l in out.splitlines() if l.startswith("<agent ")]
-    assert ['Agent 5' in lines[0], 'Agent 29' in lines[1], 'Agent 28' in lines[2]] == [True] * 3
+    assert ["Agent 5" in lines[0], "Agent 29" in lines[1], "Agent 28" in lines[2]] == [True] * 3
     assert len(lines) == 3 and 'likely_match="true"' in lines[1]
     assert "28 other agents not shown" in out
 
@@ -118,8 +127,8 @@ def test_prepare_uses_given_active_agents(monkeypatch):
         raise AssertionError("should not render")
 
     monkeypatch.setattr(agent, "_render_active_agents", boom)
-    msg = agent.prepare_message_with_history("", "", active_agents="<agent name=\"X\" />")
-    assert "<active_agents>\n<agent name=\"X\" />\n</active_agents>" in msg[0]["content"]
+    msg = agent.prepare_message_with_history("", "", active_agents='<agent name="X" />')
+    assert '<active_agents>\n<agent name="X" />\n</active_agents>' in msg[0]["content"]
     assert msg[0]["content"].endswith("<new_user_message>\n\n</new_user_message>")
 
 
@@ -174,15 +183,26 @@ def test_agents_with_triggers_is_one_query_for_all_agents(monkeypatch, tmp_path)
         return conn
 
     monkeypatch.setattr(store, "_connect", counting)
-    assert agent._agents_with_triggers() == {"Agent 3", "Agent 7"}  # active only; archived agent is not in the working set
+    assert agent._agents_with_triggers() == {
+        "Agent 3",
+        "Agent 7",
+    }  # active only; archived agent is not in the working set
     assert len(queries) == 1
 
 
 def test_strong_archived_match_is_recalled_and_marked():
     active = [AgentRecord(name=f"Agent {i}", description=f"task {i}", last_used_at=NOW) for i in range(5)]
-    old = AgentRecord(name="Contract Iris Lima", description="handle the contract for Iris in Lima",
-                      entities=["iris@lima.test"], aliases=["contract"], status="archived", last_used_at=NOW - timedelta(days=60))
-    other = AgentRecord(name="Gym Bob", description="gym membership for bob", status="archived", last_used_at=NOW - timedelta(days=60))
+    old = AgentRecord(
+        name="Contract Iris Lima",
+        description="handle the contract for Iris in Lima",
+        entities=["iris@lima.test"],
+        aliases=["contract"],
+        status="archived",
+        last_used_at=NOW - timedelta(days=60),
+    )
+    other = AgentRecord(
+        name="Gym Bob", description="gym membership for bob", status="archived", last_used_at=NOW - timedelta(days=60)
+    )
     recalled = agent.recall_archived([*active, old, other], active, "any news on the contract with Iris in Lima?", NOW)
     assert [r.name for r in recalled] == ["Contract Iris Lima"]
     out = agent.render_working_set([*active, *recalled], "contract Iris Lima", NOW)

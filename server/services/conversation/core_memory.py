@@ -85,9 +85,9 @@ def _seed_identity() -> str:
     start = text.find("\nPersonality\n")
     if start == -1:
         return ""
-    body = text[start + len("\nPersonality\n"):]
+    body = text[start + len("\nPersonality\n") :]
     end = body.find("\nPronoun Preferences")
-    body = body[:end if end != -1 else None].strip()
+    body = body[: end if end != -1 else None].strip()
     lines = ["- " + line.strip() for line in body.splitlines() if line.strip()]
     lines.append("- I say plainly when the user is wrong and don't fold on pushback without new evidence.")
     seed = "\n".join(lines)

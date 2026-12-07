@@ -20,7 +20,9 @@ def inbox(mock_gmail: MockGmail) -> dict:
         labels=["IMPORTANT", "Finance"],
         at="-3d",
     ).id
-    ids["lunch"] = mock.deliver(frm="Bob <bob@example.test>", subject="Lunch Thursday?", text="Ramen at noon?", at="-2h").id
+    ids["lunch"] = mock.deliver(
+        frm="Bob <bob@example.test>", subject="Lunch Thursday?", text="Ramen at noon?", at="-2h"
+    ).id
     ids["news"] = mock.deliver(
         frm="news@weeklybyte.test",
         subject="Weekly Byte",

@@ -98,7 +98,7 @@ def _shrink_text(text: str, limit: int) -> str:
     keep = max(0, limit - 40)
     head = keep * 2 // 3
     tail = keep - head
-    return f"{text[:head]}\n…[{len(text) - keep} chars cut]…\n{text[len(text) - tail:] if tail else ''}"
+    return f"{text[:head]}\n…[{len(text) - keep} chars cut]…\n{text[len(text) - tail :] if tail else ''}"
 
 
 def _shrink_message(message: Any, limit: int) -> Any:
@@ -253,7 +253,7 @@ class Meter:
 
     def since(self, mark: int) -> list[CallRecord]:
         with self._lock:
-            return list(self.calls[max(0, mark - self._dropped):])
+            return list(self.calls[max(0, mark - self._dropped) :])
 
     # ---- trace files (never raise) --------------------------------------
     def _append_line(self, path: Path, line: str, rotate_bytes: int | None) -> None:

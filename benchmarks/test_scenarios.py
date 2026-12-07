@@ -16,7 +16,13 @@ def test_routing_set_shape_and_labels():
     cards, queries = S.routing_set(200)
     assert len(cards) == 200 and len({c["name"] for c in cards}) == 200
     assert len(queries) == S.ROUTING_QUERIES
-    assert Counter(q["qkind"] for q in queries) == {"exact": 30, "paraphrase": 30, "paraphrase_blind": 30, "new": 10, "new_near": 10}
+    assert Counter(q["qkind"] for q in queries) == {
+        "exact": 30,
+        "paraphrase": 30,
+        "paraphrase_blind": 30,
+        "new": 10,
+        "new_near": 10,
+    }
     names = {c["name"] for c in cards}
     assert all(q["expected"] in names for q in queries if not q["qkind"].startswith("new"))
     assert all(q["expected"] is None for q in queries if q["qkind"].startswith("new"))

@@ -26,7 +26,9 @@ def _resolve_interaction_runtime() -> InteractionAgentRuntime:
     return InteractionAgentRuntime()
 
 
-DEFAULT_POLL_INTERVAL_SECONDS = 60.0  # the runtime-settings default (watcher_poll_seconds), kept for callers that import it
+DEFAULT_POLL_INTERVAL_SECONDS = (
+    60.0  # the runtime-settings default (watcher_poll_seconds), kept for callers that import it
+)
 DEFAULT_LOOKBACK_MINUTES = 10
 DEFAULT_MAX_RESULTS = 50
 DEFAULT_SEEN_LIMIT = 300

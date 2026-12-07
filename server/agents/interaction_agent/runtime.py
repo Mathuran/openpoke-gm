@@ -65,9 +65,7 @@ def render_event_blocks(events: list["InboundEvent"]) -> str:
             blocks.append(f"<new_user_message>\n{body}\n</new_user_message>")
         else:
             source = _SOURCE_LABELS.get(event.kind, "agent")
-            blocks.append(
-                f'<new_agent_message source="{escape(source, quote=True)}">\n{body}\n</new_agent_message>'
-            )
+            blocks.append(f'<new_agent_message source="{escape(source, quote=True)}">\n{body}\n</new_agent_message>')
     return "\n\n".join(blocks)
 
 
@@ -118,9 +116,7 @@ class InteractionAgentRuntime:
         self.tool_schemas = get_tool_schemas()
 
         if not self.api_key:
-            raise ValueError(
-                "OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable."
-            )
+            raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")
 
     # Inbox entry point: one turn for a grouped batch of inbound events
     async def handle_events(self, events: list["InboundEvent"]) -> InteractionResult:
@@ -137,9 +133,7 @@ class InteractionAgentRuntime:
             system_prompt = build_system_prompt()
             grouped = render_event_blocks(events)
             try:
-                working_set = await render_jev_working_set(
-                    "\n".join(e.text for e in events)
-                )
+                working_set = await render_jev_working_set("\n".join(e.text for e in events))
             except Exception as exc:  # never block a turn on ranking
                 logger.warning("jev working set failed", extra={"error": str(exc)})
                 working_set = None
@@ -227,9 +221,7 @@ class InteractionAgentRuntime:
             self.conversation_log.record_user_message(user_message)
 
             system_prompt = build_system_prompt()
-            messages = prepare_message_with_history(
-                user_message, transcript_before, message_type="user"
-            )
+            messages = prepare_message_with_history(user_message, transcript_before, message_type="user")
 
             logger.info("Processing user message through interaction agent")
             summary = await self._run_interaction_loop(system_prompt, messages)
@@ -262,9 +254,7 @@ class InteractionAgentRuntime:
             self.conversation_log.record_agent_message(agent_message)
 
             system_prompt = build_system_prompt()
-            messages = prepare_message_with_history(
-                agent_message, transcript_before, message_type="agent"
-            )
+            messages = prepare_message_with_history(agent_message, transcript_before, message_type="agent")
 
             logger.info("Processing execution agent results")
             summary = await self._run_interaction_loop(system_prompt, messages)
@@ -315,9 +305,7 @@ class InteractionAgentRuntime:
                 if steering:
                     for event in steering:
                         self._record_inbound(event)
-                    messages.append(
-                        {"role": "user", "content": render_event_blocks(steering)}
-                    )
+                    messages.append({"role": "user", "content": render_event_blocks(steering)})
                     summary.chose_silence = False  # a new message may deserve a reply
                     logger.info("Steering running turn", extra={"messages": len(steering)})
             response = await self._make_llm_call(system_prompt, messages)
@@ -460,16 +448,12 @@ class InteractionAgentRuntime:
                 )
                 continue
 
-            parsed.append(
-                _ToolCall(identifier=raw.get("id"), name=name, arguments=arguments)
-            )
+            parsed.append(_ToolCall(identifier=raw.get("id"), name=name, arguments=arguments))
 
         return parsed
 
     # Parse and validate tool arguments from various formats (dict, JSON string, etc.)
-    def _parse_tool_arguments(
-        self, raw_arguments: Any
-    ) -> tuple[dict[str, Any], str | None]:
+    def _parse_tool_arguments(self, raw_arguments: Any) -> tuple[dict[str, Any], str | None]:
         """Convert tool arguments into a dictionary, reporting errors."""
 
         if raw_arguments is None:
@@ -544,11 +528,7 @@ class InteractionAgentRuntime:
         payload: dict[str, Any] = {
             "tool": tool_call.name,
             "status": "success" if result.success else "error",
-            "arguments": {
-                key: value
-                for key, value in tool_call.arguments.items()
-                if key != "__invalid_arguments__"
-            },
+            "arguments": {key: value for key, value in tool_call.arguments.items() if key != "__invalid_arguments__"},
         }
 
         if result.payload is not None:
@@ -577,11 +557,7 @@ class InteractionAgentRuntime:
     ) -> None:
         """Emit structured logs for tool lifecycle events."""
 
-        cleaned_args = {
-            key: value
-            for key, value in tool_call.arguments.items()
-            if key != "__invalid_arguments__"
-        }
+        cleaned_args = {key: value for key, value in tool_call.arguments.items() if key != "__invalid_arguments__"}
 
         log_payload: dict[str, Any] = {
             "tool": tool_call.name,

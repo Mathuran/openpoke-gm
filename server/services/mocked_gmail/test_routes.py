@@ -70,7 +70,9 @@ def test_mark_read_clears_unread(api: TestClient) -> None:
 
 def test_user_reply_threads_and_appears_in_sent(api: TestClient, mock_gmail: MockGmail) -> None:
     incoming = _alice_writes(api)["message"]
-    reply = _ok(api.post(f"{BASE}/messages/{incoming['id']}/reply", json={"from": mock_gmail.user, "body": "Friday works."}))
+    reply = _ok(
+        api.post(f"{BASE}/messages/{incoming['id']}/reply", json={"from": mock_gmail.user, "body": "Friday works."})
+    )
     sent = reply["message"]
     assert sent["thread_id"] == incoming["thread_id"]
     assert sent["subject"] == "Re: Budget review"
@@ -116,7 +118,9 @@ def test_persona_reply_threads(api: TestClient, mock_gmail: MockGmail) -> None:
 
 def test_persona_forward_reaches_user(api: TestClient) -> None:
     incoming = _alice_writes(api)["message"]
-    fwd = _ok(api.post(f"{BASE}/messages/{incoming['id']}/forward", json={"from": "Bob <bob@example.test>", "body": "FYI"}))
+    fwd = _ok(
+        api.post(f"{BASE}/messages/{incoming['id']}/forward", json={"from": "Bob <bob@example.test>", "body": "FYI"})
+    )
     assert fwd["message"]["subject"] == "Fwd: Budget review"
     assert fwd["message"]["from"]["email"] == "bob@example.test"
     assert "FYI" in fwd["message"]["text"]
@@ -124,7 +128,9 @@ def test_persona_forward_reaches_user(api: TestClient) -> None:
 
 def test_user_forward_to_outside_address_goes_on_the_wire(api: TestClient) -> None:
     incoming = _alice_writes(api)["message"]
-    fwd = _ok(api.post(f"{BASE}/messages/{incoming['id']}/forward", json={"to": "dana@elsewhere.test", "body": "See below"}))
+    fwd = _ok(
+        api.post(f"{BASE}/messages/{incoming['id']}/forward", json={"to": "dana@elsewhere.test", "body": "See below"})
+    )
     assert fwd["external"] == ["dana@elsewhere.test"]
     wire = _ok(api.get(f"{BASE}/wire"))
     assert wire["records"][0]["subject"] == "Fwd: Budget review"
@@ -133,7 +139,9 @@ def test_user_forward_to_outside_address_goes_on_the_wire(api: TestClient) -> No
 def test_user_compose_to_persona(api: TestClient, mock_gmail: MockGmail) -> None:
     mock_gmail.persona(ALICE)
     sent = _ok(
-        api.post(f"{BASE}/compose", json={"from": mock_gmail.user, "to": [ALICE], "subject": "Hello", "body": "Hi Alice"})
+        api.post(
+            f"{BASE}/compose", json={"from": mock_gmail.user, "to": [ALICE], "subject": "Hello", "body": "Hi Alice"}
+        )
     )
     assert "SENT" in sent["message"]["labels"]
     assert sent["delivered_to"] == ["alice@acme.test"]
@@ -197,7 +205,12 @@ def test_folder_counts_on_demo_seed(api: TestClient) -> None:
     detail = _ok(api.get(f"{BASE}/threads/{invoice['id']}"))
     first = detail["messages"][0]
     assert first["attachments"] == [
-        {"attachment_id": first["attachments"][0]["attachment_id"], "filename": "invoice-4471.pdf", "mimetype": "application/pdf", "size": 22}
+        {
+            "attachment_id": first["attachments"][0]["attachment_id"],
+            "filename": "invoice-4471.pdf",
+            "mimetype": "application/pdf",
+            "size": 22,
+        }
     ]
     assert first["html"].startswith("<p>Hi,</p>")
     assert first["rfc822_id"].startswith("<CAMOCK")

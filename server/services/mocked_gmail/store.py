@@ -140,7 +140,9 @@ class MailStore:
         try:
             self.state = StoreState.model_validate(json.loads(raw))
         except Exception as exc:  # pragma: no cover - defensive
-            logger.warning("Mock Gmail state unreadable; starting empty", extra={"path": str(self.path), "error": str(exc)})
+            logger.warning(
+                "Mock Gmail state unreadable; starting empty", extra={"path": str(self.path), "error": str(exc)}
+            )
             self.state = StoreState()
 
     def reset(self) -> None:
@@ -252,7 +254,9 @@ class MailStore:
         box.messages[message.id] = message
         return message
 
-    def _build(self, mail: OutgoingMail, *, at: datetime, rfc822_id: str, labels: Sequence[str], keep_bcc: bool) -> Message:
+    def _build(
+        self, mail: OutgoingMail, *, at: datetime, rfc822_id: str, labels: Sequence[str], keep_bcc: bool
+    ) -> Message:
         message_id = self.new_message_id(at)
         return Message(
             id=message_id,
@@ -365,7 +369,9 @@ class MailStore:
                 self.state.wire.append(wire)
             return SendResult(sent=sent, delivered=delivered, wire=wire)
 
-    def modify_labels(self, box: Mailbox, message_id: str, add: Sequence[str] = (), remove: Sequence[str] = ()) -> Message:
+    def modify_labels(
+        self, box: Mailbox, message_id: str, add: Sequence[str] = (), remove: Sequence[str] = ()
+    ) -> Message:
         with self.mutate():
             message = box.messages.get(message_id)
             if message is None:

@@ -46,9 +46,7 @@ def runtime(monkeypatch):
             {"role": "user", "content": f"<history/>\n\n{current_turn}"}
         ],
     )
-    monkeypatch.setattr(
-        rt, "handle_tool_call", lambda name, args: rt.ToolResult(success=True, payload="ok")
-    )
+    monkeypatch.setattr(rt, "handle_tool_call", lambda name, args: rt.ToolResult(success=True, payload="ok"))
     return r
 
 
@@ -119,13 +117,19 @@ NOW = datetime(2026, 12, 4, tzinfo=UTC)
 
 
 def _rec(name, desc):
-    return AgentRecord(name=name, description=desc, created_at=NOW - timedelta(days=1), last_used_at=NOW - timedelta(days=1))
+    return AgentRecord(
+        name=name, description=desc, created_at=NOW - timedelta(days=1), last_used_at=NOW - timedelta(days=1)
+    )
 
 
 @pytest.fixture
 def hooks(monkeypatch):
     """Stand-in for agent.py's working set, so only the ranking path is under test."""
-    recs = [_rec("Email Alice", "email alice about the invoice"), _rec("Flights", "book flights to paris"), _rec("Rent", "pay rent reminder")]
+    recs = [
+        _rec("Email Alice", "email alice about the invoice"),
+        _rec("Flights", "book flights to paris"),
+        _rec("Rent", "pay rent reminder"),
+    ]
     seen = {}
 
     def working_set_inputs(latest_text):
@@ -300,9 +304,7 @@ async def test_second_failure_tells_the_user(runtime, monkeypatch):
 
 async def test_correction_a_tool_acted_on_is_not_replayed(runtime, monkeypatch):
     # tool, then the correction arrives, then another tool acts on it, then the model fails
-    out = await _fail_turn(
-        runtime, monkeypatch, [_user("email Sam")], tool_replies=2, steering=[[_user("it's Sarah")]]
-    )
+    out = await _fail_turn(runtime, monkeypatch, [_user("email Sam")], tool_replies=2, steering=[[_user("it's Sarah")]])
     assert out == ([], True)
 
 
@@ -325,9 +327,38 @@ async def test_same_user_message_twice_in_a_turn_is_sent_once(runtime, monkeypat
     msg = '{"message": "got it, dropped the 10am rule."}'
     replies = iter(
         [
-            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("update_memory"), _tool_call("send_message_to_user", msg)]}}]},
-            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("send_message_to_user", '{"message": "Got it,  dropped the 10am rule."}')]}}]},
-            {"choices": [{"message": {"content": "", "tool_calls": [_tool_call("send_message_to_user", '{"message": "and one more thing"}')]}}]},
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "tool_calls": [_tool_call("update_memory"), _tool_call("send_message_to_user", msg)],
+                        }
+                    }
+                ]
+            },
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "tool_calls": [
+                                _tool_call("send_message_to_user", '{"message": "Got it,  dropped the 10am rule."}')
+                            ],
+                        }
+                    }
+                ]
+            },
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "tool_calls": [_tool_call("send_message_to_user", '{"message": "and one more thing"}')],
+                        }
+                    }
+                ]
+            },
             {"choices": [{"message": {"content": "done"}}]},
         ]
     )

@@ -366,7 +366,7 @@ def reply_to_thread(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     thread_id = args["thread_id"]
     for prefix in ("msg-f:", "thread-f:"):
         if thread_id.startswith(prefix):
-            thread_id = thread_id[len(prefix):]
+            thread_id = thread_id[len(prefix) :]
     parent = _latest_delivered(box, thread_id)
     if parent is None:
         raise ToolError(f"Thread not found: {thread_id}")
@@ -432,7 +432,9 @@ def _person(contact: Contact, person_fields: str | None = None) -> dict[str, Any
             }
         ],
         "emailAddresses": [{"value": email} for email in contact.emails],
-        "metadata": {"sources": [{"type": "OTHER_CONTACT" if contact.resource_name.startswith("otherContacts/") else "CONTACT"}]},
+        "metadata": {
+            "sources": [{"type": "OTHER_CONTACT" if contact.resource_name.startswith("otherContacts/") else "CONTACT"}]
+        },
     }
     if contact.phones:
         person["phoneNumbers"] = [{"value": phone} for phone in contact.phones]
@@ -500,7 +502,11 @@ def get_people(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         contact = next((c for c in box.contacts.values() if c.resource_name == resource), None)
         if contact is None:
             raise ToolError(NOT_FOUND)
-    return {"people_data": _person(contact, fields), "other_contacts": {}, "display_url": "https://contacts.google.com/"}
+    return {
+        "people_data": _person(contact, fields),
+        "other_contacts": {},
+        "display_url": "https://contacts.google.com/",
+    }
 
 
 def search_people(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -539,7 +545,9 @@ HANDLERS: dict[str, Handler] = {
 }
 
 
-def contact_from(address: str, *, phone: str | None = None, organization: str | None = None, resource_id: int | None = None) -> Contact:
+def contact_from(
+    address: str, *, phone: str | None = None, organization: str | None = None, resource_id: int | None = None
+) -> Contact:
     name, addr = parseaddr(address)
     given, _, family = name.partition(" ")
     resource = f"people/c{resource_id if resource_id is not None else zlib.crc32(addr.lower().encode())}"

@@ -144,9 +144,7 @@ def thread_summary(box: Mailbox, thread_id: str, messages: Sequence[Message]) ->
     }
 
 
-def list_threads(
-    mock: MockGmail, box: Mailbox, folder: str, query: str | None = None
-) -> list[dict[str, Any]]:
+def list_threads(mock: MockGmail, box: Mailbox, folder: str, query: str | None = None) -> list[dict[str, Any]]:
     """Threads with at least one message in `folder` (and matching `query`), newest first."""
 
     allowed = None
@@ -227,9 +225,7 @@ def send_as_user(mock: MockGmail, mail: OutgoingMail, *, thread_hint: str | None
     return mock.store.send(mail, thread_hint=thread_hint)
 
 
-def user_compose(
-    mock: MockGmail, *, to: Sequence[str], cc: Sequence[str], subject: str, body: str
-) -> SendResult:
+def user_compose(mock: MockGmail, *, to: Sequence[str], cc: Sequence[str], subject: str, body: str) -> SendResult:
     box = mock.mailbox()
     text, html = with_signature(body, html_for(body, None), box.signature)
     mail = OutgoingMail(sender=box.from_header, to=list(to), cc=list(cc), subject=subject, text=text, html=html)

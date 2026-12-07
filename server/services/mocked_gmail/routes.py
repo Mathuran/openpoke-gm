@@ -54,7 +54,9 @@ async def mock_gmail_consent(connection_id: str) -> HTMLResponse:
     try:
         connection = mock.activate(connection_id)
     except KeyError:
-        page = _PAGE.format(title="Unknown connection", body=f"No pending connection <code>{html.escape(connection_id)}</code>.")
+        page = _PAGE.format(
+            title="Unknown connection", body=f"No pending connection <code>{html.escape(connection_id)}</code>."
+        )
         return HTMLResponse(page, status_code=404)
     body = (
         f"Mock Gmail connected as <code>{html.escape(connection.mailbox_email)}</code>. "
@@ -89,7 +91,9 @@ def _sender(value: str | None) -> str | None:
 
 
 class ComposeRequest(BaseModel):
-    frm: str = Field(alias="from", description="The user's address, or an outside sender such as 'Alice Chen <alice@acme.test>'")
+    frm: str = Field(
+        alias="from", description="The user's address, or an outside sender such as 'Alice Chen <alice@acme.test>'"
+    )
     to: Addresses | None = None
     cc: Addresses | None = None
     subject: str = ""
@@ -138,7 +142,9 @@ class MarkRequest(BaseModel):
     add_labels: list[str] = Field(default_factory=list)
     remove_labels: list[str] = Field(default_factory=list)
     mailbox: str | None = None
-    whole_thread: bool = Field(default=False, description="Apply to every message of the message's thread (Gmail UI style)")
+    whole_thread: bool = Field(
+        default=False, description="Apply to every message of the message's thread (Gmail UI style)"
+    )
 
 
 def _unprocessable(message: str) -> HTTPException:

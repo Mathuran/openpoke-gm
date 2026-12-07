@@ -14,9 +14,18 @@ from server.services.gmail.processing import ProcessedEmail
 
 def _email() -> ProcessedEmail:
     return ProcessedEmail(
-        id="m1", thread_id="t1", query="q", subject="Hello", sender="a@b.test", recipient="me@x.test",
-        timestamp=datetime.now(UTC), label_ids=[], clean_text="body", has_attachments=False,
-        attachment_count=0, attachment_filenames=[],
+        id="m1",
+        thread_id="t1",
+        query="q",
+        subject="Hello",
+        sender="a@b.test",
+        recipient="me@x.test",
+        timestamp=datetime.now(UTC),
+        label_ids=[],
+        clean_text="body",
+        has_attachments=False,
+        attachment_count=0,
+        attachment_filenames=[],
     )
 
 
@@ -28,7 +37,15 @@ def llm(monkeypatch):
     async def fake(**kw):
         state.calls += 1
         state.tools = kw["tools"]
-        return {"choices": [{"message": {"tool_calls": [{"function": {"name": ic._TOOL_NAME, "arguments": json.dumps(state.args)}}]}}]}
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "tool_calls": [{"function": {"name": ic._TOOL_NAME, "arguments": json.dumps(state.args)}}]
+                    }
+                }
+            ]
+        }
 
     monkeypatch.setattr(ic, "request_chat_completion", fake)
     return state

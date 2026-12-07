@@ -39,8 +39,18 @@ from unittest import mock
 LLM_LATENCY = 0.3
 
 
-async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: float, arrivals: str = "gap", seed: int = 0,
-              median: float = 6.0, sigma: float = 0.6, user_at: float = 0.0) -> dict:
+async def run(
+    agents: int,
+    gap: float,
+    shared: bool,
+    legacy: bool,
+    llm_latency: float,
+    arrivals: str = "gap",
+    seed: int = 0,
+    median: float = 6.0,
+    sigma: float = 0.6,
+    user_at: float = 0.0,
+) -> dict:
     os.environ.setdefault("OPENPOKE_DATA_DIR", tempfile.mkdtemp(prefix="burst-"))
     os.environ["OPENPOKE_JEV"] = "off"
     sys.path.insert(0, os.getcwd())
@@ -80,7 +90,11 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
         if messages and messages[-1].get("role") == "tool":
             return {"choices": [{"message": {"content": ""}}]}
         reply_at.append(now())
-        call = {"id": "c1", "type": "function", "function": {"name": "send_message_to_user", "arguments": json.dumps({"message": "all done"})}}
+        call = {
+            "id": "c1",
+            "type": "function",
+            "function": {"name": "send_message_to_user", "arguments": json.dumps({"message": "all done"})},
+        }
         return {"choices": [{"message": {"content": "", "tool_calls": [call]}}]}
 
     user = {"sent": None, "picked_up": None}
@@ -89,7 +103,9 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
         await asyncio.sleep(user_at)
         user["sent"] = time.monotonic()
         await inbox_mod.submit(inbox_mod.InboundEvent(kind="user", text="hey, any news?"))
-        while any(e.kind == "user" for e in inbox_mod.get_inbox().pending()):  # taken by a new turn or by the running turn's steering
+        while any(
+            e.kind == "user" for e in inbox_mod.get_inbox().pending()
+        ):  # taken by a new turn or by the running turn's steering
             await asyncio.sleep(0.01)
         user["picked_up"] = time.monotonic()
 
@@ -109,8 +125,10 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
         runtime = irt.InteractionAgentRuntime()
         tasks.append(asyncio.get_running_loop().create_task(count_turn(runtime.handle_agent_message(payload))))
 
-    patches = [mock.patch.object(bm, "ExecutionAgentRuntime", FakeExec),
-               mock.patch.object(irt.InteractionAgentRuntime, "_make_llm_call", llm)]
+    patches = [
+        mock.patch.object(bm, "ExecutionAgentRuntime", FakeExec),
+        mock.patch.object(irt.InteractionAgentRuntime, "_make_llm_call", llm),
+    ]
     if inbox_mod is None:  # original tree: keep its own dispatch, count the turns it starts
         original = irt.InteractionAgentRuntime.handle_agent_message
 
@@ -121,6 +139,7 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
     elif legacy:
         patches.append(mock.patch.object(bm.ExecutionBatchManager, "_dispatch_to_interaction_agent", legacy_dispatch))
     else:
+
         async def runner(events):
             await count_turn(irt.InteractionAgentRuntime().handle_events(events))
 
@@ -148,7 +167,9 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
             await asyncio.gather(*tasks)
         if user_task is not None:
             await user_task
-        for _ in range(int((llm_latency * 2 * agents + 5) / 0.05)):  # the inbox consumer may still be mid-turn: up to one turn per result
+        for _ in range(
+            int((llm_latency * 2 * agents + 5) / 0.05)
+        ):  # the inbox consumer may still be mid-turn: up to one turn per result
             if state["active"] == 0 and (inbox_mod is None or legacy or not inbox_mod.get_inbox().pending()):
                 break
             await asyncio.sleep(0.05)
@@ -158,13 +179,20 @@ async def run(agents: int, gap: float, shared: bool, legacy: bool, llm_latency: 
 
     return {
         "path": "inbox" if new_path else ("legacy-dispatch-on-new-tree" if legacy and inbox_mod else "original-code"),
-        "agents": agents, "gap": gap, "shared_batch": shared,
-        "talker_turns": state["turns"], "llm_calls": state["llm_calls"], "user_messages": len(reply_at),
+        "agents": agents,
+        "gap": gap,
+        "shared_batch": shared,
+        "talker_turns": state["turns"],
+        "llm_calls": state["llm_calls"],
+        "user_messages": len(reply_at),
         "peak_concurrent_turns": state["peak"],
-        "first_result_s": min(result_at), "last_result_s": max(result_at),
-        "first_reply_s": min(reply_at) if reply_at else None, "last_reply_s": max(reply_at) if reply_at else None,
+        "first_result_s": min(result_at),
+        "last_result_s": max(result_at),
+        "first_reply_s": min(reply_at) if reply_at else None,
+        "last_reply_s": max(reply_at) if reply_at else None,
         "first_turn_start_s": min(turn_start) if turn_start else None,
-        "arrivals": arrivals, "llm_latency": llm_latency,
+        "arrivals": arrivals,
+        "llm_latency": llm_latency,
         "user_wait_s": round(user["picked_up"] - user["sent"], 3) if user["picked_up"] else None,
     }
 
@@ -173,7 +201,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agents", type=int, default=10)
     ap.add_argument("--gap", type=float, default=0.1, help="seconds between consecutive agents finishing")
-    ap.add_argument("--shared-batch", action="store_true", help="one batch manager for all agents (agents spawned by one talker turn)")
+    ap.add_argument(
+        "--shared-batch",
+        action="store_true",
+        help="one batch manager for all agents (agents spawned by one talker turn)",
+    )
     ap.add_argument("--legacy-dispatch", action="store_true")
     ap.add_argument("--llm-latency", type=float, default=LLM_LATENCY)
     ap.add_argument("--arrivals", choices=["gap", "lognormal"], default="gap")
@@ -187,7 +219,20 @@ def main() -> None:
 
     logging.disable(logging.CRITICAL)
     with contextlib.redirect_stdout(sys.stderr):
-        out = asyncio.run(run(a.agents, a.gap, a.shared_batch, a.legacy_dispatch, a.llm_latency, a.arrivals, a.seed, a.median, a.sigma, a.user_at))
+        out = asyncio.run(
+            run(
+                a.agents,
+                a.gap,
+                a.shared_batch,
+                a.legacy_dispatch,
+                a.llm_latency,
+                a.arrivals,
+                a.seed,
+                a.median,
+                a.sigma,
+                a.user_at,
+            )
+        )
     print(json.dumps(out))
 
 

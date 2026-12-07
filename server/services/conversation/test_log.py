@@ -83,7 +83,7 @@ def test_legacy_lines_without_attributes_still_parse(log):
 def test_transcript_rendering_is_byte_identical_with_and_without_attributes(tmp_path, log, monkeypatch):
     with turn_scope():
         log.record_user_message("email <Sam> about Q4")
-        log.record_agent_message("[SUCCESS] Sam-email: sent \"Q4\"", source="agent")
+        log.record_agent_message('[SUCCESS] Sam-email: sent "Q4"', source="agent")
         log.record_reply("Done & dusted")
         log.record_wait("waiting on agent")
     tagged = log.load_transcript()
@@ -92,7 +92,7 @@ def test_transcript_rendering_is_byte_identical_with_and_without_attributes(tmp_
     legacy = ConversationLog(tmp_path / "legacy.log")
     stripped = re.sub(r' (source|turn|at)="[^"]*"', "", log._path.read_text())
     legacy._path.write_text(stripped)
-    assert re.search(r' (source|turn|at)=', legacy._path.read_text()) is None
+    assert re.search(r" (source|turn|at)=", legacy._path.read_text()) is None
     assert legacy.load_transcript() == tagged
-    assert re.search(r' (source|turn|at)=', tagged) is None
+    assert re.search(r" (source|turn|at)=", tagged) is None
     assert tagged.splitlines()[1].startswith('<agent_message timestamp="')

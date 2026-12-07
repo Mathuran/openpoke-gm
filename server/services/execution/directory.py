@@ -47,7 +47,7 @@ def split_aliases(response: str) -> tuple[str, list[str]]:
     last = matches[-1]
     raw = last.group(1)
     aliases = [a.strip().lower() for a in re.split(r"[,;]", raw) if a.strip()]
-    clean = (response[: last.start()] + response[last.end():]).strip()
+    clean = (response[: last.start()] + response[last.end() :]).strip()
     return clean, aliases[:8]
 
 
@@ -110,9 +110,7 @@ class AgentRecord:
     use_count: int = 0
 
     def card_text(self) -> str:
-        return " ".join(
-            [self.name, self.description, self.summary, " ".join(self.entities), " ".join(self.aliases)]
-        )
+        return " ".join([self.name, self.description, self.summary, " ".join(self.entities), " ".join(self.aliases)])
 
     def one_line(self) -> str:
         bits = [self.summary or self.description]

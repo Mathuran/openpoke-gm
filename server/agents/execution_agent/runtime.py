@@ -15,6 +15,7 @@ from .tools import get_tool_registry, get_tool_schemas
 @dataclass
 class ExecutionResult:
     """Result from an execution agent."""
+
     agent_name: str
     success: bool
     response: str
@@ -69,9 +70,7 @@ class ExecutionAgentRuntime:
             final_response: str | None = None
 
             for iteration in range(self.MAX_TOOL_ITERATIONS):
-                logger.info(
-                    f"[{self.agent.name}] Requesting plan (iteration {iteration + 1})"
-                )
+                logger.info(f"[{self.agent.name}] Requesting plan (iteration {iteration + 1})")
                 response = await self._make_llm_call(system_prompt, messages, with_tools=True)
                 assistant_message = response.get("choices", [{}])[0].get("message", {})
 
@@ -104,9 +103,7 @@ class ExecutionAgentRuntime:
                         tool_message = {
                             "role": "tool",
                             "tool_call_id": call_id or "unknown_tool",
-                            "content": self._format_tool_result(
-                                tool_name or "<unknown>", False, failure, tool_args
-                            ),
+                            "content": self._format_tool_result(tool_name or "<unknown>", False, failure, tool_args),
                         }
                         messages.append(tool_message)
                         continue
@@ -119,7 +116,9 @@ class ExecutionAgentRuntime:
 
                     if success:
                         # Gmail reports a refused call in the payload rather than raising.
-                        refused = isinstance(result, dict) and (result.get("successful") is False or result.get("error"))
+                        refused = isinstance(result, dict) and (
+                            result.get("successful") is False or result.get("error")
+                        )
                         if tool_name in CHANGE_TOOLS and not refused:
                             self.changes.append(CHANGE_TOOLS[tool_name])
                         logger.info(f"[{self.agent.name}] Tool {tool_name} completed successfully")
@@ -129,11 +128,7 @@ class ExecutionAgentRuntime:
                         logger.warning(f"[{self.agent.name}] Tool {tool_name} failed: {error_detail}")
                         record_payload = error_detail
 
-                    self.agent.record_tool_execution(
-                        tool_name,
-                        self._safe_json_dump(tool_args),
-                        record_payload
-                    )
+                    self.agent.record_tool_execution(tool_name, self._safe_json_dump(tool_args), record_payload)
 
                     tool_message = {
                         "role": "tool",
@@ -164,24 +159,17 @@ class ExecutionAgentRuntime:
             failure_text = f"Failed to complete task: {error_msg}"
             self.agent.record_response(f"Error: {error_msg}")
 
-            return ExecutionResult(
-                agent_name=self.agent.name,
-                success=False,
-                response=failure_text,
-                error=error_msg
-            )
+            return ExecutionResult(agent_name=self.agent.name, success=False, response=failure_text, error=error_msg)
 
     # Execute OpenRouter API call with system prompt, messages, and optional tool schemas
     async def _make_llm_call(self, system_prompt: str, messages: list[dict], with_tools: bool) -> dict:
         """Make an LLM call."""
         tools_to_send = self.tool_schemas if with_tools else None
-        logger.info(f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}")
+        logger.info(
+            f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}"
+        )
         return await request_chat_completion(
-            model=self.model,
-            messages=messages,
-            system=system_prompt,
-            api_key=self.api_key,
-            tools=tools_to_send
+            model=self.model, messages=messages, system=system_prompt, api_key=self.api_key, tools=tools_to_send
         )
 
     # Parse and validate tool calls from LLM response into structured format
@@ -201,11 +189,13 @@ class ExecutionAgentRuntime:
                     args = {}
 
             if name:
-                tool_calls.append({
-                    "id": tool.get("id"),
-                    "name": name,
-                    "arguments": args,
-                })
+                tool_calls.append(
+                    {
+                        "id": tool.get("id"),
+                        "name": name,
+                        "arguments": args,
+                    }
+                )
 
         return tool_calls
 

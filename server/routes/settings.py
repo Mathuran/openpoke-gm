@@ -23,9 +23,7 @@ class RuntimeSettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     gmail_backend: Literal["composio", "mock"] | None = None
-    watcher_poll_seconds: float | None = Field(
-        default=None, ge=MIN_WATCHER_POLL_SECONDS, le=MAX_WATCHER_POLL_SECONDS
-    )
+    watcher_poll_seconds: float | None = Field(default=None, ge=MIN_WATCHER_POLL_SECONDS, le=MAX_WATCHER_POLL_SECONDS)
 
 
 class RuntimeSettingsResponse(BaseModel):

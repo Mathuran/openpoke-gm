@@ -62,7 +62,7 @@ def truncate_middle(text: str, limit: int = TOOL_OUTPUT_CHARS, head: int = TOOL_
         return text
     tail = max(0, limit - head)
     omitted = len(text) - head - tail
-    return f"{text[:head]}[… {omitted} chars omitted …]{text[len(text) - tail:] if tail else ''}"
+    return f"{text[:head]}[… {omitted} chars omitted …]{text[len(text) - tail :] if tail else ''}"
 
 
 def _render_entry(tag: str, ts: str, payload: str) -> str:
@@ -142,10 +142,7 @@ class ExecutionAgent:
         """Build the system prompt for this agent."""
         agent_purpose = f"Handle tasks related to: {self.name}"
 
-        return SYSTEM_PROMPT_TEMPLATE.format(
-            agent_name=self.name,
-            agent_purpose=agent_purpose
-        ) + ALIASES_INSTRUCTION
+        return SYSTEM_PROMPT_TEMPLATE.format(agent_name=self.name, agent_purpose=agent_purpose) + ALIASES_INSTRUCTION
 
     # Combine base prompt with the agent's card and a window of recent log entries
     def build_system_prompt_with_history(self) -> str:
@@ -157,7 +154,7 @@ class ExecutionAgent:
             # Legacy: keep entries from the Nth-last request onward.
             starts = [i for i, (tag, _, _) in enumerate(entries) if tag == "agent_request"]
             if len(starts) > self.conversation_limit:
-                entries = entries[starts[-self.conversation_limit]:]
+                entries = entries[starts[-self.conversation_limit] :]
 
         shown, hidden = select_history(entries, self.history_tokens)
 
@@ -168,9 +165,7 @@ class ExecutionAgent:
         if shown:
             lines = []
             if hidden:
-                lines.append(
-                    f"({hidden} earlier entries not shown; use search_agent_history to look them up.)"
-                )
+                lines.append(f"({hidden} earlier entries not shown; use search_agent_history to look them up.)")
             lines.extend(shown)
             sections.append("# Execution History\n\n" + "\n".join(lines))
         return "\n\n".join(sections)
@@ -206,9 +201,7 @@ class ExecutionAgent:
         Returns:
             List of messages in OpenRouter format
         """
-        return [
-            {"role": "user", "content": current_instruction}
-        ]
+        return [{"role": "user", "content": current_instruction}]
 
     # Log the agent's final response to the execution log store
     def record_response(self, response: str) -> None:
@@ -223,4 +216,6 @@ class ExecutionAgent:
         # Record the tool response
         # Stored generously so search_agent_history can find details; the prompt
         # shows only head + tail of it (TOOL_OUTPUT_CHARS).
-        self._log_store.record_tool_response(self.name, tool_name, truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000))
+        self._log_store.record_tool_response(
+            self.name, tool_name, truncate_middle(result, TOOL_LOG_CHARS, TOOL_LOG_CHARS - 1000)
+        )

@@ -1,6 +1,5 @@
 """Response utilities."""
 
-
 from fastapi.responses import JSONResponse
 
 

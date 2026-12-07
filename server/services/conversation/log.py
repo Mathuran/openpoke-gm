@@ -37,14 +37,12 @@ def _decode_payload(payload: str) -> str:
     return unescape(payload).replace("\\n", "\n")
 
 
-def _default_formatter(
-    tag: str, timestamp: str, payload: str, attrs: dict[str, str] | None = None
-) -> str:
+def _default_formatter(tag: str, timestamp: str, payload: str, attrs: dict[str, str] | None = None) -> str:
     encoded = _encode_payload(payload)
     # Extra attributes (source, turn) go before the timestamp; readers that only
     # know about ``timestamp`` still parse the line.
     extra = "".join(f' {key}="{escape(str(value), quote=True)}"' for key, value in (attrs or {}).items())
-    return f"<{tag}{extra} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+    return f'<{tag}{extra} timestamp="{timestamp}">{encoded}</{tag}>\n'
 
 
 def _resolve_working_memory_log() -> WorkingMemoryLog:
@@ -134,9 +132,7 @@ class ConversationLog:
             except FileNotFoundError:
                 lines = []
             except Exception as exc:  # pragma: no cover - defensive
-                logger.error(
-                    "conversation log read failed", extra={"error": str(exc), "path": str(self._path)}
-                )
+                logger.error("conversation log read failed", extra={"error": str(exc), "path": str(self._path)})
                 raise
         return lines
 
@@ -159,7 +155,7 @@ class ConversationLog:
         for tag, timestamp, payload in self.iter_entries():
             safe_payload = escape(payload, quote=False)
             if timestamp:
-                parts.append(f"<{tag} timestamp=\"{timestamp}\">{safe_payload}</{tag}>")
+                parts.append(f'<{tag} timestamp="{timestamp}">{safe_payload}</{tag}>')
             else:
                 parts.append(f"<{tag}>{safe_payload}</{tag}>")
         return "\n".join(parts)
@@ -211,15 +207,9 @@ class ConversationLog:
         for tag, timestamp, payload in self.iter_entries():
             normalized_timestamp = timestamp or None
             if tag == "user_message":
-                messages.append(
-                    ChatMessage(role="user", content=payload, timestamp=normalized_timestamp)
-                )
+                messages.append(ChatMessage(role="user", content=payload, timestamp=normalized_timestamp))
             elif tag == "poke_reply":
-                messages.append(
-                    ChatMessage(
-                        role="assistant", content=payload, timestamp=normalized_timestamp
-                    )
-                )
+                messages.append(ChatMessage(role="assistant", content=payload, timestamp=normalized_timestamp))
             elif tag == "wait":
                 # Wait markers are orchestration metadata and must not surface to the user
                 continue
@@ -231,9 +221,7 @@ class ConversationLog:
                 if self._path.exists():
                     self._path.unlink()
             except Exception as exc:  # pragma: no cover - defensive
-                logger.warning(
-                    "conversation log clear failed", extra={"error": str(exc), "path": str(self._path)}
-                )
+                logger.warning("conversation log clear failed", extra={"error": str(exc), "path": str(self._path)})
             finally:
                 self._ensure_directory()
         try:

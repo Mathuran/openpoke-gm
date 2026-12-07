@@ -253,9 +253,18 @@ def _chat_stream(sources: ActivitySources) -> list[_Item]:
         row_id = _line_id("c", index, f"{tag}|{stamp}|{payload[:200]}")
         turn = attrs.get("turn") or None
         detail: dict[str, Any] = {"kind": "chat", "tag": tag, "text": payload, "attributes": attrs}
-        row = Row(id=row_id, ts=ts, sort=ts, source="chat",
-                  actor="poke", verb=tag.upper(), summary=_short(payload), turn=turn,
-                  by_time="at" not in attrs, detail=detail)
+        row = Row(
+            id=row_id,
+            ts=ts,
+            sort=ts,
+            source="chat",
+            actor="poke",
+            verb=tag.upper(),
+            summary=_short(payload),
+            turn=turn,
+            by_time="at" not in attrs,
+            detail=detail,
+        )
         if tag == "user_message":
             row.actor, row.verb = "user", "USER_MESSAGE"
             detail["wake"] = "user"
@@ -305,7 +314,17 @@ _TOOL_SLUGS = {
 }
 # Tools that run other Gmail calls inside them: every such call in their window nests under them.
 _NESTED_SLUGS = {"task_email_search": {"GMAIL_FETCH_EMAILS"}}
-_ARG_KEYS = ("subject", "query", "recipient_email", "to", "thread_id", "message_id", "draft_id", "label_name", "payload")
+_ARG_KEYS = (
+    "subject",
+    "query",
+    "recipient_email",
+    "to",
+    "thread_id",
+    "message_id",
+    "draft_id",
+    "label_name",
+    "payload",
+)
 
 
 def _object_from_args(args_text: str, mock: Any = None) -> str:
@@ -355,12 +374,7 @@ def _thread_subject(mock: Any, thread_id: str) -> str | None:
 
 def _looks_failed(response: str) -> bool:
     head = response[:300].lower()
-    return (
-        head.startswith("error")
-        or '"successful": false' in head
-        or '"error": "' in head
-        or "failed" in head[:60]
-    )
+    return head.startswith("error") or '"successful": false' in head or '"error": "' in head or "failed" in head[:60]
 
 
 def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_Item]:
@@ -383,8 +397,17 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
             run_turn = explicit  # the rest of this run belongs to the dispatching turn
         turn = explicit or run_turn
         detail: dict[str, Any] = {"kind": "agent", "agent": display, "tag": tag, "attributes": attrs}
-        row = Row(id=row_id, ts=ts, sort=ts, source="agent", actor=display,
-                  verb=tag.upper(), turn=turn, by_time="at" not in attrs, detail=detail)
+        row = Row(
+            id=row_id,
+            ts=ts,
+            sort=ts,
+            source="agent",
+            actor=display,
+            verb=tag.upper(),
+            turn=turn,
+            by_time="at" not in attrs,
+            detail=detail,
+        )
         if tag == "agent_request":
             row.verb, row.summary = "REQUEST", _short(payload)
             detail["instructions"] = payload
@@ -470,10 +493,17 @@ def _journal_stream(sources: ActivitySources, slug: str) -> list[_Item]:
                 except ValueError:
                     args = {}
         row = Row(
-            id=row_id, ts=ts, sort=ts, source="gmail", actor="gmail", verb=tool,
+            id=row_id,
+            ts=ts,
+            sort=ts,
+            source="gmail",
+            actor="gmail",
+            verb=tool,
             object=_object_from_dict(args, sources.mock),
             status="error" if match and match.group(2) == "failed" else "ok",
-            summary=_short(payload), turn=attrs.get("turn") or None, by_time="at" not in attrs,
+            summary=_short(payload),
+            turn=attrs.get("turn") or None,
+            by_time="at" not in attrs,
             detail={"kind": "journal", "journal": payload, "arguments": args},
         )
         items.append(_Item(row_id, row))
@@ -497,9 +527,17 @@ def _llm_stream(sources: ActivitySources) -> list[_Item]:
         if record.get("error"):
             summary = f"error: {_short(record['error'], 120)} · {latency:.1f}s"
         row = Row(
-            id=call_id, ts=ts, sort=ts, source="llm", actor=purpose, verb="LLM_CALL",
-            object=str(record.get("model") or ""), status="error" if record.get("error") else "ok",
-            summary=summary, turn=record.get("turn"), by_time="turn" not in record,
+            id=call_id,
+            ts=ts,
+            sort=ts,
+            source="llm",
+            actor=purpose,
+            verb="LLM_CALL",
+            object=str(record.get("model") or ""),
+            status="error" if record.get("error") else "ok",
+            summary=summary,
+            turn=record.get("turn"),
+            by_time="turn" not in record,
             detail={"kind": "llm", "call": record},
             # The importance classifier runs on every watcher poll, outside any turn.
             background=purpose == "classifier" and "turn" in record and not record.get("turn"),
@@ -523,7 +561,12 @@ def _gmail_stream(sources: ActivitySources) -> list[_Item]:
         ts = float(getattr(entry, "wall", 0.0) or 0.0) or entry.at.timestamp()
         error = entry.error
         row = Row(
-            id=entry_id, ts=ts, sort=ts, source="gmail", actor="gmail", verb=entry.slug,
+            id=entry_id,
+            ts=ts,
+            sort=ts,
+            source="gmail",
+            actor="gmail",
+            verb=entry.slug,
             object=_object_from_dict(entry.arguments or {}, mock),
             status="ok" if entry.successful else "error",
             summary=_short(error) if error else _short(json.dumps(entry.arguments, default=str), 160),
@@ -557,8 +600,15 @@ def _wire_stream(sources: ActivitySources) -> list[_Item]:
         row_id = f"w:{record.rfc822_id}"
         ts = record.sent_at.timestamp()
         row = Row(
-            id=row_id, ts=ts, sort=ts, source="gmail", actor=record.sender, verb="SENT_EXTERNAL", by_time=True,
-            object=f'"{_short(record.subject, 80)}"', summary=_short(f"to {', '.join(record.recipients)}"),
+            id=row_id,
+            ts=ts,
+            sort=ts,
+            source="gmail",
+            actor=record.sender,
+            verb="SENT_EXTERNAL",
+            by_time=True,
+            object=f'"{_short(record.subject, 80)}"',
+            summary=_short(f"to {', '.join(record.recipients)}"),
             detail={"kind": "wire", "record": record.model_dump(mode="json")},
         )
         items.append(_Item(row_id, row))
@@ -580,8 +630,16 @@ def _trigger_stream(sources: ActivitySources) -> list[_Item]:
         if trig.last_error:
             summary += f" · error: {trig.last_error}"
         row = Row(
-            id=row_id, ts=ts, sort=ts, source="trigger", actor=trig.agent_name, verb="TRIGGER_SET", by_time=True,
-            object=_short(trig.payload, 80), status="error" if trig.last_error else "ok", summary=_short(summary),
+            id=row_id,
+            ts=ts,
+            sort=ts,
+            source="trigger",
+            actor=trig.agent_name,
+            verb="TRIGGER_SET",
+            by_time=True,
+            object=_short(trig.payload, 80),
+            status="error" if trig.last_error else "ok",
+            summary=_short(summary),
             detail={"kind": "trigger", "trigger": trig.model_dump(mode="json")},
         )
         items.append(_Item(row_id, row))
@@ -633,13 +691,23 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     """
 
     audit = [item.row for item in streams.get("gmail", []) if item.row is not None]
-    journal = [item.row for key, items in streams.items() if key.startswith("journal:")
-               for item in items if item.row is not None]
+    journal = [
+        item.row
+        for key, items in streams.items()
+        if key.startswith("journal:")
+        for item in items
+        if item.row is not None
+    ]
     owners: dict[str, Row] = {row.id: row for row in audit}  # audit id -> the row that shows it
     taken: set[str] = set()
     actions = sorted(
-        (item.row for key, items in streams.items() if key.startswith("agent:") for item in items
-         if item.row is not None and item.row.window is not None),
+        (
+            item.row
+            for key, items in streams.items()
+            if key.startswith("agent:")
+            for item in items
+            if item.row is not None and item.row.window is not None
+        ),
         key=lambda r: r.sort,
     )
     for action in actions:
@@ -814,11 +882,23 @@ def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
     for row in rows:
         if not row.turn:
             continue
-        t = turns.setdefault(row.turn, {
-            "turn": row.turn, "started": None, "ended": None, "duration_s": 0.0, "wake": set(),
-            "llm_calls": 0, "cost_usd": 0.0, "prompt_tokens": 0, "completion_tokens": 0,
-            "errors": 0, "agents": set(), "rows": 0,
-        })
+        t = turns.setdefault(
+            row.turn,
+            {
+                "turn": row.turn,
+                "started": None,
+                "ended": None,
+                "duration_s": 0.0,
+                "wake": set(),
+                "llm_calls": 0,
+                "cost_usd": 0.0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "errors": 0,
+                "agents": set(),
+                "rows": 0,
+            },
+        )
         t["rows"] += 1
         end = row.ts
         if row.source == "llm":
@@ -891,9 +971,7 @@ def build_feed(
         for key, items in streams.items():
             start = _new_since(items, seen.get(key))
             fresh.extend((key, index, items[index]) for index in range(start, len(items)))
-        ordered_fresh = sorted(
-            (f for f in fresh if shown(f[2].row)), key=lambda f: (f[2].row.sort, f[2].row.id)
-        )
+        ordered_fresh = sorted((f for f in fresh if shown(f[2].row)), key=lambda f: (f[2].row.sort, f[2].row.id))
         has_more = len(ordered_fresh) > limit
         page = ordered_fresh[:limit]
         rows = [f[2].row for f in page]
@@ -921,8 +999,9 @@ def build_feed(
             "rows": len(hidden),
             "gmail_calls": sum(r.source == "gmail" for r in hidden),
             "llm_calls": sum(r.source == "llm" for r in hidden),
-            "cost_usd": round(sum(float(r.detail.get("call", {}).get("cost_usd") or 0.0)
-                                  for r in hidden if r.source == "llm"), 6),
+            "cost_usd": round(
+                sum(float(r.detail.get("call", {}).get("cost_usd") or 0.0) for r in hidden if r.source == "llm"), 6
+            ),
         },
     }
 
@@ -962,9 +1041,13 @@ def get_detail(row_id: str, sources: ActivitySources | None = None) -> dict[str,
             detail = dict(row.detail)
             if row.source == "llm":
                 detail["prompt"] = _find_prompt(sources.prompts_path, row.id)
-            rollup = _rollups(
-                r.row for its in streams.values() for r in its if r.row is not None and r.row.turn == row.turn
-            ).get(row.turn) if row.turn else None
+            rollup = (
+                _rollups(
+                    r.row for its in streams.values() for r in its if r.row is not None and r.row.turn == row.turn
+                ).get(row.turn)
+                if row.turn
+                else None
+            )
             return {"row": row.public(), "detail": _jsonable(detail), "turn": rollup}
     return None
 

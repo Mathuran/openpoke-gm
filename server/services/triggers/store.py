@@ -113,13 +113,8 @@ class TriggerStore:
             rows = conn.execute("SELECT DISTINCT agent_name FROM triggers WHERE status = 'active'").fetchall()
         return [row["agent_name"] for row in rows]
 
-    def fetch_due(
-        self, agent_name: str | None, before_iso: str
-    ) -> list[TriggerRecord]:
-        sql = (
-            "SELECT * FROM triggers WHERE status = 'active' AND next_trigger IS NOT NULL"
-            " AND next_trigger <= ?"
-        )
+    def fetch_due(self, agent_name: str | None, before_iso: str) -> list[TriggerRecord]:
+        sql = "SELECT * FROM triggers WHERE status = 'active' AND next_trigger IS NOT NULL AND next_trigger <= ?"
         params: list[Any] = [before_iso]
         if agent_name:
             sql += " AND agent_name = ?"

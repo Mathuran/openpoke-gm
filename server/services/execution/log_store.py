@@ -77,7 +77,7 @@ class ExecutionAgentLogStore:
         turn = current_turn()
         turn_attr = f' turn="{escape(turn, quote=True)}"' if turn else ""
         at_attr = f' at="{time.time():.6f}"'  # sub-second order for the activity feed
-        entry = f"<{tag}{turn_attr}{at_attr} timestamp=\"{timestamp}\">{encoded}</{tag}>\n"
+        entry = f'<{tag}{turn_attr}{at_attr} timestamp="{timestamp}">{encoded}</{tag}>\n'
 
         with self._lock_for(agent_name):
             try:
@@ -171,7 +171,7 @@ class ExecutionAgentLogStore:
         for tag, timestamp, payload in self.iter_entries(agent_name):
             escaped = escape(payload, quote=False)
             if timestamp:
-                parts.append(f"<{tag} timestamp=\"{timestamp}\">{escaped}</{tag}>")
+                parts.append(f'<{tag} timestamp="{timestamp}">{escaped}</{tag}>')
             else:
                 parts.append(f"<{tag}>{escaped}</{tag}>")
         return "\n".join(parts)

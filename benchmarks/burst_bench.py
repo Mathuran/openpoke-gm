@@ -35,10 +35,23 @@ from server.services.conversation.inbox import Inbox
 ROOT = Path(__file__).resolve().parent.parent
 DRIVER = Path(__file__).with_name("burst_driver.py")
 BASELINE_REFS = ("reference/openpoke-baseline-2026-12-04", "origin/reference/openpoke-baseline-2026-12-04")
-GAPS = (0.1, 0.25, 0.4)  # seconds between results: well inside the 0.3 s quiet gap, just inside it, outside it. A synthetic best case: no real agents finish this close together
+GAPS = (
+    0.1,
+    0.25,
+    0.4,
+)  # seconds between results: well inside the 0.3 s quiet gap, just inside it, outside it. A synthetic best case: no real agents finish this close together
 AGENTS = 10
 SEEDS = (0, 1, 2)  # realistic arrivals: each seed draws a different set of agent run times
-REAL = ["--arrivals", "lognormal", "--median", "6", "--sigma", "0.6", "--llm-latency", "2.5"]  # LLM-bound agents: log-normal run time (median 6 s), 2.5 s per model call
+REAL = [
+    "--arrivals",
+    "lognormal",
+    "--median",
+    "6",
+    "--sigma",
+    "0.6",
+    "--llm-latency",
+    "2.5",
+]  # LLM-bound agents: log-normal run time (median 6 s), 2.5 s per model call
 USER_AT = 8  # seconds in: a person's message arrives in the middle of the realistic burst
 
 
@@ -46,7 +59,12 @@ def baseline_ref() -> str | None:
     """The baseline branch's name in this clone, or None."""
 
     for ref in BASELINE_REFS:
-        if subprocess.run(["git", "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], cwd=ROOT, capture_output=True).returncode == 0:
+        if (
+            subprocess.run(
+                ["git", "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], cwd=ROOT, capture_output=True
+            ).returncode
+            == 0
+        ):
             return ref
     return None
 
@@ -68,7 +86,13 @@ async def run_driver(tree: Path, *flags: str) -> dict[str, Any]:
 
     script = tree / DRIVER.name if (tree / DRIVER.name).exists() else DRIVER
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, str(script), *flags, cwd=str(tree), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        sys.executable,
+        str(script),
+        *flags,
+        cwd=str(tree),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
     out, err = await proc.communicate()
     if proc.returncode:
         raise RuntimeError(f"burst driver failed in {tree}: {err.decode()[-1500:]}")
@@ -123,8 +147,12 @@ async def idle_hour(ticks: int = 12) -> dict[str, int]:
         gate2_calls += 1
         return 0.9
 
-    hb = Heartbeat(inbox=Inbox(runner=_noop, settle_seconds=0), interval=0,
-                   signals=lambda _i: Signals(user_quiet=True), gate2=gate2)
+    hb = Heartbeat(
+        inbox=Inbox(runner=_noop, settle_seconds=0),
+        interval=0,
+        signals=lambda _i: Signals(user_quiet=True),
+        gate2=gate2,
+    )
     for _ in range(ticks):
         await hb.tick()
     return {"ticks": ticks, "llm_calls": gate2_calls}
@@ -151,8 +179,12 @@ def added_latency(runs: dict[str, Any], suffix: str) -> dict[str, float]:
 
     old, new = old_of(runs, suffix), runs[f"new {suffix}"]
     return {
-        "first_reply": round(new["first_reply_s"] - new["first_result_s"] - (old["first_reply_s"] - old["first_result_s"]), 2),
-        "last_result_to_last_reply": round((new["last_reply_s"] - new["last_result_s"]) - (old["last_reply_s"] - old["last_result_s"]), 2),
+        "first_reply": round(
+            new["first_reply_s"] - new["first_result_s"] - (old["first_reply_s"] - old["first_result_s"]), 2
+        ),
+        "last_result_to_last_reply": round(
+            (new["last_reply_s"] - new["last_result_s"]) - (old["last_reply_s"] - old["last_result_s"]), 2
+        ),
     }
 
 
@@ -166,14 +198,20 @@ def real_rows(runs: dict[str, Any]) -> list[str]:
             continue
         o, n = old_of(runs, key), runs[f"new {key}"]
         late = round((n["last_reply_s"] - n["last_result_s"]) - (o["last_reply_s"] - o["last_result_s"]), 1)
-        rows.append(f"| seed {seed}: results spread over {n['last_result_s'] - n['first_result_s']:.0f} s | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} (up to {o['peak_concurrent_turns']} talking at once) "
-                    f"| {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} ({n['peak_concurrent_turns']} at a time) | {late:+.1f} s |")
+        rows.append(
+            f"| seed {seed}: results spread over {n['last_result_s'] - n['first_result_s']:.0f} s | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} (up to {o['peak_concurrent_turns']} talking at once) "
+            f"| {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} ({n['peak_concurrent_turns']} at a time) | {late:+.1f} s |"
+        )
     return rows
 
 
 def table(r: dict[str, Any]) -> str:
     runs, agents = r["burst"]["runs"], r["burst"]["agents"]
-    source = "the original code (baseline branch)" if r["burst"]["has_original"] else "a model of the original dispatch (baseline branch not in this clone)"
+    source = (
+        "the original code (baseline branch)"
+        if r["burst"]["has_original"]
+        else "a model of the original dispatch (baseline branch not in this clone)"
+    )
     lines = [
         f"Old = {source}; new = the inbox with its default adaptive settle (0.3 s quiet gap, 1.5 s cap). Execution agents and the model are stubbed; a talker turn is 2 LLM calls (a lower bound).",
         "",
@@ -182,9 +220,13 @@ def table(r: dict[str, Any]) -> str:
     ]
     for gap in GAPS:
         o, n = old_of(runs, f"gap={gap}"), runs[f"new gap={gap}"]
-        lines.append(f"| {gap * 1000:.0f} ms (separate batches) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |")
+        lines.append(
+            f"| {gap * 1000:.0f} ms (separate batches) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |"
+        )
     o, n = old_of(runs, "shared"), runs["new shared"]
-    lines.append(f"| 100 ms, {agents} agents in one batch (same talker turn) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |")
+    lines.append(
+        f"| 100 ms, {agents} agents in one batch (same talker turn) | {o['talker_turns']} / {o['llm_calls']} / {o['user_messages']} | {n['talker_turns']} / {n['llm_calls']} / {n['user_messages']} |"
+    )
     a = added_latency(runs, "gap=0.1")
     lone = added_latency(runs, "lone")
     lines += [
@@ -196,12 +238,25 @@ def table(r: dict[str, Any]) -> str:
         f"| {agents}-agent burst at 100 ms: first result to the first reply | +{a['first_reply']:.2f} |",
         "",
         "",
-        *( [f"Realistic arrivals: {agents} independent results, each agent's run time log-normal (median 6 s, spread 0.6) and 2.5 s per model call, so the results spread over about 15 s. "
-            "The 100 to 400 ms rows above are a synthetic best case.", "",
-            "| Seed | Old: turns / LLM calls / messages | New: turns / LLM calls / messages | Last result to last reply, new minus old |", "|---|---|---|---|", *real_rows(runs)]
-           if any(k.startswith("new real seed") for k in runs) else []),
-        *( [f"| A user message {USER_AT} s into the burst waits | {runs['new real+user seed=0']['user_wait_s'] * 1000:.0f} ms before the talker takes it (new tree only: the old code has no inbox) | | |"]
-           if runs.get("new real+user seed=0", {}).get("user_wait_s") is not None else []),
+        *(
+            [
+                f"Realistic arrivals: {agents} independent results, each agent's run time log-normal (median 6 s, spread 0.6) and 2.5 s per model call, so the results spread over about 15 s. "
+                "The 100 to 400 ms rows above are a synthetic best case.",
+                "",
+                "| Seed | Old: turns / LLM calls / messages | New: turns / LLM calls / messages | Last result to last reply, new minus old |",
+                "|---|---|---|---|",
+                *real_rows(runs),
+            ]
+            if any(k.startswith("new real seed") for k in runs)
+            else []
+        ),
+        *(
+            [
+                f"| A user message {USER_AT} s into the burst waits | {runs['new real+user seed=0']['user_wait_s'] * 1000:.0f} ms before the talker takes it (new tree only: the old code has no inbox) | | |"
+            ]
+            if runs.get("new real+user seed=0", {}).get("user_wait_s") is not None
+            else []
+        ),
         "",
         "| Scenario | Events | Talker turns | LLM calls from heartbeat |",
         "|---|---|---|---|",

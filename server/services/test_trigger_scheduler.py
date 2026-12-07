@@ -16,7 +16,9 @@ def scheduler(tmp_path, monkeypatch):
     d = AgentDirectory(tmp_path / "agents.db")
     d.touch_request("Daily digest", "send me a digest every morning")
     monkeypatch.setattr(results, "get_agent_directory", lambda: d)
-    monkeypatch.setattr(results, "get_execution_agent_logs", lambda: SimpleNamespace(iter_entries=lambda name: iter(())))
+    monkeypatch.setattr(
+        results, "get_execution_agent_logs", lambda: SimpleNamespace(iter_entries=lambda name: iter(()))
+    )
     monkeypatch.setattr(results, "get_conversation_log", lambda: SimpleNamespace(iter_entries=lambda: iter(())))
     s = ts.TriggerScheduler()
     s._service = SimpleNamespace(
@@ -30,7 +32,15 @@ def scheduler(tmp_path, monkeypatch):
 
 
 def _trigger():
-    return SimpleNamespace(id=1, agent_name="Daily digest", payload="do it", recurrence_rule=None, next_trigger=None, timezone="UTC", start_time=None)
+    return SimpleNamespace(
+        id=1,
+        agent_name="Daily digest",
+        payload="do it",
+        recurrence_rule=None,
+        next_trigger=None,
+        timezone="UTC",
+        start_time=None,
+    )
 
 
 def _patch_run(monkeypatch, result):

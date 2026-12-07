@@ -46,8 +46,15 @@ def test_model_of_old_dispatch_matches_the_real_original_code(tmp_path):
 
 
 def _run(turns, calls, first_result, last_result, first_reply, last_reply):
-    return {"talker_turns": turns, "llm_calls": calls, "user_messages": turns, "first_result_s": first_result, "last_result_s": last_result,
-            "first_reply_s": first_reply, "last_reply_s": last_reply}
+    return {
+        "talker_turns": turns,
+        "llm_calls": calls,
+        "user_messages": turns,
+        "first_result_s": first_result,
+        "last_result_s": last_result,
+        "first_reply_s": first_reply,
+        "last_reply_s": last_reply,
+    }
 
 
 def test_table_and_added_latency_from_synthetic_runs():
@@ -61,12 +68,25 @@ def test_table_and_added_latency_from_synthetic_runs():
     assert old_of(runs, "lone") is runs["legacy lone"]
     runs["original lone"] = _run(1, 2, 0.05, 0.05, 0.36, 0.36)
     assert old_of(runs, "lone") is runs["original lone"]  # the real code wins when present
-    text = table({"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}})
+    text = table(
+        {"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}}
+    )
     assert "| 100 ms (separate batches) | 10 / 20 / 10 | 1 / 2 / 1 |" in text
     assert "a model of the original dispatch" in text
 
 
-REAL_FLAGS = ["--agents", "6", "--arrivals", "lognormal", "--median", "2", "--sigma", "0.5", "--llm-latency", "1.0"]  # a shorter realistic burst than the report's
+REAL_FLAGS = [
+    "--agents",
+    "6",
+    "--arrivals",
+    "lognormal",
+    "--median",
+    "2",
+    "--sigma",
+    "0.5",
+    "--llm-latency",
+    "1.0",
+]  # a shorter realistic burst than the report's
 
 
 def test_realistic_arrivals_groups_some_results_and_never_overlaps_turns():
@@ -83,8 +103,12 @@ def test_user_message_in_the_middle_of_a_burst_is_not_held_by_the_settle_window(
 
 
 def test_realistic_rows_appear_in_the_table():
-    runs = {"legacy lone": _run(1, 2, 0.05, 0.05, 0.35, 0.35), "new lone": _run(1, 2, 0.05, 0.05, 0.65, 0.65), "legacy shared": _run(1, 2, 0.05, 0.95, 1.25, 1.25),
-            "new shared": _run(1, 2, 0.05, 0.95, 1.56, 1.56)}
+    runs = {
+        "legacy lone": _run(1, 2, 0.05, 0.05, 0.35, 0.35),
+        "new lone": _run(1, 2, 0.05, 0.05, 0.65, 0.65),
+        "legacy shared": _run(1, 2, 0.05, 0.95, 1.25, 1.25),
+        "new shared": _run(1, 2, 0.05, 0.95, 1.56, 1.56),
+    }
     for gap in burst_bench.GAPS:
         runs[f"legacy gap={gap}"] = _run(10, 20, 0.05, 0.95, 0.35, 1.25)
         runs[f"new gap={gap}"] = _run(1, 2, 0.05, 0.95, 1.56, 1.56)
@@ -92,6 +116,11 @@ def test_realistic_rows_appear_in_the_table():
         runs[f"legacy real seed={seed}"] = {**_run(10, 20, 2.0, 14.0, 4.9, 16.5), "peak_concurrent_turns": 8}
         runs[f"new real seed={seed}"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "peak_concurrent_turns": 1}
     runs["new real+user seed=0"] = {**_run(4, 8, 2.0, 14.0, 5.2, 21.1), "user_wait_s": 1.002}
-    text = table({"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}})
-    assert "Realistic arrivals" in text and "| 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |" in text
+    text = table(
+        {"burst": {"agents": 10, "has_original": False, "runs": runs}, "idle_hour": {"ticks": 12, "llm_calls": 0}}
+    )
+    assert (
+        "Realistic arrivals" in text
+        and "| 10 / 20 / 10 (up to 8 talking at once) | 4 / 8 / 4 (1 at a time) | +4.6 s |" in text
+    )
     assert "1002 ms before the talker takes it" in text

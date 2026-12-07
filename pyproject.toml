@@ -10,7 +10,8 @@
 [tool.ruff]
 target-version = "py312"  # benchmarks/report_html.py uses PEP 701 f-strings, so 3.12 is the real floor
 line-length = 120         # fits ~98% of existing lines; the formatter cannot wrap long strings/comments
-extend-exclude = ["web", "benchmarks/reports"]
+# Markdown is excluded: ruff 0.16 would otherwise reformat Python code blocks inside docs and frozen plans.
+extend-exclude = ["web", "benchmarks/reports", "*.md"]
 
 [tool.ruff.lint]
 select = [

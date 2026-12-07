@@ -74,7 +74,9 @@ def test_switch_persists_and_flips_gmail_is_mock(backends):
 def test_switching_to_mock_runs_prepare(backends, monkeypatch):
     calls = []
     original = client.prepare_gmail_backend
-    monkeypatch.setattr(client, "prepare_gmail_backend", lambda *a, **k: (calls.append(rs.get_gmail_backend()), original(*a, **k)))
+    monkeypatch.setattr(
+        client, "prepare_gmail_backend", lambda *a, **k: (calls.append(rs.get_gmail_backend()), original(*a, **k))
+    )
     client.switch_gmail_backend("mock")
     assert calls == ["mock"]  # runs after the new backend is stored, so it prepares the mock
     assert client._ACTIVE_USER_IDS == {"mock": client.MOCK_DEFAULT_USER_ID}
@@ -87,7 +89,9 @@ def test_mock_connection_survives_a_round_trip_through_real(backends):
     backends.deliver(frm="a@ext.test", subject="kept", text="x")
     client.switch_gmail_backend("composio")
     client.switch_gmail_backend("mock")
-    listed = client.execute_gmail_tool("GMAIL_FETCH_EMAILS", client.get_active_gmail_user_id(), arguments={"query": "kept", "max_results": 5})
+    listed = client.execute_gmail_tool(
+        "GMAIL_FETCH_EMAILS", client.get_active_gmail_user_id(), arguments={"query": "kept", "max_results": 5}
+    )
     assert listed["successful"], listed
     assert "kept" in str(listed["data"])
 

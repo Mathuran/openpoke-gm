@@ -74,9 +74,7 @@ def parse_datetime(timestamp: str, tz: ZoneInfo) -> datetime:
     return dt
 
 
-def coerce_start_datetime(
-    start_time: str | None, tz: ZoneInfo, fallback: datetime
-) -> datetime:
+def coerce_start_datetime(start_time: str | None, tz: ZoneInfo, fallback: datetime) -> datetime:
     """Return the desired start datetime in the agent's timezone."""
 
     if start_time:

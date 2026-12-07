@@ -56,6 +56,7 @@ def get_active_gmail_user_id() -> str | None:
 
 def _gmail_import_client():
     from composio import Composio  # type: ignore
+
     return Composio
 
 
@@ -307,9 +308,7 @@ def fetch_status(payload: GmailStatusPayload) -> JSONResponse:
                     account = None
         if account is None and user_id:
             try:
-                items = client.connected_accounts.list(
-                    user_ids=[user_id], toolkit_slugs=["GMAIL"], statuses=["ACTIVE"]
-                )
+                items = client.connected_accounts.list(user_ids=[user_id], toolkit_slugs=["GMAIL"], statuses=["ACTIVE"])
                 data = _list_items(items)
                 if data:
                     account = data[0]
@@ -323,7 +322,9 @@ def fetch_status(payload: GmailStatusPayload) -> JSONResponse:
 
         account_user_id = None
         if account is not None:
-            status_value = getattr(account, "status", None) or (account.get("status") if isinstance(account, dict) else None)
+            status_value = getattr(account, "status", None) or (
+                account.get("status") if isinstance(account, dict) else None
+            )
             normalized_status = (status_value or "").upper()
             connected = normalized_status in {"CONNECTED", "SUCCESS", "SUCCESSFUL", "ACTIVE", "COMPLETED"}
             email = _extract_email(account)
