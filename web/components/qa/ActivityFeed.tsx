@@ -1,24 +1,12 @@
 'use client';
 
 import clsx from 'clsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  type ActivityDetail,
-  type ActivityPage,
-  type ActivityRow,
-  HttpError,
-  type TurnRollup,
-  clock,
-  getJson,
-  qs,
-  usd,
-} from './api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ActivityDetail, type ActivityRow, type TurnRollup, byTime, clock, getJson, usd } from './api';
+import { useActivity } from './useActivity';
 
 // L0: one line per row, grouped by turn (newest turn first) under a divider that says what woke
 // it and what it cost. L1: click a row to expand it in place. L2: "Show prompt" on an LLM row.
-
-const POLL_MS = 1000;
-const KEEP_ROWS = 3000;
 
 const STREAM_DOT: Record<string, string> = {
   chat: 'bg-sky-500',
@@ -35,75 +23,6 @@ const KIND_CHIP: Record<string, string> = {
   trigger: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   heartbeat: 'bg-gray-50 text-gray-600 ring-gray-200',
 };
-
-const byTime = (a: ActivityRow, b: ActivityRow) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id < b.id ? -1 : 1);
-
-function useActivity(background: boolean, resetKey: number) {
-  const [rows, setRows] = useState<Map<string, ActivityRow>>(new Map());
-  const [turns, setTurns] = useState<Map<string, TurnRollup>>(new Map());
-  const [hidden, setHidden] = useState<ActivityPage['background'] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const cursor = useRef<string | null>(null);
-
-  useEffect(() => {
-    let stopped = false;
-    let timer: number | undefined;
-    cursor.current = null;
-    setRows(new Map());
-    setTurns(new Map());
-
-    const apply = (page: ActivityPage, fresh: boolean) => {
-      setRows((prev) => {
-        const next = fresh ? new Map<string, ActivityRow>() : new Map(prev);
-        for (const r of page.rows) next.set(r.id, r);
-        if (next.size > KEEP_ROWS) {
-          const drop = Array.from(next.values())
-            .sort(byTime)
-            .slice(0, next.size - KEEP_ROWS);
-          for (const r of drop) next.delete(r.id);
-        }
-        return next;
-      });
-      if (page.turns.length || fresh) {
-        setTurns((prev) => {
-          const next = fresh ? new Map<string, TurnRollup>() : new Map(prev);
-          for (const t of page.turns) next.set(t.turn, t);
-          return next;
-        });
-      }
-      setHidden(page.background);
-    };
-
-    const poll = async () => {
-      let again = false;
-      try {
-        const fresh = cursor.current === null;
-        const page = await getJson<ActivityPage>(
-          `activity${qs({ after: cursor.current, limit: 500, background: background ? 1 : undefined })}`,
-        );
-        if (stopped) return;
-        apply(page, fresh);
-        cursor.current = page.cursor;
-        again = page.has_more && !fresh;
-        setError(null);
-      } catch (err: any) {
-        if (stopped) return;
-        // A cleared history invalidates the cursor: start over from the latest rows.
-        if (err instanceof HttpError && err.status === 400) cursor.current = null;
-        setError(err?.message || 'Failed to load activity');
-      }
-      if (!stopped) timer = window.setTimeout(() => void poll(), again ? 0 : POLL_MS);
-    };
-
-    void poll();
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-    };
-  }, [background, resetKey]);
-
-  return { rows, turns, hidden, error };
-}
 
 interface Group {
   key: string;

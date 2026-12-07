@@ -1,98 +1,13 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-
-export interface Settings {
-  timezone: string;
-}
-
-export type GmailBackend = 'composio' | 'mock';
-
-// Server-side settings (GET/PUT /api/settings): live backend and watcher rate, unlike the browser-local Settings above.
-export interface RuntimeSettings {
-  gmail_backend: GmailBackend;
-  watcher_poll_seconds: number;
-  min_watcher_poll_seconds: number;
-}
-
-export type RuntimeSettingsUpdate = Partial<Pick<RuntimeSettings, 'gmail_backend' | 'watcher_poll_seconds'>>;
-
-const FALLBACK_MIN_POLL_SECONDS = 5;
-
-function toRuntimeSettings(payload: any): RuntimeSettings | null {
-  if (!payload || (payload.gmail_backend !== 'composio' && payload.gmail_backend !== 'mock')) return null;
-  const poll = Number(payload.watcher_poll_seconds);
-  const min = Number(payload.min_watcher_poll_seconds);
-  return {
-    gmail_backend: payload.gmail_backend,
-    watcher_poll_seconds: Number.isFinite(poll) ? poll : 60,
-    min_watcher_poll_seconds: Number.isFinite(min) && min > 0 ? min : FALLBACK_MIN_POLL_SECONDS,
-  };
-}
-
-export function useRuntimeSettings() {
-  const [runtime, setRuntime] = useState<RuntimeSettings | null>(null);
-
-  const refresh = useCallback(async (): Promise<RuntimeSettings | null> => {
-    try {
-      const res = await fetch('/api/settings', { cache: 'no-store' });
-      if (!res.ok) return null;
-      const next = toRuntimeSettings(await res.json());
-      if (next) setRuntime(next);
-      return next;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  // Resolves to an error message, or '' when the server accepted the change.
-  const save = useCallback(async (update: RuntimeSettingsUpdate): Promise<string> => {
-    try {
-      const res = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(update),
-      });
-      const data = await res.json().catch(() => ({}));
-      const next = res.ok ? toRuntimeSettings(data) : null;
-      if (!next) {
-        const detail = Array.isArray(data?.detail) ? data.detail[0]?.msg : '';
-        return data?.error && data.error !== 'Invalid request'
-          ? String(data.error)
-          : detail || `Failed (${res.status})`;
-      }
-      setRuntime(next);
-      return '';
-    } catch (e: any) {
-      return e?.message || 'Failed to save settings';
-    }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  return { runtime, refresh, save } as const;
-}
-
-export function useSettings() {
-  const [settings, setSettings] = useState<Settings>({ timezone: '' });
-
-  useEffect(() => {
-    try {
-      const timezone = localStorage.getItem('user_timezone') || '';
-      setSettings({ timezone });
-    } catch {}
-  }, []);
-
-  const persist = useCallback((s: Settings) => {
-    setSettings(s);
-    try {
-      localStorage.setItem('user_timezone', s.timezone);
-    } catch {}
-  }, []);
-
-  return { settings, setSettings: persist } as const;
-}
+import { readStored, removeStored, writeStored } from '@/components/storage';
+import {
+  FALLBACK_MIN_POLL_SECONDS,
+  type GmailBackend,
+  type RuntimeSettings,
+  type RuntimeSettingsUpdate,
+  type Settings,
+} from './types';
 
 function coerceEmailFrom(value: unknown): string | null {
   if (typeof value === 'string' && value.includes('@')) {
@@ -164,7 +79,7 @@ function deriveEmailFromPayload(payload: any): string {
   return '';
 }
 
-export default function SettingsModal({
+export function SettingsModal({
   open,
   onClose,
   settings,
@@ -197,57 +112,36 @@ export default function SettingsModal({
   const [gmailConnId, setGmailConnId] = useState('');
   const [gmailProfile, setGmailProfile] = useState<Record<string, unknown> | null>(null);
 
-  const readStoredUserId = useCallback(() => {
-    if (typeof window === 'undefined') return '';
-    try {
-      return localStorage.getItem('openpoke_user_id') || '';
-    } catch {
-      return '';
-    }
-  }, []);
+  const readStoredUserId = useCallback(() => readStored('user-id') || '', []);
 
   const ensureUserId = useCallback(() => {
-    if (typeof window === 'undefined') {
-      return `web-${Math.random().toString(36).slice(2)}`;
-    }
-    try {
-      const existing = localStorage.getItem('openpoke_user_id');
-      if (existing) return existing;
-      const cryptoObj = (globalThis as { crypto?: Crypto }).crypto;
-      const randomPart =
-        cryptoObj && typeof cryptoObj.randomUUID === 'function'
-          ? cryptoObj.randomUUID().replace(/-/g, '')
-          : Math.random().toString(36).slice(2);
-      const generated = `web-${randomPart}`;
-      localStorage.setItem('openpoke_user_id', generated);
-      return generated;
-    } catch {
-      return `web-${Math.random().toString(36).slice(2)}`;
-    }
+    const existing = readStored('user-id');
+    if (existing) return existing;
+    const cryptoObj = (globalThis as { crypto?: Crypto }).crypto;
+    const randomPart =
+      cryptoObj && typeof cryptoObj.randomUUID === 'function'
+        ? cryptoObj.randomUUID().replace(/-/g, '')
+        : Math.random().toString(36).slice(2);
+    const generated = `web-${randomPart}`;
+    writeStored('user-id', generated);
+    return generated;
   }, []);
 
   const readStoredConnectionRequestId = useCallback(() => {
     if (gmailConnId) return gmailConnId;
-    if (typeof window === 'undefined') return '';
-    try {
-      return localStorage.getItem('gmail_connection_request_id') || '';
-    } catch {
-      return '';
-    }
+    return readStored('gmail-connection-request-id') || '';
   }, [gmailConnId]);
 
   useEffect(() => {
-    try {
-      const savedConnected = localStorage.getItem('gmail_connected') === 'true';
-      const savedConnId = localStorage.getItem('gmail_connection_request_id') || '';
-      const savedEmail = localStorage.getItem('gmail_email') || '';
-      setGmailConnected(savedConnected);
-      setGmailConnId(savedConnId);
-      setGmailEmail(savedEmail);
-      if (savedConnected && savedEmail) {
-        setGmailStatusMessage(`Connected as ${savedEmail}`);
-      }
-    } catch {}
+    const savedConnected = readStored('gmail-connected') === 'true';
+    const savedConnId = readStored('gmail-connection-request-id') || '';
+    const savedEmail = readStored('gmail-email') || '';
+    setGmailConnected(savedConnected);
+    setGmailConnId(savedConnId);
+    setGmailEmail(savedEmail);
+    if (savedConnected && savedEmail) {
+      setGmailStatusMessage(`Connected as ${savedEmail}`);
+    }
   }, []);
 
   const gmailProfileDetails = useMemo(() => {
@@ -289,7 +183,7 @@ export default function SettingsModal({
       if (connId) {
         setGmailConnId(connId);
         try {
-          localStorage.setItem('gmail_connection_request_id', connId);
+          writeStored('gmail-connection-request-id', connId);
         } catch {}
       }
       setGmailConnected(false);
@@ -360,10 +254,10 @@ export default function SettingsModal({
         const message = email ? `Connected as ${email}` : 'Gmail connected.';
         setGmailStatusMessage(sourceNote ? `${message} ${sourceNote}` : message);
         try {
-          localStorage.setItem('gmail_connected', 'true');
-          if (email) localStorage.setItem('gmail_email', email);
+          writeStored('gmail-connected', 'true');
+          if (email) writeStored('gmail-email', email);
           if (typeof data?.user_id === 'string' && data.user_id) {
-            localStorage.setItem('openpoke_user_id', data.user_id);
+            writeStored('user-id', data.user_id);
           }
         } catch {}
       } else {
@@ -373,8 +267,8 @@ export default function SettingsModal({
             : 'Not connected yet.';
         setGmailStatusMessage(statusText);
         try {
-          localStorage.removeItem('gmail_connected');
-          localStorage.removeItem('gmail_email');
+          removeStored('gmail-connected');
+          removeStored('gmail-email');
         } catch {}
       }
     } catch (e: any) {
@@ -417,10 +311,10 @@ export default function SettingsModal({
       setGmailConnId('');
       setGmailStatusMessage('Gmail disconnected.');
       try {
-        localStorage.removeItem('gmail_connected');
-        localStorage.removeItem('gmail_email');
-        localStorage.removeItem('gmail_connection_request_id');
-        localStorage.removeItem('openpoke_user_id');
+        removeStored('gmail-connected');
+        removeStored('gmail-email');
+        removeStored('gmail-connection-request-id');
+        removeStored('user-id');
       } catch {}
     } catch (e: any) {
       setGmailStatusMessage(e?.message || 'Failed to disconnect Gmail');
@@ -465,8 +359,8 @@ export default function SettingsModal({
       setGmailProfile(null);
       setGmailStatusMessage('');
       try {
-        localStorage.removeItem('gmail_connected');
-        localStorage.removeItem('gmail_email');
+        removeStored('gmail-connected');
+        removeStored('gmail-email');
       } catch {}
       void refreshGmailStatus();
     },

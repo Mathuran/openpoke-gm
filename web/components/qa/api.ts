@@ -197,3 +197,5 @@ export const usd = (value: number | null | undefined) =>
   value ? (value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(3)}`) : '$0';
 
 export const personLabel = (p: Person | undefined) => (p ? (p.name && p.name !== p.email ? p.name : p.email) : '');
+
+export const byTime = (a: ActivityRow, b: ActivityRow) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id < b.id ? -1 : 1);

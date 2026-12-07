@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { type QaState, type StatePart, getJson, shortDate } from './api';
 
+const POLL_INTERVAL_MS = 3000;
+
 // L2: what OpenPoke remembers right now. Rarely needed, so it sits behind a button.
 
 export function StateDrawer({ onClose }: { onClose: () => void }) {
@@ -16,7 +18,7 @@ export function StateDrawer({ onClose }: { onClose: () => void }) {
         .then((s) => live && (setState(s), setError(null)))
         .catch((err) => live && setError(err?.message || 'Failed to load state'));
     void load();
-    const id = window.setInterval(() => void load(), 3000);
+    const id = window.setInterval(() => void load(), POLL_INTERVAL_MS);
     return () => {
       live = false;
       window.clearInterval(id);

@@ -18,7 +18,7 @@ import {
 // The mock Gmail mailbox, as the user sees it. One composer covers both sides: leave From as the
 // user to act as the user, or pick (or type) an outside sender to play the other side.
 
-const POLL_MS = 3000;
+const POLL_INTERVAL_MS = 3000;
 const MAIN_FOLDERS = ['INBOX', 'STARRED', 'IMPORTANT', 'SENT', 'DRAFT', 'ALL', 'SPAM', 'TRASH'];
 
 interface MailViewProps {
@@ -47,7 +47,7 @@ export function MailView({ openThread, gmailBackend, onUseMock }: MailViewProps)
   }, [openThread]);
 
   useEffect(() => {
-    const id = window.setInterval(refresh, POLL_MS);
+    const id = window.setInterval(refresh, POLL_INTERVAL_MS);
     return () => window.clearInterval(id);
   }, [refresh]);
 

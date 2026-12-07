@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import SettingsModal, { useRuntimeSettings, useSettings } from '@/components/SettingsModal';
+import { SettingsModal } from '@/components/settings/SettingsModal';
+import { useRuntimeSettings } from '@/components/settings/useRuntimeSettings';
+import { useSettings } from '@/components/settings/useSettings';
+import { readStored, writeStored } from '@/components/storage';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import { ChatInput } from '@/components/chat/ChatInput';
 import { ChatMessages } from '@/components/chat/ChatMessages';
@@ -10,7 +13,8 @@ import { useAutoScroll } from '@/components/chat/useAutoScroll';
 import type { ChatBubble } from '@/components/chat/types';
 import { QaPanel } from '@/components/qa/QaPanel';
 
-const POLL_INTERVAL_MS = 1500;
+const POLL_INTERVAL_MS = 1500; // chat history
+const RESPONSE_POLL_INTERVAL_MS = 1000; // while waiting for the assistant's reply
 const TYPING_PING_MS = 1000;
 
 const formatEscapeCharacters = (text: string): string => {
@@ -42,12 +46,12 @@ export default function Page() {
   const [feedResetKey, setFeedResetKey] = useState(0);
 
   useEffect(() => {
-    if (window.localStorage.getItem('openpoke:qa-panel') === 'closed') setPanelOpen(false);
+    if (readStored('qa-panel') === 'closed') setPanelOpen(false);
   }, []);
 
   const togglePanel = useCallback(() => {
     setPanelOpen((open) => {
-      window.localStorage.setItem('openpoke:qa-panel', open ? 'closed' : 'open');
+      writeStored('qa-panel', open ? 'closed' : 'open');
       return !open;
     });
   }, []);
@@ -189,7 +193,7 @@ export default function Page() {
 
           // Continue polling if we haven't exceeded max attempts
           if (pollAttempts < maxPollAttempts) {
-            setTimeout(() => void pollForAssistantResponse(), 1000); // Poll every second
+            setTimeout(() => void pollForAssistantResponse(), RESPONSE_POLL_INTERVAL_MS);
           } else {
             // Timeout - stop loading and update messages anyway
             setIsWaitingForResponse(false);
@@ -198,7 +202,7 @@ export default function Page() {
         };
 
         // Start polling after a brief delay
-        setTimeout(() => void pollForAssistantResponse(), 1000);
+        setTimeout(() => void pollForAssistantResponse(), RESPONSE_POLL_INTERVAL_MS);
       }
     },
     [loadHistory],

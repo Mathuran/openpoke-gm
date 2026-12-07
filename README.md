@@ -91,11 +91,12 @@ Paid profiles need `--max-usd` (hard cap) and refuse to start if the balance is 
 LLM calls are metered in one place (`server/openrouter_client/metering.py`). The app always records each call to `llm_trace.jsonl` and its request messages (which can contain email text) to `llm_prompts.jsonl` in the data dir, rotated at 20 MB and 50 MB; the benchmark also enables a spend cap. The benchmark always uses a temp data dir, so it never touches `server/data/`.
 
 ## Project Layout
-- `scripts/` – `setup.sh` (one-shot install), `lint.sh` (ruff, mypy, eslint, tsc, prettier), `check.sh` (lint, offline tests and stub benchmark) and `dev.sh` (run both servers)
+- `scripts/` – `setup.sh` (one-shot install), `lint.sh` (ruff, mypy, vocabulary and naming checks, eslint, tsc, prettier), `check.sh` (lint, offline tests and stub benchmark) and `dev.sh` (run both servers)
 - `server/` – FastAPI application and agents
 - `benchmarks/` – benchmark harness, suites and stub LLM
 - `web/` – Next.js app
 - `server/data/` – runtime data (ignored by git)
+- `docs/NAMING.md` – the naming convention and the one-word-per-concept glossary every file follows (checked by `scripts/check_vocab.py` and `scripts/check_naming.py`)
 
 ## License
 MIT — see [LICENSE](LICENSE).
