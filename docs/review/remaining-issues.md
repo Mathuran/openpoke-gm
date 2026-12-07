@@ -9,7 +9,7 @@ How to read the columns:
 - **Effort**: S under an hour, M half a day, L a day or more, including the regression test and the offline check.
 - **Risk** is the chance the change alters behaviour that users or the benchmarks see: low, medium, high. A change to a scorer or detector is at least medium, because it breaks comparability with the frozen baseline in `benchmarks/reports/data/`.
 
-Counts: 161 findings in the unit reports; 33 fixed, 6 partly fixed, 122 open.
+Counts: 161 findings in the unit reports; 35 fixed, 6 partly fixed, 120 open.
 
 ## 1. Decided: left as they are (document only)
 
@@ -78,7 +78,7 @@ You decided to leave the server bind (`0.0.0.0`) and CORS (`*`) as they are and 
 | W1-04 | The Activity feed groups rows by adjacent turn id and uses the turn id as the React key, so interleaved turns leave stale duplicate sections that ... | verified-by-running | key a group by `${turnId ?? 'none'}:${firstRow.id}`, or merge all rows of a turn into one group placed by its latest row (which also fixes the confusing A, B, A display). Export `groupByTurn` so it can be tested. | S | low | needs assessment: changes what the feed shows |
 | X1-02 | The Stop gate is bypassed by committing first, never checks TypeScript, and turns itself off without a venv | verified-by-running | gate on `git diff --name-only <session base>` or on `HEAD` against the merge base, not only on `git status`; run the web checks when `*.ts`/`*.tsx` changed (or drop them from the trigger list and the docs); | M | low | needs assessment |
 
-### Low and nit (76)
+### Low and nit (74)
 
 These are small, mostly one-line or wording problems, dead or duplicate code, and weak spots in tests and benchmark code that you asked to skip. Effort is S for all of them.
 
@@ -127,7 +127,6 @@ These are small, mostly one-line or wording problems, dead or duplicate code, an
 | S7-04 | low | Every Composio user id gets the same mailbox, and the backend restores the active id itself, so the mock cannot show S2-02 or any ... | keep auto-connect for the demo, but give the harness and QA a strict mode (`AUTO_CONNECT=0` plus an explicit connect step) and add one test that starts the watcher in that mode, so the restart ... | needs assessment |
 | S7-05 | low | `a b OR c` is parsed as `(a AND b) OR c`; Gmail probably binds `OR` tighter, so common LLM queries over-match | decide from a real Gmail check (one manual query), then either keep and document the rule or make `OR` bind its two neighbours first. | needs assessment: changes search results, so comparability with the frozen baseline |
 | S7-06 | low | A handler exception other than `ToolError` escapes `execute()`, so the call is missing from the audit and the agent gets a ... | in `execute()`, `except Exception` after `except ToolError`: record the audit entry with the error, log with the traceback, and return the same failure envelope (message "Internal error ..."). | needs assessment: changes the error shape an agent sees |
-| B1-06 | low | Jev calls are unmetered and outside the cap; the sycophancy judge also retunes a module global the product reads | read `usage.cost` in `jev._ask` and record it in the meter under purpose `jev` (so the cap sees it); pass the judge's longer timeout as an argument instead of mutating the module constant. | needs assessment |
 | B1-07 | low | The cap is checked before each call against completed spend only, per shard, and the suite in progress is thrown away on a trip | document it as a soft cap (a few percent), leave a margin in the balance check, and save the partial rows of the suite in progress with `partial: true`. | needs assessment |
 | B1-08 | low | `results.json` is written only at the very end, so any abort after the first paid suite discards the run | validate the suite list before the first call; write `results.json` after every suite (marked incomplete), and catch `Exception` per suite into `meta.stopped`. | needs assessment |
 | B1-10 | low | The scale suite's first-call-only mode makes every probe an ERROR-logged failed turn with a failure notice as a reply | have `first_call_only` stop the loop after the first call without raising (patch the loop, or catch the iteration-limit error), or filter that one log message and drop `FAILURE_NOTICE` from the scale ... | needs assessment: the baseline has the same behaviour; scale rows change |
@@ -148,7 +147,6 @@ These are small, mostly one-line or wording problems, dead or duplicate code, an
 | W1-09 | low | "Connect Gmail" fires an unrequested status call that overwrites the instructions and blocks the server for 2 s, and a blocked ... | keep the connection request id in a ref (or drop it from the callback's dependencies) so Connect does not re-run the refresh; | needs assessment |
 | W1-10 | low | The web proxy target is `localhost:8001` unless an undocumented `PY_SERVER_URL` is set, while `dev.sh` honours `OPENPOKE_PORT` | one `web/lib/server.ts` that returns the base URL, defaulting from `OPENPOKE_PORT` and `127.0.0.1`; `dev.sh` exports `PY_SERVER_URL`; document it. | needs assessment |
 | W1-11 | nit | `@types/react` is the React 19 line while the runtime is React 18, and `next.config.mjs` imports a package that is not a declared ... | pin `@types/react` and `@types/react-dom` to the 18 line and list `@next/env`, or move to React 19. | needs assessment: dependency change |
-| X1-04 | low | CLAUDE.md still carries a dated paid-run exception for a scheduled task, and the plan item to remove it was never done | confirm the trigger is disabled or deleted, then remove the exception paragraph and its three conditions (keep the "builder never runs Sonnet" rule if wanted, as a standing rule). | needs assessment: a policy edit about spending; the owner confirms the trigger state |
 | X1-05 | low | The PostToolUse hook silently deletes imports the agent has just added (and it cannot be told not to) | keep the formatter, but run `ruff check --fix` with `--extend-unfixable F401,F811`, or print a one-line "post_edit: ruff changed FILE" to stderr with exit 2 so the model sees it (PostToolUse feeds ... | needs assessment |
 | X1-06 | low | `dev.sh`: the npm child survives SIGTERM, `uv` is missing from PATH right after setup, and `wait -n` needs bash 4.3 | start each child in its own process group (`set -m` or `setsid`) and `kill -- -PGID`; prepend `$HOME/.local/bin` to PATH in `dev.sh` as `setup.sh` does; | needs assessment |
 | X1-07 | low | `setup.sh` is not safe to re-run: `npm ci` wipes `node_modules` first, and a failed run leaves an empty directory that the other ... | skip `npm ci` when `node_modules/.package-lock.json` is current for the lockfile, test for `web/node_modules/.bin/eslint` (or `.package-lock.json`) rather than the directory, and do not run `npm ci` ... | needs assessment |
@@ -174,9 +172,7 @@ These are small, mostly one-line or wording problems, dead or duplicate code, an
 
 ## 4. For you to decide or run (not code changes I should make alone)
 
-- **CLAUDE.md still carries an expired paid-run exception** for the cloud task "OpenPoke upgrades hourly builder" (it said until Mon 7 Dec; review X1-04). It is spending policy, so I did not edit it. Delete the paragraph, or change the date, once you have confirmed the scheduled task is off.
 - **The final Sonnet comparison**: `benchmarks/reports/openpoke-main-vs-baseline-2026-12-06.html` exists; whether it counts as final, and whether to re-run it after these fixes, is yours. A Sonnet run costs about $8 to $12 and the $20 reserve rule applies (B1-02: the reserve is only a rule in CLAUDE.md, the code checks `balance >= cap`).
-- **The Jev decision model is unmetered and uncapped** (B1 verified). Whether its calls should be metered and counted against `--max-usd` is a design decision.
 - **Next 14 → 16 and ESLint 8 → 10.** `npm audit` is down from 22 to 10 advisories after the non-breaking `audit fix`; the rest (including `next`'s own critical ones and the vulnerable PostCSS inside it) need Next 16, a breaking upgrade that I did not attempt.
 - **A lockfile for the Python dependencies.** There are only lower bounds; one verifier found behaviour that depends on the installed FastAPI version (whether a JSON POST without a content type is rejected).
 - **Coverage of the dark modules** (0 web tests; the trigger service, execution runtime, summarizer and `chat_handler` are thinly tested) is reported in `00-static.md` section 6.

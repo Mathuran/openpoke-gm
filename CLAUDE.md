@@ -56,7 +56,7 @@ curl -s -H "Authorization: Bearer $OPENROUTER_API_KEY" https://openrouter.ai/api
 
 - Paid runs require `--max-usd` (a hard cap per run: the run stops and is flagged `INCOMPLETE` instead of overspending) and refuse to start if the balance is below the cap. With `--jobs N` the cap is split evenly across shards.
 - Check the balance before and after every paid run, and keep a reserve for the final Sonnet run of the improved OpenPoke (about $20). If `balance - cap` would dip below the reserve, stop and ask.
-- Real spend per run is in `results.json` (`meta.spent_usd`, judge in `meta.judge_usd`) and per call in `traces.jsonl`.
+- Real spend per run is in `results.json` (`meta.spent_usd`, judge in `meta.judge_usd`) and per call in `traces.jsonl`. Jev decision calls are metered like chat calls (purpose `jev`, or `judge` when Jev is the sycophancy judge), so they count toward both and toward `--max-usd`.
 - Two separate limits can block calls with HTTP 402/403: the **key** limit (OpenRouter, Settings, Keys; `limit_remaining` in `/key`) and the **workspace** monthly budget. A 402 "in-flight" message means the balance or key limit is nearly used up while requests are running; lower `--jobs` or fix the limit, do not retry blindly.
 - Reference price list (per million tokens, prompt/completion): Haiku 5.5 $0.10/$0.50, Sonnet 5.5 $2/$10. A Sonnet run costs roughly 10 to 20 times a Haiku run, mostly because it makes several `wait` calls per turn.
 

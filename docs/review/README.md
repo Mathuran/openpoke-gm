@@ -18,10 +18,10 @@ then one naming convention, then a static pass, then a line-by-line review of tw
 - **161 findings** in twelve units: 2 critical, 15 high, 57 medium, 78 low, 9 nit (the reviewers' ratings).
 - **After independent verification: 0 critical, 14 high.** Both criticals (no authentication on a server that binds
   `0.0.0.0` with CORS `*`) were re-rated high, and three highs were re-rated medium. Details in `verification.md`.
-- **33 findings are fixed and 6 more partly**, in eleven themed commits with a regression test per bug; the high ones
-  among them were chosen because they lose data or freeze the app (below). **122 are open**, of which 3 are the
+- **35 findings are fixed and 6 more partly**, in thirteen themed commits with a regression test per bug; the high ones
+  among them were chosen because they lose data or freeze the app (below). **120 are open**, of which 3 are the
   network-exposure findings you decided to leave and document, 1 is high (no code-level gate on sending mail), 42 are
-  medium and are listed with a fix, and 76 are low or nit.
+  medium and are listed with a fix, and 74 are low or nit.
 - The repository now has one lint, format and type gate (`./scripts/lint.sh`, hooks, pre-commit, CI), one naming
   convention with checkers, and 654 tests (it started at 339) that pass offline in about three minutes at no cost.
 - Paid benchmark runs: two Haiku runs for the wire-layer rename (about $0.59) and one lost to a container restart
@@ -37,12 +37,12 @@ then one naming convention, then a static pass, then a line-by-line review of tw
 | S5 LLM transport and memory | 13 | 0 | 1 | 6 | 6 | 0 | 2 | 0 | 11 |
 | S6 QA surfaces | 12 | 1 | 0 | 5 | 4 | 2 | 2 | 0 | 10 |
 | S7 Mock Gmail | 6 | 0 | 0 | 1 | 5 | 0 | 0 | 0 | 6 |
-| B1 Benchmark money path | 12 | 0 | 0 | 5 | 7 | 0 | 2 | 0 | 10 |
+| B1 Benchmark money path | 12 | 0 | 0 | 5 | 7 | 0 | 3 | 0 | 9 |
 | B2 Benchmark scorers and reports | 15 | 0 | 0 | 8 | 6 | 1 | 1 | 1 | 13 |
 | B3 Benchmark ranker and offline benches | 9 | 0 | 0 | 4 | 5 | 0 | 1 | 1 | 7 |
 | W1 Web UI | 11 | 0 | 1 | 5 | 4 | 1 | 2 | 1 | 8 |
-| X1 Scripts, docs, configs | 19 | 0 | 1 | 2 | 14 | 2 | 4 | 2 | 13 |
-| **Total** | **161** | **2** | **15** | **57** | **78** | **9** | **33** | **6** | **122** |
+| X1 Scripts, docs, configs | 19 | 0 | 1 | 2 | 14 | 2 | 5 | 2 | 12 |
+| **Total** | **161** | **2** | **15** | **57** | **78** | **9** | **35** | **6** | **120** |
 
 Severity columns are the reviewers' original ratings; "Open" includes the three findings left on purpose.
 
@@ -76,7 +76,7 @@ These are the patterns behind the findings. Fixing a theme usually fixes several
 5. **Benchmark validity and the money path.** The detectors and gates can pass on empty or misread data (`_WARNS`
    hiding compliance, TTFR gates that cannot see a missing reply, a narrow `INVALID` gate, a merge that clears
    `INCOMPLETE`: B1-03/04/05, B2-01…08), the reserve rule exists only in CLAUDE.md (B1-02) and `calibrate` spent money
-   without a cap (B1-01, fixed). The saved results are unaffected where checked, but they could not have said so. Every
+   without a cap (B1-01, fixed) and Jev calls were in neither the spend nor the cap (B1-06, fixed). The saved results are unaffected where checked, but they could not have said so. Every
    fix here changes a scorer, so they need your say and would break comparability with the frozen baseline.
 6. **Failures that explain nothing.** Log lines dropped the `extra` fields that carried the cause (S2-12, S1-08),
    three log readers silently dropped entries containing a Unicode line separator (S5-04, S6-06, S4-07), and a
@@ -118,11 +118,14 @@ commit was gated by `./scripts/check.sh` (tests, stub benchmark, lint, types, vo
 | `da1e171` | B1-09, B3-08 (part), B2-15 (part) | run directories carry the pid; the burst driver cleans up; one `wilson` |
 | `a609d16` | X1-13 (part), X1-15 (part), X1-19 | doc drift; `setup.sh` leaves `server/data` alone; `npm audit fix` (22 → 10 advisories) |
 | `0130d7f` | S2-04, S3-01 | the watcher stops dropping mail between polls; a run that died reports what it had already sent |
+| `cb778fa` | X1-04 | the expired hourly-builder paid-run exception is removed from `CLAUDE.md` (the scheduled task was confirmed disabled) |
+| `91c0589` | B1-06 | Jev calls are metered: counted in `spent_usd` and `--max-usd`, traced under purpose `jev` (`judge` when Jev is the sycophancy judge) and kept out of per-turn call counts; the judge passes its timeout per call instead of rewriting the product's |
 
 Choices made along the way, as you decided them: server bind and CORS are left as they are (documented); the Clear
 button only gained a confirmation (what it deletes is unchanged); weak spots in test and benchmark code that are only
 edge cases were not chased; `combine`'s handling of a part's `stopped` state was left unchanged (B1-03), because
-merging clean suites out of an incomplete run is a legitimate use.
+merging clean suites out of an incomplete run is a legitimate use. After the first merge, you asked for two more
+items: Jev calls are now metered and counted against `--max-usd`, and the builder exception is gone from `CLAUDE.md`.
 
 ## How the review was done, and its limits
 
