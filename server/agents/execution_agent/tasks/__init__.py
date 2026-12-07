@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Dict, List
+from typing import Any
 
 from .search_email.schemas import get_schemas as _get_email_search_schemas
 from .search_email.tool import build_registry as _build_email_search_registry

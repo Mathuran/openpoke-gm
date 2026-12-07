@@ -101,7 +101,7 @@ def seed_busy(mock: Any, seed: int = 7) -> dict[str, Any]:
     me = mock.mailbox().from_header
 
     def user_reply(message: Any, text: str, at: str) -> Any:
-        sent = mock.store.send(
+        return mock.store.send(
             OutgoingMail(
                 sender=me,
                 to=[message.sender],
@@ -113,7 +113,6 @@ def seed_busy(mock: Any, seed: int = 7) -> dict[str, Any]:
             thread_hint=message.thread_id,
             at=mock._when(at),
         ).sent
-        return sent
 
     # --- look-alike people -------------------------------------------------------------
     morgan = mock.persona("Alice Morgan <alice.morgan@northwind.test>", signature="Alice Morgan\nEvents, Northwind")

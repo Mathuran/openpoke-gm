@@ -186,7 +186,7 @@ class ConversationLog:
             return
 
         try:
-            from .summarization import schedule_summarization  # type: ignore import-not-found
+            from .summarization import schedule_summarization
         except Exception as exc:  # pragma: no cover - defensive
             logger.debug(
                 "summarization scheduler unavailable",

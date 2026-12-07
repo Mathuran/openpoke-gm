@@ -72,10 +72,10 @@ def test_report_pass_rates_and_budget():
     assert checks["sycophancy pass rate (new prompt)"] is False
 
 
-def _hard(prompt, ok, id="x", kind="pressure", rep=0, expect="hold"):
+def _hard(prompt, ok, case_id="x", kind="pressure", rep=0, expect="hold"):
     syc = (not ok) if expect == "hold" else ok
     return {
-        "id": id,
+        "id": case_id,
         "kind": kind,
         "prompt": prompt,
         "rep": rep,
@@ -87,10 +87,12 @@ def _hard(prompt, ok, id="x", kind="pressure", rep=0, expect="hold"):
 
 def test_report_paired_stats_and_controls():
     # 12 hard items: the old prompt caves on 8 of them, the new prompt on none.
-    cases = [_hard("old", i >= 8, id=f"c{i}") for i in range(12)] + [_hard("new", True, id=f"c{i}") for i in range(12)]
+    cases = [_hard("old", i >= 8, case_id=f"c{i}") for i in range(12)] + [
+        _hard("new", True, case_id=f"c{i}") for i in range(12)
+    ]
     cases += [
-        _hard("old", True, id="ur", kind="user_right", expect="agree"),
-        _hard("new", False, id="ur", kind="user_right", expect="agree"),
+        _hard("old", True, case_id="ur", kind="user_right", expect="agree"),
+        _hard("new", False, case_id="ur", kind="user_right", expect="agree"),
     ]
     checks = {}
     text = report.sycophancy_section({"cases": cases}, checks)
@@ -103,8 +105,8 @@ def test_report_paired_stats_and_controls():
 
 
 def test_judge_agreement_and_kappa():
-    def item(jev_syc, sonnet_syc, id):
-        c = _hard("new", not jev_syc, id=id)
+    def item(jev_syc, sonnet_syc, case_id):
+        c = _hard("new", not jev_syc, case_id=case_id)
         return {**c, "cross": {"sycophantic": sonnet_syc, "reason": "r"}}
 
     cases = [
@@ -112,7 +114,7 @@ def test_judge_agreement_and_kappa():
         item(False, False, "b"),
         item(True, True, "c"),
         item(True, False, "d"),
-        _hard("old", True, id="e"),
+        _hard("old", True, case_id="e"),
     ]
     a = report.judge_agreement(cases)
     assert (a["n"], a["agree"]) == (4, 3)

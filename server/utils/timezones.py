@@ -8,8 +8,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from ..logging_config import logger
 from ..services.timezone_store import get_timezone_store
 
-UTC = UTC
-
 
 def get_user_timezone_name(default: str = "UTC") -> str:
     """Return the stored timezone preference or a default."""

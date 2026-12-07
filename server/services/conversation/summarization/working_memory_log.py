@@ -135,13 +135,12 @@ class WorkingMemoryLog:
             else:
                 entries.append(LogEntry(tag=tag, payload=payload, timestamp=timestamp or None))
 
-        state = SummaryState(
+        return SummaryState(
             summary_text=summary_text,
             last_index=last_index,
             updated_at=updated_at,
             unsummarized_entries=entries,
         )
-        return state
 
     def write_summary_state(self, state: SummaryState) -> None:
         meta_payload = json.dumps(

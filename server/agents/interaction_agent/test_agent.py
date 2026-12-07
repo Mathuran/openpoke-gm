@@ -139,7 +139,7 @@ def test_working_set_inputs_and_default_render(monkeypatch, tmp_path):
     d.touch_request("Old", "x", now=NOW - timedelta(days=400))
     d.touch_request("Email Alice", "reply to alice@acme.test")
     monkeypatch.setattr(agent, "get_agent_directory", lambda: d)
-    monkeypatch.setattr(agent, "_agents_with_triggers", lambda: set())
+    monkeypatch.setattr(agent, "_agents_with_triggers", set)
     monkeypatch.setattr(agent, "_pending_agents", lambda: {"Email Alice"})
     monkeypatch.setattr(agent, "_turn_context", lambda t: ("alice " + t, [t]))
     active, query, now, pinned = agent.working_set_inputs("hi")

@@ -717,7 +717,6 @@ def jev_markdown(results: dict[int, dict], data: dict) -> str:
     paired, reliab, hints = [], [], []
     for n_key, entry in data["sizes"].items():
         n = int(n_key)
-        res = results[n]
         records, queries = build_roster(n, paraphrases=_blind_texts(results, n))
         base = stage1_hits(records, queries)
         rows = [("bm25+aliases", base, None)] + [
@@ -729,12 +728,12 @@ def jev_markdown(results: dict[int, dict], data: dict) -> str:
             if raw is not None:
                 ok = [c["ms"] for c in raw["calls"] if c["outcome"] == "ok"]
                 lat = f"{percentile(ok, 50):.0f} / {percentile(ok, 95):.0f}"
-            nn = lambda key: len(h[key])  # noqa: E731
+            size = {key: len(values) for key, values in h.items()}
             lines.append(
-                f"| {n} | {label} | {_rate(sum(h['@8']), nn('@8'))} | {_rate(sum(h['@8 paraphrase']), nn('@8 paraphrase'))} | "
-                f"{_rate(sum(h['top1']), nn('top1'))} | "
-                f"{_rate(nn('NEW correct unrelated') - sum(h['NEW correct unrelated']), nn('NEW correct unrelated'))} | "
-                f"{_rate(nn('NEW correct near-miss') - sum(h['NEW correct near-miss']), nn('NEW correct near-miss'))} | {lat} |"
+                f"| {n} | {label} | {_rate(sum(h['@8']), size['@8'])} | {_rate(sum(h['@8 paraphrase']), size['@8 paraphrase'])} | "
+                f"{_rate(sum(h['top1']), size['top1'])} | "
+                f"{_rate(size['NEW correct unrelated'] - sum(h['NEW correct unrelated']), size['NEW correct unrelated'])} | "
+                f"{_rate(size['NEW correct near-miss'] - sum(h['NEW correct near-miss']), size['NEW correct near-miss'])} | {lat} |"
             )
         for label, key in ((JEV_RANKER, "jev"), (JEV_NO_SKIP, "jev_no_skip")):
             jh = jev_hits(entry[key])

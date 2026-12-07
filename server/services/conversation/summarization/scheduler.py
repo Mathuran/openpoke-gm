@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 
 from ....logging_config import logger
+from ....utils.background import spawn_background
 from .summarizer import summarize_conversation
 
 _pending = False
@@ -20,7 +21,7 @@ def schedule_summarization() -> None:
         return
 
     if not _running:
-        loop.create_task(_run_worker())
+        spawn_background(_run_worker(), loop=loop)
 
 
 async def _run_worker() -> None:

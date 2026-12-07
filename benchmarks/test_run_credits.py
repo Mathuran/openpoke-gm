@@ -14,7 +14,7 @@ def test_env_file_value(tmp_path):
 def test_paid_run_refuses_when_balance_unknown(monkeypatch):
     import pytest
 
-    monkeypatch.setattr(run, "credits", lambda: None)
+    monkeypatch.setattr(run, "fetch_credit_balance", lambda: None)
     with pytest.raises(SystemExit) as exc:
         run.main(["run", "--profile", "cheap", "--max-usd", "1"])
     assert "not starting a paid run" in str(exc.value)

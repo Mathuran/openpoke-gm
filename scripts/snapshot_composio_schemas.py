@@ -45,7 +45,7 @@ def _to_dict(value):
 
 
 def fetch(slug: str) -> dict:
-    from composio import Composio  # type: ignore
+    from composio import Composio
 
     api_key = get_settings().composio_api_key
     client = Composio(api_key=api_key) if api_key else Composio()

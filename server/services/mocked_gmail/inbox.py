@@ -45,9 +45,9 @@ def resolve_folder(box: Mailbox, folder: str) -> str:
 
     wanted = (folder or "INBOX").strip()
     upper = wanted.upper()
-    if upper in {fid for fid, _ in SYSTEM_FOLDERS} or upper.startswith("CATEGORY_"):
-        if upper == "ALL" or upper in box.labels:
-            return upper
+    is_system_folder = upper in {fid for fid, _ in SYSTEM_FOLDERS} or upper.startswith("CATEGORY_")
+    if is_system_folder and (upper == "ALL" or upper in box.labels):
+        return upper
     if wanted in box.labels:
         return wanted
     for label in box.labels.values():
@@ -233,10 +233,7 @@ def user_compose(mock: MockGmail, *, to: Sequence[str], cc: Sequence[str], subje
 
 
 def _reply_recipients(target: Message, me: str, reply_all: bool) -> tuple[list[str], list[str]]:
-    if address_of(target.sender) == me:
-        to = list(target.to)
-    else:
-        to = [target.reply_to or target.sender]
+    to = list(target.to) if address_of(target.sender) == me else [target.reply_to or target.sender]
     taken = {me, *(address_of(a) for a in to)}
     cc: list[str] = []
     if reply_all:

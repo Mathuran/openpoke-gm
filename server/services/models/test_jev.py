@@ -27,7 +27,7 @@ def test_parse_choice_probabilities_and_label():
 
 
 @pytest.mark.parametrize(
-    "answer,expected",
+    ("answer", "expected"),
     [
         ({"noul": True}, 1.0),
         ({"noul": False}, 0.0),

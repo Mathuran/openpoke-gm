@@ -93,7 +93,7 @@ async def test_guard_jev_confirms(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "probs, likely, new",
+    ("probs", "likely", "new"),
     [
         ({"A": 0.85, "B": 0.05, "NEW": 0.1}, ["A"], False),  # clear leader (old p>=0.8 case)
         ({"A": 0.45, "B": 0.28, "NEW": 0.1}, ["A"], False),  # leads by >= margin

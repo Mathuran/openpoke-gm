@@ -370,12 +370,12 @@ def _build_response(
     unique_queries = list(dict.fromkeys(queries))
 
     # Deduplicate and filter valid email IDs efficiently
-    valid_ids = [id.strip() for id in selected_ids if id and id.strip()]
+    valid_ids = [email_id.strip() for email_id in selected_ids if email_id and email_id.strip()]
     unique_ids = list(dict.fromkeys(valid_ids))
-    selected_emails = [emails[id] for id in unique_ids if id in emails]
+    selected_emails = [emails[email_id] for email_id in unique_ids if email_id in emails]
 
     # Log any missing email IDs
-    missing_ids = [id for id in unique_ids if id not in emails]
+    missing_ids = [email_id for email_id in unique_ids if email_id not in emails]
     if missing_ids:
         logger.warning(f"[EMAIL_SEARCH] {len(missing_ids)} selected email IDs not found")
 

@@ -208,8 +208,7 @@ class EmailTextCleaner:
             text = re.sub(pattern, "", text, flags=re.IGNORECASE)
 
         text = re.sub(r"\n{3,}", "\n\n", text)
-        text = text.strip()
-        return text
+        return text.strip()
 
     def fallback_text_extraction(self, html_content: str) -> str:
         stripped = re.sub(r"<[^>]+>", " ", html_content)

@@ -89,7 +89,7 @@ def svg_lines(
             f'<line class="grid" x1="46" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}"/><text x="40" y="{y + 4:.1f}" text-anchor="end">{top * frac:.3g}{unit}</text>'
         )
     g += [f'<text x="{px(k):.1f}" y="{h - 8}" text-anchor="middle">{x}</text>' for k, x in enumerate(xs)]
-    for n, (name, ys) in enumerate(series.items()):
+    for n, (_name, ys) in enumerate(series.items()):
         pts = [(px(k), py(v)) for k, v in enumerate(ys) if v is not None]
         color = COLORS[n % 2]
         g.append(

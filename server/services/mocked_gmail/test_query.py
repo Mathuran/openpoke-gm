@@ -47,7 +47,7 @@ def _search(mock: MockGmail, query: str, **kwargs) -> set:
 
 
 @pytest.mark.parametrize(
-    "query,expected",
+    ("query", "expected"),
     [
         ("from:alice", {"invoice"}),
         ("from:acme.test", {"invoice"}),

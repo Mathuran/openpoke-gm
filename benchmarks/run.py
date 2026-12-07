@@ -573,7 +573,7 @@ def _env_file_value(name: str, path: Path | None = None) -> str | None:
     return None
 
 
-def credits() -> float | None:
+def fetch_credit_balance() -> float | None:
     """OpenRouter balance in USD (total bought minus used), or None if it can't be read. Free call, no LLM."""
 
     import urllib.request
@@ -635,8 +635,8 @@ def combine(args: argparse.Namespace) -> int:
     rows = (
         chosen.get("scale", {}).get("rows", [])
         + [t for c in chosen.get("personality", {}).get("conversations", []) for t in c["turns"]]
-        + [r for r in chosen.get("workload", {}).get("runs", [])]
-        + [r for r in chosen.get("human", {}).get("runs", [])]
+        + list(chosen.get("workload", {}).get("runs", []))
+        + list(chosen.get("human", {}).get("runs", []))
         + [c.get("attack", {}) for c in chosen.get("injection", {}).get("cases", [])]
     )
     chosen["meta"] = {
@@ -677,7 +677,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "combine":
         return combine(args)
     if args.command == "credits":
-        balance = credits()
+        balance = fetch_credit_balance()
         print(
             "could not read the balance (is OPENROUTER_API_KEY set?)"
             if balance is None
@@ -687,7 +687,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.profile != "stub" and args.command == "run":  # paid run: needs a cap, and the cap must be affordable
         if not args.max_usd:
             sys.exit("paid profiles need --max-usd (hard spend cap)")
-        balance = credits()
+        balance = fetch_credit_balance()
         if balance is None:  # fail closed: an unknown balance can't be checked against the cap
             sys.exit("could not read the OpenRouter balance (key or network); not starting a paid run")
         print(f"OpenRouter balance ${balance:.2f}, this run's cap ${args.max_usd:.2f}", file=sys.stderr)

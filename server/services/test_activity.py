@@ -33,7 +33,7 @@ class _Memory:
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    monkeypatch.setattr(log_mod, "_resolve_working_memory_log", lambda: _Memory())
+    monkeypatch.setattr(log_mod, "_resolve_working_memory_log", _Memory)
     monkeypatch.setattr(ConversationLog, "_notify_summarization", lambda self: None)
     monkeypatch.setattr(metering, "_data_dir", lambda: tmp_path)
     meter = Meter()

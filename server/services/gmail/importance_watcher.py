@@ -136,15 +136,12 @@ class ImportantEmailWatcher:
                 logger.info("Important email watcher stopped")
 
     async def _run(self) -> None:
-        try:
-            while self._running:
-                try:
-                    await self._poll_once()
-                except Exception as exc:  # pragma: no cover - defensive
-                    logger.exception("Important email watcher poll failed", extra={"error": str(exc)})
-                await self._sleep_until_next_poll(asyncio.get_running_loop().time())
-        except asyncio.CancelledError:
-            raise
+        while self._running:
+            try:
+                await self._poll_once()
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.exception("Important email watcher poll failed", extra={"error": str(exc)})
+            await self._sleep_until_next_poll(asyncio.get_running_loop().time())
 
     async def _sleep_until_next_poll(self, started: float) -> None:
         """Wait until ``poll_interval`` has passed since ``started``, re-reading the interval on wake().

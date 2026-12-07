@@ -1,9 +1,13 @@
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
+from server.agents.interaction_agent import agent as agent_mod
 from server.agents.interaction_agent import runtime as rt
 from server.services.conversation.inbox import InboundEvent
+from server.services.execution import ranker
+from server.services.execution.directory import AgentRecord
 
 
 class FakeLog:
@@ -107,12 +111,6 @@ async def test_handle_events_renders_grouped_blocks(runtime, monkeypatch):
 
 
 # ---- async Jev working set --------------------------------------------------
-from datetime import UTC, datetime, timedelta
-
-from server.agents.interaction_agent import agent as agent_mod
-from server.services.execution import ranker
-from server.services.execution.directory import AgentRecord
-
 NOW = datetime(2026, 12, 4, tzinfo=UTC)
 
 
@@ -241,7 +239,7 @@ async def test_failed_turn_requeues_steered_messages_once(runtime, monkeypatch):
         try:
             return next(replies)
         except StopIteration:
-            raise RuntimeError("provider down")
+            raise RuntimeError("provider down") from None
 
     runtime._make_llm_call = flaky_llm
     result = await runtime.handle_events([InboundEvent(kind="user", text="email Sam")])

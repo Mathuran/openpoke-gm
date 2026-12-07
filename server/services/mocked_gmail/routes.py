@@ -9,7 +9,7 @@ use, so OpenPoke sees exactly what the tester did. View helpers live in inbox.py
 from __future__ import annotations
 
 import html
-from typing import Any, Union
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
@@ -68,7 +68,7 @@ async def mock_gmail_consent(connection_id: str) -> HTMLResponse:
 # ----------------------------------------------------------------------
 # QA inbox API
 # ----------------------------------------------------------------------
-Addresses = Union[str, list[str]]
+Addresses = str | list[str]
 
 
 def _addresses(value: Addresses | None, field: str, *, required: bool = False) -> list[str]:

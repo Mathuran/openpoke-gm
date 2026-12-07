@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import threading
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import status
@@ -55,7 +55,7 @@ def get_active_gmail_user_id() -> str | None:
 
 
 def _gmail_import_client():
-    from composio import Composio  # type: ignore
+    from composio import Composio
 
     return Composio
 
@@ -164,7 +164,7 @@ def _cache_profile(user_id: str, profile: dict[str, Any]) -> None:
     with _PROFILE_CACHE_LOCK:
         _PROFILE_CACHE[sanitized] = {
             "profile": profile,
-            "cached_at": datetime.utcnow().isoformat(),
+            "cached_at": datetime.now(UTC).isoformat(),
         }
 
 
@@ -227,7 +227,7 @@ def _fetch_profile_from_composio(user_id: str | None) -> dict[str, Any] | None:
                 if isinstance(profile, dict):
                     break
         elif result.get("successful") is True and isinstance(result.get("result"), dict):
-            profile = result.get("result")  # type: ignore[assignment]
+            profile = result.get("result")
         elif all(not isinstance(result.get(key), dict) for key in ("data", "profile", "result")):
             profile = result if result else None
 
@@ -485,9 +485,9 @@ def _normalize_tool_response(result: Any) -> dict[str, Any]:
     payload_dict: dict[str, Any] | None = None
     try:
         if hasattr(result, "model_dump"):
-            payload_dict = result.model_dump()  # type: ignore[assignment]
+            payload_dict = result.model_dump()
         elif hasattr(result, "dict"):
-            payload_dict = result.dict()  # type: ignore[assignment]
+            payload_dict = result.dict()
     except Exception:
         payload_dict = None
 

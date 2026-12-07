@@ -107,7 +107,7 @@ def tokenize(text: str) -> list[str]:
         out.append(tok)
         if "@" in tok:  # also index the parts of an address
             local, _, domain = tok.partition("@")
-            out.extend(p for p in re.split(r"[._+-]", local) + [domain] if p)
+            out.extend(p for p in [*re.split(r"[._+-]", local), domain] if p)
     return out
 
 
@@ -215,8 +215,7 @@ async def rank_agents(
     stats["rank_calls"] += 1
     first = stage1(records, query, now)
     if not first or not use_jev or not jev.available():
-        out = Ranking(first[:k])
-        return out
+        return Ranking(first[:k])
     if bm25_decisive(first):
         stats["jev_skipped_decisive"] += 1
         out = Ranking(first[:k])

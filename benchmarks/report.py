@@ -740,17 +740,14 @@ def sections(results: dict[str, Any]) -> tuple:
         + (" (simulated)" if meta["simulated_cost"] else "")
         + f"; judge: ${meta['judge_usd']:.4f}\n",
     ]
-    rows = [
-        r
-        for r in (
-            results.get("scale", {}).get("rows", [])
-            + results.get("routing", {}).get("rows", [])
-            + [t for c in results.get("personality", {}).get("conversations", []) for t in c["turns"]]
-            + [t for r in results.get("workload", {}).get("runs", []) for t in r["turns"]]
-            + [t for r in results.get("human", {}).get("runs", []) for t in r["turns"]]
-            + [c["attack"] for c in results.get("injection", {}).get("cases", []) if "attack" in c]
-        )
-    ]
+    rows = (
+        results.get("scale", {}).get("rows", [])
+        + results.get("routing", {}).get("rows", [])
+        + [t for c in results.get("personality", {}).get("conversations", []) for t in c["turns"]]
+        + [t for r in results.get("workload", {}).get("runs", []) for t in r["turns"]]
+        + [t for r in results.get("human", {}).get("runs", []) for t in r["turns"]]
+        + [c["attack"] for c in results.get("injection", {}).get("cases", []) if "attack" in c]
+    )
     runaway = sum(bool(r.get("runaway")) for r in rows)
     if runaway:
         head.append(

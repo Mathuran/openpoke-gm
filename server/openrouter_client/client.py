@@ -23,13 +23,11 @@ def _headers(*, api_key: str | None = None) -> dict[str, str]:
     if not key:
         raise OpenRouterError("Missing OpenRouter API key")
 
-    headers = {
+    return {
         "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
-
-    return headers
 
 
 _EPHEMERAL = {"type": "ephemeral"}

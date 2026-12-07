@@ -39,7 +39,7 @@ class RuntimeSettingsResponse(BaseModel):
 def _current() -> RuntimeSettingsResponse:
     current = get_runtime_settings()
     return RuntimeSettingsResponse(
-        gmail_backend=current.gmail_backend,  # type: ignore[arg-type]
+        gmail_backend=current.gmail_backend,
         watcher_poll_seconds=current.watcher_poll_seconds,
         gmail_backends=list(GMAIL_BACKENDS),
         min_watcher_poll_seconds=MIN_WATCHER_POLL_SECONDS,

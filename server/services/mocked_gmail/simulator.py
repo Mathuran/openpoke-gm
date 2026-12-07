@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from email.utils import parseaddr
 from pathlib import Path
-from typing import Any, Union
+from typing import Any
 
 from ...logging_config import logger
 from ...utils.turn_context import current_turn
@@ -98,8 +98,8 @@ class AuditEntry:
         )
 
 
-AttachmentSpec = Union[Attachment, dict[str, Any], tuple]
-When = Union[None, datetime, DurationLike]
+AttachmentSpec = Attachment | dict[str, Any] | tuple
+When = datetime | DurationLike | None
 
 
 class MockGmail:
@@ -445,10 +445,7 @@ class MockGmail:
 
         target = self._find(to_message)
         persona_addr = address_of(as_)
-        if address_of(target.sender) == persona_addr:
-            to = list(target.to)
-        else:
-            to = [target.sender]
+        to = list(target.to) if address_of(target.sender) == persona_addr else [target.sender]
         cc = [
             a
             for a in [*target.to, *target.cc]

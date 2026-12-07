@@ -12,6 +12,7 @@ from ...services.conversation import get_conversation_log
 from ...services.execution import get_agent_directory, get_execution_agent_logs, history_search
 from ...services.execution.ranker import find_similar, rank_agents
 from ...services.execution.results import record_execution_result
+from ...utils.background import spawn_background
 from ..execution_agent.batch_manager import ExecutionBatchManager
 
 
@@ -290,7 +291,7 @@ async def send_message_to_agent(
         logger.error("No running event loop available for async execution")
         return ToolResult(success=False, payload={"error": "No event loop available"})
 
-    loop.create_task(_execute_async())
+    spawn_background(_execute_async(), loop=loop)
 
     return ToolResult(
         success=True,

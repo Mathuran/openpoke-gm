@@ -8,7 +8,6 @@ from dateutil.rrule import rrulestr
 
 from ...logging_config import logger
 
-UTC = UTC
 DEFAULT_STATUS = "active"
 VALID_STATUSES = {"active", "paused", "completed"}
 
@@ -67,11 +66,7 @@ def parse_datetime(timestamp: str, tz: ZoneInfo) -> datetime:
     """Parse a timestamp string into the provided timezone."""
 
     dt = date_parser.isoparse(timestamp)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=tz)
-    else:
-        dt = dt.astimezone(tz)
-    return dt
+    return dt.replace(tzinfo=tz) if dt.tzinfo is None else dt.astimezone(tz)
 
 
 def coerce_start_datetime(start_time: str | None, tz: ZoneInfo, fallback: datetime) -> datetime:

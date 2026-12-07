@@ -7,10 +7,9 @@ from datetime import UTC, datetime
 
 from ..agents.execution_agent.batch_manager import ExecutionBatchManager
 from ..logging_config import logger
+from ..utils.background import spawn_background
 from .execution.results import record_execution_result
 from .triggers import TriggerRecord, get_trigger_service
-
-UTC = UTC
 
 
 def _utc_now() -> datetime:
@@ -80,7 +79,7 @@ class TriggerScheduler:
             if trigger.id in self._in_flight:
                 continue
             self._in_flight.add(trigger.id)
-            asyncio.create_task(self._execute_trigger(trigger), name=f"trigger-{trigger.id}")
+            spawn_background(self._execute_trigger(trigger), name=f"trigger-{trigger.id}")
 
     async def _execute_trigger(self, trigger: TriggerRecord) -> None:
         try:

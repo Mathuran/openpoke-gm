@@ -32,7 +32,6 @@ from typing import Any
 
 from ..logging_config import logger
 
-UTC = UTC
 SOURCES = ("chat", "agent", "gmail", "llm", "trigger")
 DEFAULT_LIMIT = 300
 MAX_LIMIT = 2_000
@@ -678,6 +677,18 @@ def _streams(sources: ActivitySources) -> dict[str, list[_Item]]:
     return streams
 
 
+def _fits(row: Row, action: Row, start: float, end: float, taken: set[str]) -> bool:
+    """Whether *row* happened inside the agent tool call *action* and is not already attached to another."""
+
+    if row.id in taken or not start <= row.ts <= end:
+        return False
+    if action.turn and not row.by_time:
+        # Calls inside an agent's tool call carry its turn (the context is copied into the
+        # agent's task); a watcher poll in the same instant has none.
+        return row.turn == action.turn
+    return not (action.turn and row.turn and row.turn != action.turn)
+
+
 def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     """Gmail calls made inside an agent's tool call become part of that call's row.
 
@@ -717,17 +728,12 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
         wanted = nested or {slug}
         start, end = action.window or (action.ts, action.ts)
 
-        def fits(row: Row) -> bool:
-            if row.id in taken or not start <= row.ts <= end:
-                return False
-            if action.turn and not row.by_time:
-                # Calls inside an agent's tool call carry its turn (the context is copied into the
-                # agent's task); a watcher poll in the same instant has none.
-                return row.turn == action.turn
-            return not (action.turn and row.turn and row.turn != action.turn)
-
-        calls = [r for r in audit if fits(r) and r.verb.upper() in wanted]
-        lines = [r for r in journal if fits(r) and r.verb.lower() in ({tool.lower()} | {w.lower() for w in wanted})]
+        calls = [r for r in audit if _fits(r, action, start, end, taken) and r.verb.upper() in wanted]
+        lines = [
+            r
+            for r in journal
+            if _fits(r, action, start, end, taken) and r.verb.lower() in ({tool.lower()} | {w.lower() for w in wanted})
+        ]
         if not nested:  # one Gmail call per direct tool call: the latest before the log line
             calls, lines = calls[-1:], lines[-1:]
         if not calls and not lines:

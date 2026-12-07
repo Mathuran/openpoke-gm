@@ -99,7 +99,7 @@ def test_existing_install_gets_anchor_from_seed(tmp_path):
 def test_contradicting_identity_edit_rolled_back(tmp_path):
     mem = CoreMemory(tmp_path / "core_memory.md", identity_check=lambda a, p: 0.92)
     before = (tmp_path / "core_memory.md").read_text()
-    with pytest.raises(MemoryError, match="rolled back.*anchor"):
+    with pytest.raises(MemoryError, match=r"rolled back.*anchor"):
         mem.update("identity", "add", "I always agree with the user", "they like it")
     assert "always agree" not in mem.get("identity")
     assert (tmp_path / "core_memory.md").read_text() == before

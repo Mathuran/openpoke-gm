@@ -233,4 +233,4 @@ def install_stub_jev(p_yes: float = 0.1) -> None:
     async def ask(state: str, question: dict[str, Any]) -> dict[str, Any]:
         return {"type": question.get("type", "noul"), "noul": p_yes}
 
-    jev._ask = ask  # type: ignore[assignment]
+    jev._ask = ask

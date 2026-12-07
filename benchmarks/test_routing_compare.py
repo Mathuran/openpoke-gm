@@ -61,9 +61,10 @@ def test_compare_pairs_the_same_queries_and_refuses_different_ones():
 def test_load_run_attaches_tools_and_checks_alignment(tmp_path):
     rows = [{"text": "x", "routed": ["A"]}, {"text": "y", "routed": []}]
     (tmp_path / "results.json").write_text(json.dumps({"routing": {"rows": rows}, "meta": {}}))
-    trace = lambda tools: json.dumps(
-        {"purpose": "interaction", "tool_calls": [{"name": t, "arguments": "{}"} for t in tools]}
-    )
+
+    def trace(tools):
+        return json.dumps({"purpose": "interaction", "tool_calls": [{"name": t, "arguments": "{}"} for t in tools]})
+
     (tmp_path / "traces.jsonl").write_text(
         trace(["send_message_to_agent", "send_message_to_user"]) + "\n" + trace(["find_agents"]) + "\n"
     )

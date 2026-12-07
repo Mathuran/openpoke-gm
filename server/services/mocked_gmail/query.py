@@ -19,7 +19,6 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Union
 
 from dateutil.relativedelta import relativedelta
 
@@ -92,7 +91,7 @@ class Or:
     nodes: list[Node] = field(default_factory=list)
 
 
-Node = Union[Term, Not, And, Or]
+Node = Term | Not | And | Or
 
 
 class QueryError(ValueError):

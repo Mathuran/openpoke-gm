@@ -5,12 +5,11 @@ from __future__ import annotations
 import re
 import threading
 from datetime import UTC, datetime, timedelta
-from typing import Union
 
 _DURATION_RE = re.compile(r"^\s*([+-]?\d+(?:\.\d+)?)\s*([smhdw])\s*$", re.IGNORECASE)
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
 
-DurationLike = Union[str, int, float, timedelta]
+DurationLike = str | int | float | timedelta
 
 
 def parse_duration(value: DurationLike) -> timedelta:

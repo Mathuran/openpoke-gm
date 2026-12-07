@@ -34,9 +34,9 @@ def directory(tmp_path, monkeypatch):
     from server.services.execution import results
 
     monkeypatch.setattr(results, "get_agent_directory", lambda: d)
-    monkeypatch.setattr(tools, "get_execution_agent_logs", lambda: Logs())
-    monkeypatch.setattr(results, "get_execution_agent_logs", lambda: Logs())
-    monkeypatch.setattr(results, "get_conversation_log", lambda: Convo())
+    monkeypatch.setattr(tools, "get_execution_agent_logs", Logs)
+    monkeypatch.setattr(results, "get_execution_agent_logs", Logs)
+    monkeypatch.setattr(results, "get_conversation_log", Convo)
     monkeypatch.setattr(_jev, "available", lambda: False)
     d.fake_logs, d.fake_convo = Logs, Convo
 
@@ -293,7 +293,7 @@ def test_record_execution_result_ignores_failures(directory):
 
 
 @pytest.mark.parametrize(
-    "sent, shown",
+    ("sent", "shown"),
     [
         ("**tuesday (dec 8)**\n- 12pm: chat", "tuesday (dec 8)\n- 12pm: chat"),
         ("## wednesday\nfree", "wednesday\nfree"),

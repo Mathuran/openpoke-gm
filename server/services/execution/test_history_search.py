@@ -49,7 +49,7 @@ async def test_the_candidates_carry_the_matching_history_line(world):
 
 
 @pytest.mark.parametrize(
-    "reply,expected",
+    ("reply", "expected"),
     [
         ("2", "Dinner Kira"),
         ("NEW", "Dinner Noor"),
