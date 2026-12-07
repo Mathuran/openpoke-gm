@@ -40,7 +40,7 @@ def env(tmp_path, monkeypatch):
     meter.enable_default()
     mock = MockGmail()
     thread = mock.deliver(frm="Alice Chen <alice@acme.test>", subject="Q4 invoice", text="Can you confirm?")
-    conv = ConversationLog(tmp_path / "conversation" / "poke_conversation.log")
+    conv = ConversationLog(tmp_path / "conversation" / "conversation.log")
     logs = ExecutionAgentLogStore(tmp_path / "execution_agents")
     triggers = []
     sources = ActivitySources(
@@ -319,7 +319,7 @@ def test_watcher_trigger_and_wire_rows(env):
             agent_name="Standup-reminder",
             payload="remind me at 9",
             status="active",
-            next_trigger="2026-12-05T14:00:00Z",
+            next_fire_at="2026-12-05T14:00:00Z",
             recurrence_rule="FREQ=DAILY",
             created_at="2026-12-04T12:00:00Z",
             updated_at="2026-12-04T12:00:00Z",

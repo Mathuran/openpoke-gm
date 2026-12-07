@@ -90,7 +90,7 @@ class TriggerScheduler:
                 extra={
                     "trigger_id": trigger.id,
                     "agent": trigger.agent_name,
-                    "scheduled_for": trigger.next_trigger,
+                    "scheduled_for": trigger.next_fire_at,
                 },
             )
             execution_manager = ExecutionBatchManager(kind="trigger")
@@ -141,7 +141,7 @@ class TriggerScheduler:
             self._service.clear_next_fire(trigger.id, agent_name=trigger.agent_name)
 
     def _format_instructions(self, trigger: TriggerRecord, fired_at: datetime) -> str:
-        scheduled_for = trigger.next_trigger or _isoformat(fired_at)
+        scheduled_for = trigger.next_fire_at or _isoformat(fired_at)
         metadata_lines = [f"Trigger ID: {trigger.id}"]
         if trigger.recurrence_rule:
             metadata_lines.append(f"Recurrence: {trigger.recurrence_rule}")

@@ -75,7 +75,7 @@ export function StateDrawer({ onClose }: { onClose: () => void }) {
                         <span className="font-medium">{t.agent_name}</span>
                         <span className="chip">{t.status}</span>
                         <span className="ml-auto text-gray-400">
-                          {t.next_trigger ? `next ${new Date(t.next_trigger).toLocaleString()}` : 'not scheduled'}
+                          {t.next_fire_at ? `next ${new Date(t.next_fire_at).toLocaleString()}` : 'not scheduled'}
                         </span>
                       </div>
                       <p className="mt-1 text-gray-600">{t.payload}</p>

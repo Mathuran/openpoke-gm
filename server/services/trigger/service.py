@@ -52,7 +52,7 @@ class TriggerService:
             "agent_name": agent_name,
             "payload": payload,
             "start_time": to_storage_timestamp(start_dt_local),
-            "next_trigger": to_storage_timestamp(next_fire) if next_fire else None,
+            "next_fire_at": to_storage_timestamp(next_fire) if next_fire else None,
             "recurrence_rule": stored_recurrence,
             "timezone": getattr(tz, "key", "UTC"),
             "status": normalize_status(status),
@@ -113,15 +113,15 @@ class TriggerService:
         else:
             stored_recurrence = recurrence_source
 
-        next_trigger_dt = parse_iso(existing.next_trigger) if existing.next_trigger else None
+        next_fire_dt = parse_iso(existing.next_fire_at) if existing.next_fire_at else None
         now = utc_now()
         should_recompute_schedule = schedule_inputs_changed
 
         if status_changed_to_active:
-            if next_trigger_dt is None:
+            if next_fire_dt is None:
                 should_recompute_schedule = True
             else:
-                missed_duration = now - next_trigger_dt
+                missed_duration = now - next_fire_dt
                 if missed_duration > MISSED_TRIGGER_GRACE_PERIOD:
                     should_recompute_schedule = True
 
@@ -141,7 +141,7 @@ class TriggerService:
                 and next_fire <= now
             ):
                 next_fire = now
-            fields["next_trigger"] = to_storage_timestamp(next_fire) if next_fire else None
+            fields["next_fire_at"] = to_storage_timestamp(next_fire) if next_fire else None
             if schedule_inputs_changed:
                 fields["recurrence_rule"] = stored_recurrence
         elif schedule_inputs_changed:
@@ -177,7 +177,7 @@ class TriggerService:
             agent_name,
             {
                 "status": "completed",
-                "next_trigger": None,
+                "next_fire_at": None,
                 "last_error": None,
             },
         )
@@ -195,7 +195,7 @@ class TriggerService:
         tz = resolve_timezone(trigger.timezone)
         next_fire = self._compute_next_after(trigger.recurrence_rule, fired_at, tz)
         fields: dict[str, Any] = {
-            "next_trigger": to_storage_timestamp(next_fire) if next_fire else None,
+            "next_fire_at": to_storage_timestamp(next_fire) if next_fire else None,
             "last_error": None,
         }
         if next_fire is None:
@@ -217,7 +217,7 @@ class TriggerService:
             trigger_id,
             agent_name,
             {
-                "next_trigger": None,
+                "next_fire_at": None,
             },
         )
         return self._store.fetch_one(trigger_id, agent_name)

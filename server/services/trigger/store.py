@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ...logging_config import logger
+from ...migrations import migrate_triggers_schema
 from .records import TriggerRecord
 from .utils import to_storage_timestamp, utc_now
 
@@ -40,7 +41,7 @@ class TriggerStore:
             agent_name TEXT NOT NULL,
             payload TEXT NOT NULL,
             start_time TEXT,
-            next_trigger TEXT,
+            next_fire_at TEXT,
             recurrence_rule TEXT,
             timezone TEXT,
             status TEXT NOT NULL DEFAULT 'active',
@@ -51,11 +52,12 @@ class TriggerStore:
         """
         index_sql = """
         CREATE INDEX IF NOT EXISTS idx_triggers_agent_next
-        ON triggers (agent_name, next_trigger);
+        ON triggers (agent_name, next_fire_at);
         """
         with self._lock, self._connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute(schema_sql)
+            migrate_triggers_schema(conn)  # before the index: an old table still has the old column name
             conn.execute(index_sql)
 
     def insert(self, payload: dict[str, Any]) -> int:
@@ -96,7 +98,7 @@ class TriggerStore:
     def list_for_agent(self, agent_name: str) -> list[TriggerRecord]:
         with self._lock, self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM triggers WHERE agent_name = ? ORDER BY next_trigger IS NULL, next_trigger",
+                "SELECT * FROM triggers WHERE agent_name = ? ORDER BY next_fire_at IS NULL, next_fire_at",
                 (agent_name,),
             ).fetchall()
         return [self._row_to_record(row) for row in rows]
@@ -114,12 +116,12 @@ class TriggerStore:
         return [row["agent_name"] for row in rows]
 
     def fetch_due(self, agent_name: str | None, before_iso: str) -> list[TriggerRecord]:
-        sql = "SELECT * FROM triggers WHERE status = 'active' AND next_trigger IS NOT NULL AND next_trigger <= ?"
+        sql = "SELECT * FROM triggers WHERE status = 'active' AND next_fire_at IS NOT NULL AND next_fire_at <= ?"
         params: list[Any] = [before_iso]
         if agent_name:
             sql += " AND agent_name = ?"
             params.append(agent_name)
-        sql += " ORDER BY next_trigger, id"
+        sql += " ORDER BY next_fire_at, id"
         with self._lock, self._connect() as conn:
             rows = conn.execute(sql, params).fetchall()
         return [self._row_to_record(row) for row in rows]

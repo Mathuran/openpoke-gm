@@ -109,7 +109,7 @@ def _trigger_record_to_payload(record: TriggerRecord) -> dict[str, Any]:
         "id": record.id,
         "payload": record.payload,
         "start_time": record.start_time,
-        "next_trigger": record.next_trigger,
+        "next_fire_at": record.next_fire_at,
         "recurrence_rule": record.recurrence_rule,
         "timezone": record.timezone,
         "status": record.status,
@@ -158,7 +158,7 @@ def _create_trigger_tool(
     return {
         "trigger_id": record.id,
         "status": record.status,
-        "next_trigger": record.next_trigger,
+        "next_fire_at": record.next_fire_at,
         "start_time": record.start_time,
         "timezone": record.timezone,
         "recurrence_rule": record.recurrence_rule,
@@ -208,7 +208,7 @@ def _update_trigger_tool(
     return {
         "trigger_id": record.id,
         "status": record.status,
-        "next_trigger": record.next_trigger,
+        "next_fire_at": record.next_fire_at,
         "start_time": record.start_time,
         "timezone": record.timezone,
         "recurrence_rule": record.recurrence_rule,

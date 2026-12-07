@@ -40,6 +40,7 @@ EXCLUDED = (
     "scripts/vocab_baseline.json",
     "benchmarks/compat.py",
     "server/testdata/",
+    "server/migrations.py",
     "server/wire.py",
     "benchmarks/fixtures/system_prompt_baseline.md",
     "web/package-lock.json",

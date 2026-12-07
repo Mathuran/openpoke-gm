@@ -2,7 +2,7 @@
 
 Nothing here writes. The feed merges:
 
-- the conversation log (``conversation/poke_conversation.log``): user messages, replies,
+- the conversation log (``conversation/conversation.log``): user messages, replies,
   waits, and inbound events tagged with their kind (agent, trigger, watcher, heartbeat);
 - every execution agent log (``execution_agents/<agent>.log``): requests, tool calls, results;
 - the LLM trace (``llm_trace.jsonl``, prompts in ``llm_prompts.jsonl``);
@@ -623,7 +623,7 @@ def _trigger_stream(sources: ActivitySources) -> list[_Item]:
     for trig in triggers:
         row_id = f"tr{trig.id}"
         ts = _parse_iso(trig.created_at) or 0.0
-        when = trig.next_trigger or trig.start_time or "-"
+        when = trig.next_fire_at or trig.start_time or "-"
         summary = f"{trig.status} · next {when}" + (f" · {trig.recurrence_rule}" if trig.recurrence_rule else "")
         if trig.last_error:
             summary += f" · error: {trig.last_error}"

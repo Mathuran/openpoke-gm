@@ -164,7 +164,7 @@ def test_recurring_trigger_is_not_a_reason(monkeypatch):
     from types import SimpleNamespace
 
     every5 = SimpleNamespace(
-        id=1, agent_name="Standup", next_trigger="2026-12-05T10:00:00Z", recurrence_rule="FREQ=MINUTELY;INTERVAL=5"
+        id=1, agent_name="Standup", next_fire_at="2026-12-05T10:00:00Z", recurrence_rule="FREQ=MINUTELY;INTERVAL=5"
     )
     assert _signals_with_triggers(monkeypatch, [every5]).triggers_due_soon == []
 
@@ -172,8 +172,8 @@ def test_recurring_trigger_is_not_a_reason(monkeypatch):
 def test_one_shot_trigger_reason_is_keyed_by_id_not_time(monkeypatch):
     from types import SimpleNamespace
 
-    first = SimpleNamespace(id=7, agent_name="Dentist", next_trigger="2026-12-05T10:00:00Z", recurrence_rule=None)
-    moved = SimpleNamespace(id=7, agent_name="Dentist", next_trigger="2026-12-05T10:05:00Z", recurrence_rule=None)
+    first = SimpleNamespace(id=7, agent_name="Dentist", next_fire_at="2026-12-05T10:00:00Z", recurrence_rule=None)
+    moved = SimpleNamespace(id=7, agent_name="Dentist", next_fire_at="2026-12-05T10:05:00Z", recurrence_rule=None)
     assert _signals_with_triggers(monkeypatch, [first]).triggers_due_soon == ["Dentist (trigger 7)"]
     assert _signals_with_triggers(monkeypatch, [moved]).triggers_due_soon == ["Dentist (trigger 7)"]
 

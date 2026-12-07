@@ -25,7 +25,7 @@ def log(tmp_path, monkeypatch):
     memory = FakeWorkingMemory()
     monkeypatch.setattr(log_mod, "_resolve_working_memory_log", lambda: memory)
     monkeypatch.setattr(ConversationLog, "_notify_summarization", lambda self: None)
-    conv = ConversationLog(tmp_path / "conversation" / "poke_conversation.log")
+    conv = ConversationLog(tmp_path / "conversation" / "conversation.log")
     conv.memory = memory
     return conv
 

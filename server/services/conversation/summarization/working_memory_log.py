@@ -10,11 +10,12 @@ from pathlib import Path
 from .... import wire
 from ....config import data_dir
 from ....logging_config import logger
+from ....migrations import data_file
 from ....utils.timezones import now_in_user_timezone
 from .state import LogEntry, SummaryState
 
 _DATA_DIR = data_dir()
-_WORKING_MEMORY_LOG_PATH = _DATA_DIR / "conversation" / "poke_working_memory.log"
+_WORKING_MEMORY_LOG_NAME = "conversation/working_memory.log"
 
 
 def _encode_payload(payload: str) -> str:
@@ -244,7 +245,7 @@ def get_working_memory_log() -> WorkingMemoryLog:
     if _working_memory_log is None:
         with _factory_lock:
             if _working_memory_log is None:
-                _working_memory_log = WorkingMemoryLog(_WORKING_MEMORY_LOG_PATH)
+                _working_memory_log = WorkingMemoryLog(data_file(_DATA_DIR, _WORKING_MEMORY_LOG_NAME))
     return _working_memory_log
 
 

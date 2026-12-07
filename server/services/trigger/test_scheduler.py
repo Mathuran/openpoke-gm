@@ -37,7 +37,7 @@ def _trigger():
         agent_name="Daily digest",
         payload="do it",
         recurrence_rule=None,
-        next_trigger=None,
+        next_fire_at=None,
         timezone="UTC",
         start_time=None,
     )

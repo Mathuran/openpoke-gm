@@ -120,7 +120,7 @@ export interface Trigger {
   id: number;
   agent_name: string;
   payload: string;
-  next_trigger: string | null;
+  next_fire_at: string | null;
   recurrence_rule: string | null;
   timezone: string | null;
   status: string;

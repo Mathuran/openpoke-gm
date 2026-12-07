@@ -12,7 +12,7 @@ class TriggerRecord(BaseModel):
     agent_name: str
     payload: str
     start_time: str | None = None
-    next_trigger: str | None = None
+    next_fire_at: str | None = None
     recurrence_rule: str | None = None
     timezone: str | None = None
     status: str

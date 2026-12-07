@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Protocol
 from ... import wire
 from ...config import data_dir, get_settings
 from ...logging_config import logger
+from ...migrations import data_file
 from ...schemas import ChatMessage
 from ...utils.timezones import now_in_user_timezone
 from ...utils.turn_context import current_turn
@@ -20,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover - used for type checkers only
 
 
 _DATA_DIR = data_dir()
-_CONVERSATION_LOG_PATH = _DATA_DIR / "conversation" / "poke_conversation.log"
+_CONVERSATION_LOG_PATH = data_file(_DATA_DIR, "conversation/conversation.log")
 
 
 class TranscriptFormatter(Protocol):
