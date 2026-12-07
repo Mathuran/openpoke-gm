@@ -373,6 +373,45 @@ class Bench:
                 kept += len(directory.get(name).aliases)
         return {"cards": len(cards), "aliases_proposed": proposed, "aliases_kept": kept}
 
+    def seed_runs(self, agents: list[dict[str, Any]]) -> None:
+        """Pre-existing execution agents replayed from recorded real runs (the hard routing set, see ``suites.hard_build``).
+
+        Each agent: name, ``log`` (the entries of its own log, in order: [tag, payload]) and ``card_calls`` (the
+        ``touch_request`` / ``record_result`` calls the run made on the agent directory, with the arguments it made
+        them with and how many days ago). The log goes back through the log store and the card through the directory's
+        own two methods, so the card is rebuilt by the same code that built it. On a version without an agent directory
+        (the baseline) only the names and the logs exist. An agent without a log is skipped on both.
+        """
+
+        from datetime import datetime, timedelta
+
+        directory = _agent_directory()
+        logs = _execution_logs()
+        add_agent, _ = _agent_names_api()
+        now = datetime.now(UTC)
+        for agent in agents:
+            name = agent["name"]
+            if not agent["log"]:  # the model never delegated during the build, so this agent never existed
+                continue
+            for tag, payload in agent["log"]:
+                if tag == "agent_request":
+                    logs.record_request(name, payload)
+                elif tag == "agent_action":
+                    logs.record_action(name, payload)
+                elif tag == "tool_response":
+                    tool, _, body = payload.partition(": ")
+                    logs.record_tool_response(name, tool, body)
+                else:
+                    logs.record_agent_response(name, payload)
+            if directory is None:
+                add_agent(name)
+                continue
+            for call in agent["card_calls"]:
+                if call["call"] == "touch_request":
+                    directory.touch_request(name, call["instructions"], now=now - timedelta(days=call["days_ago"]))
+                else:
+                    directory.record_result(name, call["response"], call["tool_args"], grounding=call["grounding"])
+
     @contextlib.contextmanager
     def capture_working_sets(self) -> Iterator[list[str]]:
         """Collect the working set block (the ``<working_set>`` text) the interaction agent is shown on each turn, so a

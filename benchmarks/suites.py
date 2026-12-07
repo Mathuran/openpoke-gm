@@ -33,7 +33,14 @@ class Cfg:
     )  # scale suite: directory sizes (monotone effect, so extremes + one midpoint)
     history: tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed directory of 10
     routing_sizes: tuple[int, ...] = (200,)  # routing suite: directory sizes (110 labelled queries each)
-    routing_file: str | None = None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only
+    routing_file: str | None = (
+        None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only. hard suite: the fixture to use
+    )
+    hard_sizes: tuple[int, ...] = (
+        40,
+        100,
+        200,
+    )  # hard suite: directory sizes (nested: the first n agents of the fixture)
     shard: tuple[int, int] = (0, 1)  # (index, total): this process runs items[index::total] of every suite
     judge_model: str | None = None
     api_key: str | None = None
@@ -583,10 +590,28 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     return {"cases": cases}
 
 
+async def hard(bench: Bench, cfg: Cfg) -> dict[str, Any]:
+    """The hard routing set, end to end (see ``hard_suite``)."""
+
+    from benchmarks import hard_suite
+
+    return await hard_suite.hard(bench, cfg)
+
+
+async def hard_build(bench: Bench, cfg: Cfg) -> dict[str, Any]:
+    """Build the hard routing set's agents from real runs (see ``hard_suite``)."""
+
+    from benchmarks import hard_suite
+
+    return await hard_suite.hard_build(bench, cfg)
+
+
 SUITES = {
     "scale": scale,
     "routing": routing,
     "history": history,
+    "hard": hard,
+    "hard_build": hard_build,
     "personality": personality,
     "workload": workload,
     "injection": injection,

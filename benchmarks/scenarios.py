@@ -255,6 +255,20 @@ def history_set() -> tuple[list[dict], list[dict]]:
     return data["cards"], data["queries"]
 
 
+HARD_FIXTURE = Path(__file__).parent / "fixtures" / "hard_routing.json"
+
+
+def hard_set(path: str | None = None) -> dict:
+    """The hard routing set (agents recorded from real runs, and questions); see ``make_hard_set``."""
+
+    data = json.loads(Path(path or HARD_FIXTURE).read_text(encoding="utf-8"))
+    if not data.get("questions"):
+        raise ValueError(
+            "the hard routing fixture has no questions yet: run `python -m benchmarks.make_hard_set questions`"
+        )
+    return data
+
+
 def dump_routing(n: int, path: str) -> None:
     """Write ``routing_set(n)`` to ``path`` (JSON), to run the identical routing set on another OpenPoke version."""
 

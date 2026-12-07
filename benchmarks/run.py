@@ -40,6 +40,8 @@ DEFAULT_REPEAT = {
     "scale": 3,
     "routing": 1,
     "history": 1,
+    "hard": 1,
+    "hard_build": 1,
     "personality": 2,
     "workload": 3,
     "injection": 2,
@@ -107,6 +109,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument(
         "--routing-file",
         help="routing suite: run a pinned routing set (python -m benchmarks.scenarios dump-routing N OUT.json), e.g. on the baseline",
+    )
+    p.add_argument(
+        "--hard-sizes", default="40,100,200", help="hard suite: directory sizes (the first n agents of the fixture)"
     )
     p.add_argument(
         "--pace",
@@ -205,6 +210,7 @@ async def execute(args: argparse.Namespace) -> int:
         history=tuple(int(x) for x in args.history.split(",") if x),
         routing_sizes=tuple(int(x) for x in args.routing_sizes.split(",") if x),
         routing_file=args.routing_file,
+        hard_sizes=tuple(int(x) for x in args.hard_sizes.split(",") if x),
         judge_model=judge_model,
         api_key=settings.openrouter_api_key,
         no_judge=args.no_judge,
@@ -406,6 +412,8 @@ def run_sharded(args: argparse.Namespace) -> int:
             args.history,
             "--routing-sizes",
             args.routing_sizes,
+            "--hard-sizes",
+            args.hard_sizes,
             "--msgs-per-day",
             str(args.msgs_per_day),
             "--stub-latency",
@@ -484,6 +492,8 @@ CALLS = {
         "live_mail": 12,
     },
     "human_long_turn": 3.5,
+    "hard_build_turn": 8,  # like a find_thread or draft turn of the workload suite
+    "hard": 3.5,  # reply and delegate, a wait, the history search; Jev decisions come on top on the current tree
 }
 
 
@@ -532,6 +542,15 @@ def plan(args: argparse.Namespace) -> int:
         ) * rep("human")
     if "routing" in args.suite.split(","):  # not part of the default run, so only planned when asked for
         items["routing"] = [CALLS["scale"]] * S.ROUTING_QUERIES * len(args.routing_sizes.split(",")) * rep("routing")
+    if "hard_build" in args.suite.split(","):  # paid build of the hard routing set: one real turn per scripted message
+        from benchmarks import hard_world as W
+
+        items["hard_build"] = [CALLS["hard_build_turn"] * len(spec.steps) for spec in W.specs()] * rep("hard_build")
+    if "hard" in args.suite.split(","):
+        questions = (
+            len(S.hard_set(args.routing_file)["questions"]) if args.routing_file or S.HARD_FIXTURE.exists() else 69
+        )
+        items["hard"] = [CALLS["hard"]] * questions * len(args.hard_sizes.split(",")) * rep("hard")
     seconds_per_call, usd_per_call = 2.5, 0.0006  # Haiku-class; Sonnet is about 1.5x slower and 10x dearer per call
     rows, calls_total, seq_total, longest = [], 0.0, 0.0, 0.0
     for suite, costs in items.items():
