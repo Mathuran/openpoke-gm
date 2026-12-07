@@ -105,7 +105,7 @@ async def run_stub_turns(env):
             if event.kind == "user":
                 env.conv.record_user_message(event.text)
             else:
-                env.conv.record_agent_message(event.text, source=event.kind)
+                env.conv.record_agent_message(event.text, kind=event.kind)
         if events[0].kind == "user":
             llm(
                 env.meter,
@@ -130,7 +130,7 @@ async def run_stub_turns(env):
 
 
 def by_verb(rows):
-    return {(r["source"], r["actor"], r["verb"]): r for r in rows}
+    return {(r["stream"], r["actor"], r["verb"]): r for r in rows}
 
 
 async def test_stub_turn_with_one_agent_produces_rows_tied_by_turn(env):
@@ -150,8 +150,8 @@ async def test_stub_turn_with_one_agent_produces_rows_tied_by_turn(env):
     ]
     for key in expected:
         assert key in keyed, (key, sorted(keyed))
-    assert sum(r["source"] == "llm" for r in rows) == 3
-    gmail_rows = [r["verb"] for r in rows if r["source"] == "gmail"]
+    assert sum(r["stream"] == "llm" for r in rows) == 3
+    gmail_rows = [r["verb"] for r in rows if r["stream"] == "gmail"]
     # The audit entry folded into the agent's action; Alice has no mock mailbox, so the reply left.
     assert gmail_rows == ["GMAIL_REPLY_TO_THREAD", "SENT_EXTERNAL"]
     wire = keyed[("gmail", AGENT, "SENT_EXTERNAL")]
@@ -167,20 +167,20 @@ async def test_stub_turn_with_one_agent_produces_rows_tied_by_turn(env):
     assert first != second
     for key in expected[:5]:
         assert keyed[key]["turn"] == first, key
-    llm_turns = sorted((r["actor"], r["turn"] == first) for r in rows if r["source"] == "llm")
+    llm_turns = sorted((r["actor"], r["turn"] == first) for r in rows if r["stream"] == "llm")
     assert llm_turns == [("execution", True), ("interaction", False), ("interaction", True)]
 
     # Rows are time-ordered, ids unique, every field present.
     assert [r["ts"] for r in rows] == sorted(r["ts"] for r in rows)
     assert len({r["id"] for r in rows}) == len(rows)
     assert all(
-        set(r) == {"id", "ts", "turn", "source", "actor", "verb", "object", "status", "summary", "background"}
+        set(r) == {"id", "ts", "turn", "stream", "actor", "verb", "object", "status", "summary", "background"}
         for r in rows
     )
     assert rows[0]["verb"] == "USER_MESSAGE"
 
     rollups = {t["turn"]: t for t in feed["turns"]}
-    assert rollups[first]["wake"] == ["user"] and rollups[second]["wake"] == ["agent"]
+    assert rollups[first]["kinds"] == ["user"] and rollups[second]["kinds"] == ["agent"]
     assert rollups[first]["llm_calls"] == 2 and rollups[second]["llm_calls"] == 1
     assert rollups[first]["cost_usd"] == pytest.approx(0.002)
     assert rollups[first]["agents"] == [AGENT] and rollups[first]["duration_s"] >= 0
@@ -195,10 +195,10 @@ async def test_cursor_returns_only_new_rows(env):
     env.conv.record_user_message("thanks!")
     env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": "from:alice"})  # e.g. the watcher, no agent
     newer = build_feed(env.sources, after=again["cursor"])
-    assert [(r["source"], r["verb"]) for r in newer["rows"]] == [("chat", "USER_MESSAGE")]
+    assert [(r["stream"], r["verb"]) for r in newer["rows"]] == [("chat", "USER_MESSAGE")]
     assert newer["background"]["rows"] == 1  # the watcher-style poll is hidden, but counted
     with_bg = build_feed(env.sources, after=again["cursor"], background=True)
-    assert [(r["source"], r["verb"]) for r in with_bg["rows"]] == [
+    assert [(r["stream"], r["verb"]) for r in with_bg["rows"]] == [
         ("chat", "USER_MESSAGE"),
         ("gmail", "GMAIL_FETCH_EMAILS"),
     ]
@@ -225,7 +225,7 @@ async def test_cleared_logs_restart_the_cursor(env):
     env.conv.clear()
     env.conv.record_user_message("fresh start")
     rows = build_feed(env.sources, after=cursor)["rows"]
-    assert [r["summary"] for r in rows if r["source"] == "chat"] == ["fresh start"]
+    assert [r["summary"] for r in rows if r["stream"] == "chat"] == ["fresh start"]
 
 
 def test_bad_cursor_is_rejected(env):
@@ -247,7 +247,7 @@ async def test_detail_has_args_result_and_prompt(env):
     interaction_row = next(
         r
         for r in rows
-        if r["source"] == "llm"
+        if r["stream"] == "llm"
         and r["turn"] == keyed[("chat", "user", "USER_MESSAGE")]["turn"]
         and r["actor"] == "interaction"
     )
@@ -295,19 +295,19 @@ def test_legacy_lines_get_a_turn_by_time(env):
     )
     env.mock.audit.clear()
     rows = build_feed(env.sources)["rows"]
-    chat = [r for r in rows if r["source"] in ("chat", "agent")]
+    chat = [r for r in rows if r["stream"] in ("chat", "agent")]
     assert [r["turn"] for r in chat] == ["t_old", "t_old", "t_old", None]
     legacy_result = chat[1]
-    assert (legacy_result["source"], legacy_result["actor"], legacy_result["status"]) == ("agent", "Bob-cal", "error")
+    assert (legacy_result["stream"], legacy_result["actor"], legacy_result["status"]) == ("agent", "Bob-cal", "error")
     assert any(r["id"] == "llm:1" for r in rows)  # trace lines without an id still show
 
 
 def test_watcher_trigger_and_wire_rows(env):
     from server.services.trigger.records import TriggerRecord
 
-    env.conv.record_agent_message("Important: invoice overdue", source="watcher")
-    env.conv.record_agent_message("[SUCCESS] Standup-reminder: sent", source="trigger")
-    env.conv.record_agent_message("idle 3h", source="heartbeat")
+    env.conv.record_agent_message("Important: invoice overdue", kind="watcher")
+    env.conv.record_agent_message("[SUCCESS] Standup-reminder: sent", kind="trigger")
+    env.conv.record_agent_message("idle 3h", kind="heartbeat")
     env.mock.execute(
         "GMAIL_REPLY_TO_THREAD",
         "u1",
@@ -342,7 +342,7 @@ def test_new_lines_outside_a_turn_keep_no_turn(env):
     with turn_scope("t_busy"):
         env.conv.record_user_message("in a turn")
         llm(env.meter, "server.agents.interaction_agent.runtime")
-    env.conv.record_agent_message("Important email from Bob", source="watcher")  # same second, no turn
+    env.conv.record_agent_message("Important email from Bob", kind="watcher")  # same second, no turn
     llm(env.meter, "server.services.gmail.importance_classifier")
     rows = build_feed(env.sources, background=True)["rows"]
     assert {(r["actor"], r["turn"]) for r in rows} == {
@@ -399,7 +399,7 @@ def test_one_reply_is_one_row_whose_actor_is_the_agent(env, real_tools):
     replies = [r for r in feed["rows"] if "reply" in r["verb"].lower()]
     assert len(replies) == 1, replies
     (reply,) = replies
-    assert (reply["source"], reply["actor"], reply["verb"], reply["status"]) == (
+    assert (reply["stream"], reply["actor"], reply["verb"], reply["status"]) == (
         "gmail",
         agent,
         "GMAIL_REPLY_TO_THREAD",
@@ -442,7 +442,7 @@ def test_search_task_fetches_nest_under_it(env):
     env.sources.agent_names = lambda: [agent]
 
     feed = build_feed(env.sources)
-    gmail = [r for r in feed["rows"] if r["source"] == "gmail"]
+    gmail = [r for r in feed["rows"] if r["stream"] == "gmail"]
     assert [(r["actor"], r["verb"]) for r in gmail] == [(agent, "task_email_search")]
     assert gmail[0]["turn"] == "t_search" and "2 Gmail call(s)" in gmail[0]["summary"]
     detail = get_detail(gmail[0]["id"], env.sources)["detail"]
@@ -463,4 +463,4 @@ def test_trigger_tool_log_folds_into_the_agents_call(env):
         env.logs.record_action(agent, 'Calling createTrigger with: {"payload": "standup"}')
     env.sources.agent_names = lambda: [agent]
     rows = [r for r in build_feed(env.sources)["rows"] if "trigger" in r["verb"].lower()]
-    assert [(r["actor"], r["verb"], r["source"]) for r in rows] == [(agent, "createTrigger", "trigger")]
+    assert [(r["actor"], r["verb"], r["stream"]) for r in rows] == [(agent, "createTrigger", "trigger")]

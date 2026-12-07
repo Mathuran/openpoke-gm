@@ -31,7 +31,7 @@ async def test_feed_cursor_and_detail(client, env):  # noqa: F811
 
     feed = client.get("/api/v1/activity").json()
     assert set(feed) == {"rows", "turns", "cursor", "has_more", "background"}
-    verbs = [(r["source"], r["actor"], r["verb"]) for r in feed["rows"]]
+    verbs = [(r["stream"], r["actor"], r["verb"]) for r in feed["rows"]]
     assert ("gmail", AGENT, "GMAIL_REPLY_TO_THREAD") in verbs and ("chat", "user", "USER_MESSAGE") in verbs
     assert len(feed["turns"]) == 2 and all(t["llm_calls"] >= 1 for t in feed["turns"])
 
@@ -45,7 +45,7 @@ async def test_feed_cursor_and_detail(client, env):  # noqa: F811
     new = client.get("/api/v1/activity", params={"after": empty["cursor"]}).json()
     assert [r["summary"] for r in new["rows"]] == ["one more"]
 
-    llm_row = next(r for r in feed["rows"] if r["source"] == "llm" and r["actor"] == "interaction")
+    llm_row = next(r for r in feed["rows"] if r["stream"] == "llm" and r["actor"] == "interaction")
     detail = client.get(f"/api/v1/activity/{llm_row['id']}").json()
     assert detail["row"] == llm_row
     assert detail["detail"]["prompt"]["id"] == llm_row["id"]

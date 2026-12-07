@@ -20,7 +20,7 @@ import {
 const POLL_MS = 1000;
 const KEEP_ROWS = 3000;
 
-const SOURCE_DOT: Record<string, string> = {
+const STREAM_DOT: Record<string, string> = {
   chat: 'bg-sky-500',
   agent: 'bg-violet-500',
   gmail: 'bg-rose-500',
@@ -28,7 +28,7 @@ const SOURCE_DOT: Record<string, string> = {
   trigger: 'bg-emerald-500',
 };
 
-const WAKE_CHIP: Record<string, string> = {
+const KIND_CHIP: Record<string, string> = {
   user: 'bg-sky-50 text-sky-700 ring-sky-200',
   agent: 'bg-violet-50 text-violet-700 ring-violet-200',
   watcher: 'bg-amber-50 text-amber-700 ring-amber-200',
@@ -195,9 +195,9 @@ function TurnDivider({ group }: { group: Group }) {
   return (
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 border-y border-gray-200 bg-gray-50/95 px-3 py-1 font-sans text-[11px] text-gray-600">
       <span className="font-medium text-gray-700">turn {clock(t.started)}</span>
-      {t.wake.map((w) => (
-        <span key={w} className={clsx('rounded-full px-1.5 ring-1 ring-inset', WAKE_CHIP[w] || WAKE_CHIP.heartbeat)}>
-          {w}
+      {t.kinds.map((k) => (
+        <span key={k} className={clsx('rounded-full px-1.5 ring-1 ring-inset', KIND_CHIP[k] || KIND_CHIP.heartbeat)}>
+          {k}
         </span>
       ))}
       <span>
@@ -216,19 +216,19 @@ function TurnDivider({ group }: { group: Group }) {
 }
 
 const actorLabel = (row: ActivityRow) => {
-  if (row.source === 'llm') return row.actor === 'interaction' ? 'interaction agent' : row.actor;
-  if (row.source === 'chat') return row.actor === 'user' ? 'you' : row.actor;
+  if (row.stream === 'llm') return row.actor === 'interaction' ? 'interaction agent' : row.actor;
+  if (row.stream === 'chat') return row.actor === 'user' ? 'you' : row.actor;
   return row.actor;
 };
 
 const verbLabel = (row: ActivityRow) => {
-  if (row.source === 'llm') return 'llm';
+  if (row.stream === 'llm') return 'llm';
   if (/^[A-Z_]+$/.test(row.verb) && !row.verb.startsWith('GMAIL_')) return row.verb.toLowerCase().replace(/_/g, ' ');
   return row.verb;
 };
 
 const rowText = (row: ActivityRow) => {
-  if (row.source === 'gmail' && row.object && !row.summary.includes(row.object)) return `${row.object} ${row.summary}`;
+  if (row.stream === 'gmail' && row.object && !row.summary.includes(row.object)) return `${row.object} ${row.summary}`;
   return row.summary || row.object;
 };
 
@@ -254,8 +254,8 @@ function FeedRow({ row, open, onToggle, onOpenThread }: FeedRowProps) {
       >
         <span className="shrink-0 text-gray-400">{clock(row.ts)}</span>
         <span
-          className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', SOURCE_DOT[row.source] || 'bg-gray-300')}
-          title={row.source}
+          className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', STREAM_DOT[row.stream] || 'bg-gray-300')}
+          title={row.stream}
         />
         <span className="max-w-[11rem] shrink-0 truncate font-medium" title={row.actor}>
           {actorLabel(row)}
@@ -263,7 +263,7 @@ function FeedRow({ row, open, onToggle, onOpenThread }: FeedRowProps) {
         <span
           className={clsx(
             'shrink-0',
-            row.source === 'gmail' ? 'text-rose-700' : 'text-gray-500',
+            row.stream === 'gmail' ? 'text-rose-700' : 'text-gray-500',
             failed && 'text-red-700',
           )}
         >
@@ -273,7 +273,7 @@ function FeedRow({ row, open, onToggle, onOpenThread }: FeedRowProps) {
           {rowText(row)}
         </span>
         <span className={clsx('shrink-0', failed ? 'text-red-600' : 'text-emerald-600')}>
-          {failed ? '✗' : row.source === 'gmail' ? '✓' : ''}
+          {failed ? '✗' : row.stream === 'gmail' ? '✓' : ''}
         </span>
       </button>
       {open && <RowDetail id={row.id} onOpenThread={onOpenThread} />}
@@ -328,7 +328,11 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
         </button>
       )}
       {d.kind === 'chat' && (
-        <Block label={d.wake ? `text · woke the interaction agent as ${d.wake}` : 'text'} value={d.text} plain />
+        <Block
+          label={d.inbound_kind ? `text · woke the interaction agent as ${d.inbound_kind}` : 'text'}
+          value={d.text}
+          plain
+        />
       )}
       {d.kind === 'agent' && (
         <>

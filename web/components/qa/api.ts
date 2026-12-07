@@ -1,12 +1,12 @@
 // Types and fetch helpers for the QA panel (activity feed, mock Gmail, state).
 
-export type Source = 'chat' | 'agent' | 'gmail' | 'llm' | 'trigger';
+export type Stream = 'chat' | 'agent' | 'gmail' | 'llm' | 'trigger';
 
 export interface ActivityRow {
   id: string;
   ts: string;
   turn: string | null;
-  source: Source;
+  stream: Stream;
   actor: string;
   verb: string;
   object: string;
@@ -20,7 +20,7 @@ export interface TurnRollup {
   started: string | null;
   ended: string | null;
   duration_s: number | null;
-  wake: string[];
+  kinds: string[];
   llm_calls: number;
   cost_usd: number;
   prompt_tokens: number;

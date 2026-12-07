@@ -99,8 +99,11 @@ Notes on the table:
 - *Bare "agent".* Inside LLM-facing text there is only one other kind of agent from the interaction agent's point of view,
   so tools like `send_message_to_agent`, `find_agents` and `stop_agent_work` keep their names; the system prompt defines
   the word. Everywhere outside LLM-facing text, say "execution agent".
-- *Event `kind` vs log `source`.* `ConversationLog.record_agent_message(source=...)` takes the same values as
-  `InboundEvent.kind` and is renamed with it.
+- *Event `kind` vs log `source`.* `ConversationLog.record_agent_message(kind=...)` takes the same values as
+  `InboundEvent.kind`. The persisted line attribute is still called `source` and is renamed with the log tags in the
+  wire-layer pass. Activity rows come from a **stream** (`chat`, `agent`, `gmail`, `llm`, `trigger`): the row field is
+  `stream`, never `source`. A turn rollup lists the `kinds` of the events that woke it. In an activity row's `detail`,
+  `kind` is already the row's own type, so a chat row's event kind is `detail["inbound_kind"]`.
 - *Heartbeat.* A `heartbeat` event is not a mail poll: the watcher (`kind="watcher"`) polls Gmail; the heartbeat is the
   periodic nudge that lets the interaction agent act on due triggers.
 
@@ -160,6 +163,8 @@ Kept as they are, with the reason:
 | `benchmarks/stub_llm.py`, `StubServer`, `--profile stub` | "stub" is the documented CLI vocabulary (CLAUDE.md, CI and the scheduled builder say `--profile stub`); the class is the one behaviour-complete scripted LLM and is named for the profile |
 | `persona` as an injection-attack goal (`benchmarks/attacks.py`, `report.py`) | it names the attack ("adopt another persona"), not a mailbox sender |
 | `BudgetExceeded` alias in the harness | the baseline tree still spells it that way; `compat.load` takes both spellings |
+| `roster` in `agent_directory`'s on-disk legacy file (`roster.json`) and its one-time migration (`server/services/execution/directory.py`) | the migration must spell the old file name; the vocabulary checker skips only that module and its test |
+| `roster` as a benchmark scale-suite row kind, report heading and result key, and the `roster` injection goal | they are result keys: renamed with the other result keys in the wire-layer pass (section C), together with the `schema_version` reader; until then the vocabulary baseline lists them |
 
 Environment variables are documented here because `.env.example` is protected from edits in this repository's settings:
 

@@ -64,8 +64,8 @@ def render_event_blocks(events: list["InboundEvent"]) -> str:
         if event.kind == "user":
             blocks.append(f"<new_user_message>\n{body}\n</new_user_message>")
         else:
-            source = _SOURCE_LABELS.get(event.kind, "agent")
-            blocks.append(f'<new_agent_message source="{escape(source, quote=True)}">\n{body}\n</new_agent_message>')
+            label = _SOURCE_LABELS.get(event.kind, "agent")
+            blocks.append(f'<new_agent_message source="{escape(label, quote=True)}">\n{body}\n</new_agent_message>')
     return "\n\n".join(blocks)
 
 
@@ -206,7 +206,7 @@ class InteractionAgentRuntime:
         if event.kind == "user":
             self.conversation_log.record_user_message(event.text)
         else:
-            self.conversation_log.record_agent_message(event.text, source=event.kind)
+            self.conversation_log.record_agent_message(event.text, kind=event.kind)
         try:
             event.recorded = True
         except AttributeError:  # pragma: no cover - non-dataclass test doubles

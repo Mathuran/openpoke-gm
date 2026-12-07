@@ -31,8 +31,8 @@ def log(tmp_path, monkeypatch):
 
 
 def test_source_is_written_as_an_attribute_and_round_trips(log):
-    log.record_agent_message("[SUCCESS] Alice-invoices: replied", source="agent")
-    log.record_agent_message("Important email from Bob", source="watcher")
+    log.record_agent_message("[SUCCESS] Alice-invoices: replied", kind="agent")
+    log.record_agent_message("Important email from Bob", kind="watcher")
     log.record_agent_message("no source given")
 
     lines = log._path.read_text().splitlines()
@@ -57,7 +57,7 @@ def test_turn_id_is_recorded_inside_a_turn_only(log):
     log.record_user_message("outside")
     with turn_scope("t_abc") as tid:
         log.record_user_message("inside")
-        log.record_agent_message("result", source="trigger")
+        log.record_agent_message("result", kind="trigger")
     attrs = [a for _, a, _ in log.iter_records()]
     assert "turn" not in attrs[0]
     assert attrs[1]["turn"] == tid == "t_abc"
@@ -83,7 +83,7 @@ def test_legacy_lines_without_attributes_still_parse(log):
 def test_transcript_rendering_is_byte_identical_with_and_without_attributes(tmp_path, log, monkeypatch):
     with turn_scope():
         log.record_user_message("email <Sam> about Q4")
-        log.record_agent_message('[SUCCESS] Sam-email: sent "Q4"', source="agent")
+        log.record_agent_message('[SUCCESS] Sam-email: sent "Q4"', kind="agent")
         log.record_reply("Done & dusted")
         log.record_wait("waiting on agent")
     tagged = log.load_transcript()

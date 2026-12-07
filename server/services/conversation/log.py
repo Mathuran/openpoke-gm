@@ -164,11 +164,11 @@ class ConversationLog:
         timestamp = self._append("user_message", content)
         self._working_memory_log.append_entry("user_message", content, timestamp)
 
-    def record_agent_message(self, content: str, source: str | None = None) -> None:
-        """Record a non-user inbound event; ``source`` is the event kind
-        (agent, watcher, trigger, heartbeat). Old lines have no source."""
+    def record_agent_message(self, content: str, kind: str | None = None) -> None:
+        """Record a non-user inbound event; ``kind`` is the event kind (agent, watcher, trigger, heartbeat).
+        It is stored as the line's ``source`` attribute, which old lines lack."""
 
-        timestamp = self._append("agent_message", content, source=source)
+        timestamp = self._append("agent_message", content, source=kind)
         self._working_memory_log.append_entry("agent_message", content, timestamp)
 
     def record_reply(self, content: str) -> None:

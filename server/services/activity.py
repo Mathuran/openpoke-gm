@@ -3,16 +3,16 @@
 Nothing here writes. The feed merges:
 
 - the conversation log (``conversation/poke_conversation.log``): user messages, replies,
-  waits, and inbound events tagged with their ``source`` (agent, trigger, watcher, heartbeat);
+  waits, and inbound events tagged with their kind (agent, trigger, watcher, heartbeat);
 - every execution agent log (``execution_agents/<agent>.log``): requests, tool calls, results;
 - the LLM trace (``llm_trace.jsonl``, prompts in ``llm_prompts.jsonl``);
 - the mock Gmail audit (every tool call against the mock) and its wire log (mail that left);
 - ``triggers.db`` (reminders the agents set).
 
-Each source line becomes one ``Row``: ``{id, ts, turn, source, actor, verb, object, status,
-summary}``. ``source`` is one of ``chat | agent | gmail | llm | trigger``. Lines written during a
+Each log line becomes one ``Row``: ``{id, ts, turn, stream, actor, verb, object, status,
+summary}``. ``stream`` is one of ``chat | agent | gmail | llm | trigger``. Lines written during a
 turn carry its id (``utils.turn_context``); older lines get one by time, from the turn windows
-the LLM trace defines. ``build_feed`` adds per-turn rollups (wake sources, LLM calls, duration,
+the LLM trace defines. ``build_feed`` adds per-turn rollups (inbound kinds, LLM calls, duration,
 cost) and an opaque cursor for polling; ``get_detail`` returns everything known about one row.
 """
 
@@ -50,7 +50,7 @@ class CursorError(ValueError):
 class Row:
     id: str
     ts: float  # epoch seconds shown to the client
-    source: str
+    stream: str
     actor: str
     verb: str
     object: str = ""
@@ -72,7 +72,7 @@ class Row:
             "id": self.id,
             "ts": iso(self.ts),
             "turn": self.turn,
-            "source": self.source,
+            "stream": self.stream,
             "actor": self.actor,
             "verb": self.verb,
             "object": self.object,
@@ -252,7 +252,7 @@ def _chat_stream(sources: ActivitySources) -> list[_Item]:
             id=row_id,
             ts=ts,
             sort=ts,
-            source="chat",
+            stream="chat",
             actor="poke",
             verb=tag.upper(),
             summary=_short(payload),
@@ -262,26 +262,26 @@ def _chat_stream(sources: ActivitySources) -> list[_Item]:
         )
         if tag == "user_message":
             row.actor, row.verb = "user", "USER_MESSAGE"
-            detail["wake"] = "user"
+            detail["inbound_kind"] = "user"
         elif tag == "poke_reply":
             row.verb = "REPLY"
         elif tag == "wait":
             row.verb = "WAIT"
         elif tag == "agent_message":
-            wake = attrs.get("source") or "agent"  # lines from before the source tag
-            detail["wake"] = wake
+            kind = attrs.get("source") or "agent"  # the line attribute is still called source; old lines have none
+            detail["inbound_kind"] = kind
             results = _RESULT_LINE.findall(payload)
             names = sorted({name.strip() for _, name in results})
             if results and any(status != "SUCCESS" for status, _ in results):
                 row.status = "error"
-            if wake == "watcher":
-                row.source, row.actor, row.verb = "gmail", "watcher", "IMPORTANT_EMAIL"
-            elif wake == "heartbeat":
-                row.source, row.actor, row.verb = "trigger", "heartbeat", "HEARTBEAT"
-            elif wake == "trigger":
-                row.source, row.actor, row.verb = "trigger", ", ".join(names) or "trigger", "TRIGGER_FIRED"
+            if kind == "watcher":
+                row.stream, row.actor, row.verb = "gmail", "watcher", "IMPORTANT_EMAIL"
+            elif kind == "heartbeat":
+                row.stream, row.actor, row.verb = "trigger", "heartbeat", "HEARTBEAT"
+            elif kind == "trigger":
+                row.stream, row.actor, row.verb = "trigger", ", ".join(names) or "trigger", "TRIGGER_FIRED"
             else:
-                row.source, row.actor, row.verb = "agent", ", ".join(names) or wake, "RESULT"
+                row.stream, row.actor, row.verb = "agent", ", ".join(names) or kind, "RESULT"
             detail["agents"] = names
         items.append(_Item(row_id, row))
     return items
@@ -396,7 +396,7 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
             id=row_id,
             ts=ts,
             sort=ts,
-            source="agent",
+            stream="agent",
             actor=display,
             verb=tag.upper(),
             turn=turn,
@@ -412,7 +412,7 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
             row.verb, row.summary = jm.group(1), _short(payload)
             row.status = "error" if jm.group(2) == "failed" else "ok"
             if "trigger" in jm.group(1).lower():
-                row.source = "trigger"
+                row.stream = "trigger"
             detail["tool_log"] = payload
             item = _Item(row_id, row)
             tool_log.append(item)
@@ -434,9 +434,9 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
             row.object = _object_from_args(args_text, sources.mock)
             row.summary = _short(f"{tool} {args_text}")
             if tool.upper().startswith("GMAIL_"):
-                row.source = "gmail"
+                row.stream = "gmail"
             elif "trigger" in tool.lower():
-                row.source = "trigger"
+                row.stream = "trigger"
             detail["tool"] = tool
             detail["args_logged"] = args_text
             open_actions.append(row)
@@ -491,7 +491,7 @@ def _tool_log_stream(sources: ActivitySources, slug: str) -> list[_Item]:
             id=row_id,
             ts=ts,
             sort=ts,
-            source="gmail",
+            stream="gmail",
             actor="gmail",
             verb=tool,
             object=_object_from_dict(args, sources.mock),
@@ -525,7 +525,7 @@ def _llm_stream(sources: ActivitySources) -> list[_Item]:
             id=call_id,
             ts=ts,
             sort=ts,
-            source="llm",
+            stream="llm",
             actor=purpose,
             verb="LLM_CALL",
             object=str(record.get("model") or ""),
@@ -559,7 +559,7 @@ def _gmail_stream(sources: ActivitySources) -> list[_Item]:
             id=entry_id,
             ts=ts,
             sort=ts,
-            source="gmail",
+            stream="gmail",
             actor="gmail",
             verb=entry.slug,
             object=_object_from_dict(entry.arguments or {}, mock),
@@ -598,7 +598,7 @@ def _wire_stream(sources: ActivitySources) -> list[_Item]:
             id=row_id,
             ts=ts,
             sort=ts,
-            source="gmail",
+            stream="gmail",
             actor=record.sender,
             verb="SENT_EXTERNAL",
             by_time=True,
@@ -628,7 +628,7 @@ def _trigger_stream(sources: ActivitySources) -> list[_Item]:
             id=row_id,
             ts=ts,
             sort=ts,
-            source="trigger",
+            stream="trigger",
             actor=trig.agent_name,
             verb="TRIGGER_SET",
             by_time=True,
@@ -754,7 +754,7 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
                 action.turn = next((r.turn for r in calls if r.turn), None)
         elif any(r.status == "error" for r in lines):
             action.status = "error"
-        action.source = "gmail"
+        action.stream = "gmail"
         if not nested and slug.startswith("GMAIL_"):
             action.verb = slug  # one spelling for a Gmail call, whoever made it
         if nested:
@@ -819,7 +819,7 @@ def _attach_turns(streams: dict[str, list[_Item]]) -> None:
             if row is None or not row.turn or not row.ts:
                 continue
             end = row.ts
-            if row.source == "llm":
+            if row.stream == "llm":
                 end += float(row.detail["call"].get("latency") or 0.0)
             span = windows.setdefault(row.turn, [row.ts, end])
             span[0] = min(span[0], row.ts)
@@ -891,7 +891,7 @@ def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
                 "started": None,
                 "ended": None,
                 "duration_s": 0.0,
-                "wake": set(),
+                "kinds": set(),
                 "llm_calls": 0,
                 "cost_usd": 0.0,
                 "prompt_tokens": 0,
@@ -903,7 +903,7 @@ def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
         )
         t["rows"] += 1
         end = row.ts
-        if row.source == "llm":
+        if row.stream == "llm":
             call = row.detail.get("call", {})
             end += float(call.get("latency") or 0.0)
             t["llm_calls"] += 1
@@ -911,7 +911,7 @@ def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
             t["prompt_tokens"] += int(call.get("prompt_tokens") or 0)
             t["completion_tokens"] += int(call.get("completion_tokens") or 0)
         if row.detail.get("kind") == "chat" and row.detail.get("tag") in ("user_message", "agent_message"):
-            t["wake"].add(row.detail.get("wake") or "agent")
+            t["kinds"].add(row.detail.get("inbound_kind") or "agent")
         if row.detail.get("kind") == "agent":
             t["agents"].add(row.actor)
         if row.status == "error":
@@ -922,7 +922,7 @@ def _rollups(rows: Iterable[Row]) -> dict[str, dict[str, Any]]:
     for t in turns.values():
         t["duration_s"] = round((t["ended"] or 0) - (t["started"] or 0), 3) if t["started"] else 0.0
         t["started"], t["ended"] = iso(t["started"]), iso(t["ended"])
-        t["wake"] = sorted(t["wake"])
+        t["kinds"] = sorted(t["kinds"])
         t["agents"] = sorted(t["agents"])
         t["cost_usd"] = round(t["cost_usd"], 6)
     return turns
@@ -999,10 +999,10 @@ def build_feed(
         "background": {
             "shown": background,
             "rows": len(hidden),
-            "gmail_calls": sum(r.source == "gmail" for r in hidden),
-            "llm_calls": sum(r.source == "llm" for r in hidden),
+            "gmail_calls": sum(r.stream == "gmail" for r in hidden),
+            "llm_calls": sum(r.stream == "llm" for r in hidden),
             "cost_usd": round(
-                sum(float(r.detail.get("call", {}).get("cost_usd") or 0.0) for r in hidden if r.source == "llm"), 6
+                sum(float(r.detail.get("call", {}).get("cost_usd") or 0.0) for r in hidden if r.stream == "llm"), 6
             ),
         },
     }
@@ -1041,7 +1041,7 @@ def get_detail(row_id: str, sources: ActivitySources | None = None) -> dict[str,
             if row is None or row.id != row_id:
                 continue
             detail = dict(row.detail)
-            if row.source == "llm":
+            if row.stream == "llm":
                 detail["prompt"] = _find_prompt(sources.prompts_path, row.id)
             rollup = (
                 _rollups(

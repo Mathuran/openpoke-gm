@@ -13,14 +13,14 @@ from server.services.execution.directory import AgentRecord
 class FakeLog:
     def __init__(self):
         self.entries = []
-        self.sources = []
+        self.kinds = []
 
     def record_user_message(self, t):
         self.entries.append(("user", t))
 
-    def record_agent_message(self, t, source=None):
+    def record_agent_message(self, t, kind=None):
         self.entries.append(("agent", t))
-        self.sources.append(source)
+        self.kinds.append(kind)
 
     def record_reply(self, t):
         self.entries.append(("reply", t))
@@ -107,7 +107,7 @@ async def test_handle_events_renders_grouped_blocks(runtime, monkeypatch):
         ("agent", "[SUCCESS] B: reminded"),
         ("user", "thanks"),
     ]
-    assert runtime.conversation_log.sources[:2] == ["agent", "trigger"]  # event.kind reaches the log
+    assert runtime.conversation_log.kinds[:2] == ["agent", "trigger"]  # event.kind reaches the log
 
 
 # ---- async Jev working set --------------------------------------------------
