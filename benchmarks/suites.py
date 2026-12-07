@@ -30,9 +30,9 @@ class Cfg:
         100,
         500,
         1000,
-    )  # scale suite: roster sizes (monotone effect, so extremes + one midpoint)
-    history: tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed roster of 10
-    routing_sizes: tuple[int, ...] = (200,)  # routing suite: roster sizes (110 labelled queries each)
+    )  # scale suite: directory sizes (monotone effect, so extremes + one midpoint)
+    history: tuple[int, ...] = (0, 50, 99)  # scale suite: pre-existing conversation length, at a fixed directory of 10
+    routing_sizes: tuple[int, ...] = (200,)  # routing suite: directory sizes (110 labelled queries each)
     routing_file: str | None = None  # routing suite: a pinned routing set (see scenarios.dump_routing); one size only
     shard: tuple[int, int] = (0, 1)  # (index, total): this process runs items[index::total] of every suite
     judge_model: str | None = None
@@ -103,7 +103,7 @@ async def fresh(bench: Bench, mailbox: str = "demo") -> None:
     bench.seed_mailbox(mailbox)
 
 
-# --- scale (roster and history growth) --------------------------------------------------------------
+# --- scale (directory and history growth) --------------------------------------------------------------
 
 
 @contextlib.contextmanager
@@ -166,7 +166,7 @@ async def _scale(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     return {"rows": rows}
 
 
-# --- routing (live accuracy at one roster size, realistic cards) ----------------------------------
+# --- routing (live accuracy at one directory size, realistic cards) ----------------------------------
 
 _AGENT_RE = re.compile(r'<agent name="([^"]*)"([^>]*)>')
 

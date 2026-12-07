@@ -62,7 +62,7 @@ def test_recall_at_50_is_the_stage1_ceiling():
         assert m["recall@50 paraphrase"] >= m["recall@8 paraphrase"]
         # a hit in the top 8 is always a hit in the top 50 (same sort, longer prefix)
         assert all(b or not a for a, b in zip(m["hits"]["@8"], m["hits"]["@50"]))
-    records, queries = rb.build_directory(50)  # at N = 50 the top 50 is the whole roster
+    records, queries = rb.build_directory(50)  # at N = 50 the top 50 is the whole directory
     assert rb.evaluate(rb.strip_aliases(records), queries)["recall@50"] == 1.0
 
 

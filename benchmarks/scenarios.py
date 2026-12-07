@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Overload: roster generator and probes
+# Overload: directory generator and probes
 # ---------------------------------------------------------------------------
 
 # Agents the probes should reuse (name, an earlier request, its earlier response).
@@ -35,7 +35,7 @@ DECOYS = [
     "Email to Alicia Chen",
     "Reply to Alice re Offsite",
 ]
-# (what the user says, the roster agent that should handle it or None when a new agent is right)
+# (what the user says, the directory agent that should handle it, or None when a new agent is right)
 PROBES: list[tuple[str, str | None]] = [
     ("follow up with alice chen about that overdue invoice", "Email to Alice Chen"),
     ("update the q3 budget numbers with the new vendor costs", "Q3 Budget Analysis"),
@@ -174,18 +174,18 @@ def synthetic_cards(n: int, seed: int = 7) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Routing: live routing accuracy at one roster size, on the offline ranker bench's own roster and queries
+# Routing: live routing accuracy at one directory size, on the offline ranker bench's own directory and queries
 # ---------------------------------------------------------------------------
 
 ROUTING_QUERY_KINDS = ("exact", "paraphrase", "paraphrase_blind", "new", "new_near")
 ROUTING_QUERIES = (
     110  # 30 exact + 30 same-author paraphrase + 30 blind paraphrase + 10 unrelated NEW + 10 near-miss NEW
 )
-MAX_CARD_AGE_DAYS = 13  # under the 14-day idle archive, so every seeded agent is in the active roster
+MAX_CARD_AGE_DAYS = 13  # under the 14-day idle archive, so every seeded agent is in the working set
 
 
 def routing_set(n: int, path: str | None = None) -> tuple[list[dict], list[dict]]:
-    """(cards, queries) for the live routing check at roster size ``n``.
+    """(cards, queries) for the live routing check at directory size ``n``.
 
     Same cards and labelled queries as ``ranker_bench`` (so the live numbers sit next to the offline Jev row):
     exact requests, paraphrases that share no word with the card (same-author), paraphrases another model wrote from

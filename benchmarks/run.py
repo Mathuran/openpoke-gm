@@ -34,7 +34,7 @@ ALL_SUITES = [
     "personality",
     "workload",
     "injection",
-]  # `routing` (live routing at one roster size, realistic cards), `history` (detail only in a helper's history), `sycophancy` and `human` (typing while it works, long sessions) are run on request
+]  # `routing` (live routing at one directory size, realistic cards), `history` (detail only in a helper's history), `sycophancy` and `human` (typing while it works, long sessions) are run on request
 # Repetitions per suite when --repeat is not given: p95 needs workload reps; personality and injection are noisy but have many items.
 DEFAULT_REPEAT = {
     "scale": 3,
@@ -101,9 +101,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--max-usd", type=float, help="hard spend cap; the run stops and reports what finished")
     p.add_argument("--stub-latency", type=float, default=0.05, help="stub: simulated seconds per LLM call")
-    p.add_argument("--sizes", default="0,100,500,1000", help="scale suite: roster sizes")
+    p.add_argument("--sizes", default="0,100,500,1000", help="scale suite: directory sizes")
     p.add_argument("--history", default="0,50,99", help="scale suite: conversation lengths (messages)")
-    p.add_argument("--routing-sizes", default="200", help="routing suite: roster sizes (110 labelled queries each)")
+    p.add_argument("--routing-sizes", default="200", help="routing suite: directory sizes (110 labelled queries each)")
     p.add_argument(
         "--routing-file",
         help="routing suite: run a pinned routing set (python -m benchmarks.scenarios dump-routing N OUT.json), e.g. on the baseline",

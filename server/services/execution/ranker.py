@@ -44,7 +44,7 @@ LIKELY_NEW_FLOOR = 0.4
 #     the runner-up matched about twice the evidence (typically the person, address
 #     or subject the runner-up lacks); closer than that is the near-duplicate case
 #     Jev exists for.
-#   JEV_SKIP_MIN_SCORE 4.0: in a ~50-agent roster one distinctive term is worth
+#   JEV_SKIP_MIN_SCORE 4.0: in a ~50-agent directory one distinctive term is worth
 #     about 3.5 (idf = ln(1 + 49.5/1.5)), so 4.0 means more than a one-word
 #     coincidence. A weaker leader may be a new task, and only Jev can say NEW.
 JEV_SKIP_RATIO = 2.0

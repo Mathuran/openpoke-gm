@@ -6,7 +6,7 @@ Compares rankers on synthetic rosters (N = 50/200/1000):
   bm25+aliases+Jev  the real two-stage ``rank_agents`` (needs live Jev calls: ``--jev``, a few cents)
 
 Metrics: recall@8 and stage-1 recall@50 overall and on the paraphrase subset, NEW
-false-match rate, ranking latency, and roster prompt tokens (old names-only list vs new
+false-match rate, ranking latency, and directory prompt tokens (old names-only list vs new
 working set). Jev only re-orders stage 1's top 50, so recall@50 is the ceiling for the
 whole two-stage pipeline: whatever BM25 drops there, Jev can never recover.
 
@@ -164,7 +164,7 @@ def build_directory(
         else:  # names the person, as a user would, but no topic word, alias or city
             text = f"what happened with the {TOPICS[t][1]} for {PEOPLE[p]}?"
         queries.append({"text": text, "expected": records[idx].name, "kind": "paraphrase", "key": key})
-    for k in range(10):  # nothing in the roster covers these
+    for k in range(10):  # nothing in the directory covers these
         queries.append(
             {
                 "text": f"book a tattoo appointment with studio {k} and plan the {k + 2}th garden party",
@@ -196,7 +196,7 @@ def build_directory(
 
 
 def paraphrase_targets(sizes=SIZES) -> list[dict[str, str]]:
-    """Every task the paraphrase subset asks about, across all roster sizes, as intent only.
+    """Every task the paraphrase subset asks about, across all directory sizes, as intent only.
 
     This is the generator's whole input: topic intent, person and city. No card text.
     """
@@ -272,7 +272,7 @@ def _tokens(text: str) -> int:
 
 
 def prompt_tokens(records: list[AgentRecord]) -> tuple[int, int]:
-    """(old names-only roster, new working set of K lines + footer)."""
+    """(old names-only list, new working set of K lines + footer)."""
     old = _tokens("\n".join(r.name for r in records))
     shown = "\n".join(f"- {r.name}: {r.one_line()} (last active 3d ago)" for r in records[:K])
     new = _tokens(shown + f"\n{max(0, len(records) - K)} other agents not shown; use find_agents")
@@ -390,7 +390,7 @@ def markdown(results: dict[int, dict]) -> str:
         "(30 of them paraphrases) and 20 NEW queries (10 of them near misses).",
         "",
         "| N | ranker | recall@8 | recall@50 (stage-1 ceiling) | recall@8 paraphrase | recall@50 paraphrase "
-        "| NEW false-match (all / near-miss) | p50 ms | roster tokens old to new |",
+        "| NEW false-match (all / near-miss) | p50 ms | directory tokens old to new |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for n, res in results.items():
@@ -623,7 +623,7 @@ def ambiguous_count(records: list[AgentRecord], queries: list[dict]) -> int:
 
 
 def run_jev(blind: dict | None, max_usd: float) -> dict:
-    """Live: both Jev variants (with and without the R8 skip) on every roster size and, if ``blind`` is
+    """Live: both Jev variants (with and without the R8 skip) on every directory size and, if ``blind`` is
     given, also on the same-author paraphrases. Returns raw, JSON-able results plus the real spend."""
     if not jev.available():
         raise SystemExit(

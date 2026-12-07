@@ -154,7 +154,7 @@ def _execution_logs() -> Any:
 
 
 def _agent_directory() -> Any | None:
-    """This tree's agent directory, or None on the pre-directory baseline (which keeps a roster of names)."""
+    """This tree's agent directory, or None on the pre-directory baseline (which keeps a plain list of agent names)."""
 
     try:
         return compat.load("server.services.execution:get_agent_directory")()
@@ -167,8 +167,8 @@ def _agent_names_api() -> tuple[Callable[[str], None], Callable[[], list[str]]]:
 
     directory = _agent_directory()
     if directory is None:
-        roster = compat.legacy("server.services.execution:get_agent_roster")()
-        return roster.add_agent, roster.get_agents
+        names = compat.legacy("server.services.execution:get_agent_roster")()
+        return names.add_agent, names.get_agents
 
     def add(name: str) -> None:
         if directory.get(name) is None:
@@ -335,7 +335,7 @@ class Bench:
 
         from datetime import datetime, timedelta
 
-        directory = _agent_directory()  # None on the baseline, which has only a roster of names
+        directory = _agent_directory()  # None on the baseline, which keeps only a list of names
         logs = _execution_logs()
         add_agent, _ = _agent_names_api()
         now = datetime.now(UTC)
