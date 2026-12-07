@@ -336,8 +336,8 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
           {d.args_logged !== undefined && <Block label="args (as logged)" value={pretty(d.args_logged)} />}
           {d.text !== undefined && <Block label="text" value={d.text} plain />}
           {d.result !== undefined && <Block label="result" value={pretty(d.result)} />}
-          {Array.isArray(d.journal) && d.journal.length > 0 && (
-            <Block label="Gmail calls" value={d.journal.join('\n')} />
+          {Array.isArray(d.tool_log) && d.tool_log.length > 0 && (
+            <Block label="Gmail calls" value={d.tool_log.join('\n')} />
           )}
           {Array.isArray(d.gmail_calls) && d.gmail_calls.length > 0 && (
             <Block label="Gmail calls during this step" value={pretty(d.gmail_calls)} />

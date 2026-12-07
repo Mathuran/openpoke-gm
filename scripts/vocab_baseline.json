@@ -37,14 +37,6 @@
     "server/openrouter_client/test_client.py": 2,
     "server/services/execution/ranker.py": 1
   },
-  "V8": {
-    "server/agents/execution_agent/tools/gmail.py": 2,
-    "server/services/activity.py": 21,
-    "server/services/execution/log_store.py": 1,
-    "server/services/mock_gmail/test_gmail_integration.py": 5,
-    "server/services/test_activity.py": 5,
-    "web/components/qa/ActivityFeed.tsx": 2
-  },
   "V9": {
     "server/agents/execution_agent/tools/triggers.py": 3,
     "server/services/activity.py": 1,

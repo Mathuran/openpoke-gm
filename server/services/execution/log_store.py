@@ -42,7 +42,7 @@ _ATTR_PATTERN = re.compile(r"(\w+)\s*=\s*\"([^\"]*)\"")
 
 
 class ExecutionAgentLogStore:
-    """Append-only journal for execution agents with XML-style tags."""
+    """Append-only log for execution agents with XML-style tags."""
 
     def __init__(self, base_dir: Path):
         self._base_dir = base_dir

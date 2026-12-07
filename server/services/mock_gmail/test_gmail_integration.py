@@ -14,7 +14,7 @@ from server.services.gmail.seen_store import GmailSeenStore
 from server.services.mock_gmail import MockGmail
 
 
-class _NullJournal:
+class _NullLogStore:
     def __init__(self) -> None:
         self.actions: list[str] = []
 
@@ -23,13 +23,13 @@ class _NullJournal:
 
 
 @pytest.fixture(autouse=True)
-def _no_disk_journal(monkeypatch):
-    """Agent tools journal to server/data; keep tests away from the real files."""
+def _no_disk_log(monkeypatch):
+    """Agent tools log to server/data; keep tests away from the real files."""
 
-    journal = _NullJournal()
-    monkeypatch.setattr(gmail_tools, "_LOG_STORE", journal)
-    monkeypatch.setattr(search_tool, "_LOG_STORE", journal)
-    return journal
+    store = _NullLogStore()
+    monkeypatch.setattr(gmail_tools, "_LOG_STORE", store)
+    monkeypatch.setattr(search_tool, "_LOG_STORE", store)
+    return store
 
 
 @pytest.fixture

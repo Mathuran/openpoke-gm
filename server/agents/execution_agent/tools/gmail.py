@@ -341,9 +341,9 @@ def get_schemas() -> list[dict[str, Any]]:
     return _SCHEMAS
 
 
-# Execute a Gmail tool and record the action for the execution agent journal
+# Execute a Gmail tool and record the action for the execution agent log
 def _execute(tool_name: str, composio_user_id: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """Execute a Gmail tool and record the action for the execution agent journal."""
+    """Execute a Gmail tool and record the action for the execution agent log."""
 
     payload = {k: v for k, v in arguments.items() if v is not None}
     payload_str = json.dumps(payload, ensure_ascii=False, sort_keys=True) if payload else "{}"

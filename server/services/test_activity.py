@@ -358,7 +358,7 @@ def test_new_lines_outside_a_turn_keep_no_turn(env):
 # ---- Gmail calls made by agents: one row each, under the agent ---------------------------
 @pytest.fixture
 def real_tools(env, monkeypatch):
-    """The production Gmail tool and its journal, wired to the test's mock and logs."""
+    """The production Gmail tool and its log lines, wired to the test's mock and logs."""
 
     from server.agents.execution_agent.tools import gmail as gmail_tools
     from server.services.gmail import client as gmail_client
@@ -375,7 +375,7 @@ def real_tools(env, monkeypatch):
 
 
 def agent_tool_call(env, agent, tool, args, run):
-    """What ExecutionAgentRuntime does: run the tool, then journal 'Calling … with: …'."""
+    """What ExecutionAgentRuntime does: run the tool, then log 'Calling … with: …'."""
 
     result = run()
     env.logs.record_action(agent, f"Calling {tool} with: {json.dumps(args)[:200]}")
@@ -409,7 +409,7 @@ def test_one_reply_is_one_row_whose_actor_is_the_agent(env, real_tools):
     assert all(r["actor"] != "gmail-execution-agent" for r in feed["rows"])
     detail = get_detail(reply["id"], env.sources)["detail"]
     assert detail["gmail"]["arguments"]["message_body"] == "Approved."
-    assert any("GMAIL_REPLY_TO_THREAD succeeded" in line for line in detail["journal"])
+    assert any("GMAIL_REPLY_TO_THREAD succeeded" in line for line in detail["tool_log"])
 
 
 def test_a_failed_gmail_call_makes_the_agent_row_an_error(env, real_tools):
@@ -431,7 +431,7 @@ def test_search_task_fetches_nest_under_it(env):
     agent = "Invoice finder"
     with turn_scope("t_search"):
         env.logs.record_request(agent, "Find Alice's invoices")
-        # What task_email_search does: journal its queries and fetch, possibly several times.
+        # What task_email_search does: log its queries and fetch, possibly several times.
         for query in ("from:alice invoice", "subject:Q4"):
             env.logs.record_action("task_email_search", f"task_email_search search | query={query} | max_results=10")
             env.mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": query})
@@ -447,13 +447,13 @@ def test_search_task_fetches_nest_under_it(env):
     assert gmail[0]["turn"] == "t_search" and "2 Gmail call(s)" in gmail[0]["summary"]
     detail = get_detail(gmail[0]["id"], env.sources)["detail"]
     assert [c["arguments"]["query"] for c in detail["gmail_calls"]] == ["from:alice invoice", "subject:Q4"]
-    assert len(detail["journal"]) == 3
+    assert len(detail["tool_log"]) == 3
     assert feed["background"]["gmail_calls"] == 1  # the watcher poll, hidden
     shown = build_feed(env.sources, background=True)["rows"]
     assert [r["object"] for r in shown if r["background"]] == ["label:INBOX"]
 
 
-def test_trigger_tool_journal_folds_into_the_agents_call(env):
+def test_trigger_tool_log_folds_into_the_agents_call(env):
     from server.utils.turn_context import turn_scope
 
     agent = "Standup reminder"

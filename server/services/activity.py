@@ -288,12 +288,12 @@ def _chat_stream(sources: ActivitySources) -> list[_Item]:
 
 
 _CALLING = re.compile(r"^Calling (\S+) with: (.*)$", re.DOTALL)
-# Tools also journal their own calls: "<tool> succeeded | …" / "<tool> failed | …" (and the email
+# Tools also log their own calls: "<tool> succeeded | …" / "<tool> failed | …" (and the email
 # search task's "task_email_search search | …"). Some go to the agent's own log (triggers),
-# some to a log of their own named after the tool (_JOURNAL_SLUGS). The agent's "Calling …"
-# line already records the call, so journal lines fold into it instead of becoming rows.
-_JOURNAL_LINE = re.compile(r"^(\w+) (succeeded|failed|search|completed)\b\s*\|?\s*(.*)$", re.DOTALL)
-_JOURNAL_SLUGS = {"gmail-execution-agent", "task-email-search"}
+# some to a log of their own named after the tool (_TOOL_LOG_SLUGS). The agent's "Calling …"
+# line already records the call, so tool log lines fold into it instead of becoming rows.
+_TOOL_LOG_LINE = re.compile(r"^(\w+) (succeeded|failed|search|completed)\b\s*\|?\s*(.*)$", re.DOTALL)
+_TOOL_LOG_SLUGS = {"gmail-execution-agent", "task-email-search"}
 # Execution-agent tool name -> the Composio slug it calls (others: the name upper-cased).
 _TOOL_SLUGS = {
     "gmail_create_draft": "GMAIL_CREATE_EMAIL_DRAFT",
@@ -381,7 +381,7 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
         return items
     run_turn: str | None = None
     open_actions: list[Row] = []
-    journal: list[_Item] = []  # tool journal lines waiting for the agent's "Calling …" line
+    tool_log: list[_Item] = []  # tool log lines waiting for the agent's "Calling …" line
     prev_ts: float | None = None
     for index, (tag, attrs, payload) in enumerate(records):
         stamp = attrs.get("timestamp", "")
@@ -407,15 +407,15 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
             row.verb, row.summary = "REQUEST", _short(payload)
             detail["instructions"] = payload
             open_actions = []
-        elif tag == "agent_action" and not _CALLING.match(payload) and _JOURNAL_LINE.match(payload):
-            jm = _JOURNAL_LINE.match(payload)
+        elif tag == "agent_action" and not _CALLING.match(payload) and _TOOL_LOG_LINE.match(payload):
+            jm = _TOOL_LOG_LINE.match(payload)
             row.verb, row.summary = jm.group(1), _short(payload)
             row.status = "error" if jm.group(2) == "failed" else "ok"
             if "trigger" in jm.group(1).lower():
                 row.source = "trigger"
-            detail["journal"] = payload
+            detail["tool_log"] = payload
             item = _Item(row_id, row)
-            journal.append(item)
+            tool_log.append(item)
             items.append(item)
             continue  # no window update: the tool wrote it during the call
         elif tag == "agent_action":
@@ -424,13 +424,13 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
             row.verb = tool
             slack = 0.05 if "at" in attrs else 1.0
             row.window = ((prev_ts if prev_ts is not None else ts) - slack, ts + slack)
-            for pending in list(journal):  # the tool's own journal line for this call
+            for pending in list(tool_log):  # the tool's own log line for this call
                 if pending.row is not None and pending.row.verb.lower() == tool.lower():
-                    detail.setdefault("journal", []).append(pending.row.detail["journal"])
+                    detail.setdefault("tool_log", []).append(pending.row.detail["tool_log"])
                     if pending.row.status == "error":
                         row.status = "error"
                     pending.row = None
-                    journal.remove(pending)
+                    tool_log.remove(pending)
             row.object = _object_from_args(args_text, sources.mock)
             row.summary = _short(f"{tool} {args_text}")
             if tool.upper().startswith("GMAIL_"):
@@ -463,9 +463,9 @@ def _agent_stream(sources: ActivitySources, slug: str, display: str) -> list[_It
     return items
 
 
-def _journal_stream(sources: ActivitySources, slug: str) -> list[_Item]:
-    """A tool's own journal (``gmail-execution-agent``, ``task_email_search``): rows only for
-    lines no agent call claims (see ``_fold_into_actions``), and never with the journal's name
+def _tool_log_stream(sources: ActivitySources, slug: str) -> list[_Item]:
+    """A tool's own log (``gmail-execution-agent``, ``task_email_search``): rows only for
+    lines no agent call claims (see ``_fold_into_actions``), and never with the log's name
     as the actor."""
 
     items: list[_Item] = []
@@ -477,7 +477,7 @@ def _journal_stream(sources: ActivitySources, slug: str) -> list[_Item]:
         stamp = attrs.get("timestamp", "")
         ts = _line_ts(attrs, sources.tz)
         row_id = _line_id(f"j:{slug}:", index, f"{tag}|{stamp}|{payload[:200]}")
-        match = _JOURNAL_LINE.match(payload)
+        match = _TOOL_LOG_LINE.match(payload)
         tool = match.group(1) if match else payload.split(" ", 1)[0]
         args: dict[str, Any] = {}
         if match:
@@ -499,7 +499,7 @@ def _journal_stream(sources: ActivitySources, slug: str) -> list[_Item]:
             summary=_short(payload),
             turn=attrs.get("turn") or None,
             by_time="at" not in attrs,
-            detail={"kind": "journal", "journal": payload, "arguments": args},
+            detail={"kind": "tool_log", "tool_log": payload, "arguments": args},
         )
         items.append(_Item(row_id, row))
     return items
@@ -660,8 +660,8 @@ def _streams(sources: ActivitySources) -> dict[str, list[_Item]]:
     except Exception:  # pragma: no cover - defensive
         slugs = []
     for slug in slugs:
-        if slug in _JOURNAL_SLUGS:
-            streams[f"journal:{slug}"] = _journal_stream(sources, slug)
+        if slug in _TOOL_LOG_SLUGS:
+            streams[f"tool_log:{slug}"] = _tool_log_stream(sources, slug)
         else:
             streams[f"agent:{slug}"] = _agent_stream(sources, slug, display.get(slug, slug))
     streams["llm"] = _llm_stream(sources)
@@ -688,7 +688,7 @@ def _fits(row: Row, action: Row, start: float, end: float, taken: set[str]) -> b
 def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     """Gmail calls made inside an agent's tool call become part of that call's row.
 
-    For each ``Calling <tool>`` row, the mock audit entries and tool journal lines that ran
+    For each ``Calling <tool>`` row, the mock audit entries and tool log lines that ran
     in its window (since the agent's previous log line), in the same turn, for the slug the
     tool calls (case-insensitive), attach to it: one for a direct Gmail tool, all of them for
     a tool that nests calls (``task_email_search``). The row keeps the agent as actor; its
@@ -698,10 +698,10 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     """
 
     audit = [item.row for item in streams.get("gmail", []) if item.row is not None]
-    journal = [
+    tool_log = [
         item.row
         for key, items in streams.items()
-        if key.startswith("journal:")
+        if key.startswith("tool_log:")
         for item in items
         if item.row is not None
     ]
@@ -727,7 +727,7 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
         calls = [r for r in audit if _fits(r, action, start, end, taken) and r.verb.upper() in wanted]
         lines = [
             r
-            for r in journal
+            for r in tool_log
             if _fits(r, action, start, end, taken) and r.verb.lower() in ({tool.lower()} | {w.lower() for w in wanted})
         ]
         if not nested:  # one Gmail call per direct tool call: the latest before the log line
@@ -738,10 +738,10 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
             taken.add(row.id)
             owners[row.id] = action
         if lines:
-            action.detail.setdefault("journal", [])
-            if isinstance(action.detail["journal"], str):
-                action.detail["journal"] = [action.detail["journal"]]
-            action.detail["journal"].extend(r.detail["journal"] for r in lines)
+            action.detail.setdefault("tool_log", [])
+            if isinstance(action.detail["tool_log"], str):
+                action.detail["tool_log"] = [action.detail["tool_log"]]
+            action.detail["tool_log"].extend(r.detail["tool_log"] for r in lines)
         if calls:
             children = [{**r.detail, "audit_id": r.id, "ts": iso(r.ts)} for r in calls]
             action.detail["gmail_calls"] = children
@@ -760,7 +760,7 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
         if nested:
             action.summary = _short(f"{len(calls)} Gmail call(s) · {action.summary}")
     for key, items in streams.items():
-        if key == "gmail" or key.startswith("journal:"):
+        if key == "gmail" or key.startswith("tool_log:"):
             for item in items:
                 if item.row is not None and item.row.id in taken:
                     item.row = None
