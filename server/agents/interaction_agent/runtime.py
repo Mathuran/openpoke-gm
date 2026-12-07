@@ -341,38 +341,12 @@ class InteractionAgentRuntime:
             if not parsed_tool_calls:
                 break
 
-            for tool_call in parsed_tool_calls:
-                summary.tool_names.append(tool_call.name)
-                summary.chose_silence = tool_call.name == "wait"
+            messages.extend([await self._run_tool_call(tool_call, summary) for tool_call in parsed_tool_calls])
 
-                if tool_call.name == "send_message_to_agent":
-                    agent_name = tool_call.arguments.get("agent_name")
-                    if isinstance(agent_name, str) and agent_name:
-                        summary.execution_agents.add(agent_name)
-
-                repeat = self._repeated_user_text(tool_call, summary)
-                if repeat:
-                    # The model re-sent text it already sent this turn (seen live after
-                    # update_memory): don't show the user the same message twice.
-                    result = ToolResult(
-                        success=True,
-                        payload={"status": "not sent", "reason": "this exact message was already sent this turn"},
-                    )
-                else:
-                    result = await self._execute_tool(tool_call)
-                    shown = self._user_visible_text(tool_call)
-                    if shown and result.success:
-                        summary.shown.add(shown)
-
-                if result.user_message:
-                    summary.user_messages.append(result.user_message)
-
-                tool_message = {
-                    "role": "tool",
-                    "tool_call_id": tool_call.identifier or tool_call.name,
-                    "content": self._format_tool_result(tool_call, result),
-                }
-                messages.append(tool_message)
+            if all(tool_call.name == "wait" for tool_call in parsed_tool_calls):
+                # ``wait`` means "say nothing": the turn is over. Going round again only invites the model to call
+                # it again (Sonnet did so 7 times running, hit the iteration limit and the user got the failure notice).
+                break
         else:
             raise RuntimeError("Reached tool iteration limit without final response")
 
@@ -530,6 +504,41 @@ class InteractionAgentRuntime:
         return result
 
     # Format tool execution results into JSON for LLM consumption
+
+    async def _run_tool_call(self, tool_call: _ToolCall, summary: _LoopSummary) -> dict[str, Any]:
+        """Run one tool call of the loop, note it in ``summary`` and return the tool message for the model."""
+
+        summary.tool_names.append(tool_call.name)
+        summary.chose_silence = tool_call.name == "wait"
+
+        if tool_call.name == "send_message_to_agent":
+            agent_name = tool_call.arguments.get("agent_name")
+            if isinstance(agent_name, str) and agent_name:
+                summary.execution_agents.add(agent_name)
+
+        repeat = self._repeated_user_text(tool_call, summary)
+        if repeat:
+            # The model re-sent text it already sent this turn (seen live after
+            # update_memory): don't show the user the same message twice.
+            result = ToolResult(
+                success=True,
+                payload={"status": "not sent", "reason": "this exact message was already sent this turn"},
+            )
+        else:
+            result = await self._execute_tool(tool_call)
+            shown = self._user_visible_text(tool_call)
+            if shown and result.success:
+                summary.shown.add(shown)
+
+        if result.user_message:
+            summary.user_messages.append(result.user_message)
+
+        return {
+            "role": "tool",
+            "tool_call_id": tool_call.identifier or tool_call.name,
+            "content": self._format_tool_result(tool_call, result),
+        }
+
     def _format_tool_result(self, tool_call: _ToolCall, result: ToolResult) -> str:
         """Render a tool execution result back to the LLM."""
 

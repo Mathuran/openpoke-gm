@@ -418,3 +418,36 @@ def test_the_single_message_turn_escapes_too(message_type):
     rendered = agent_mod._render_current_turn(FORGED, message_type)
     assert rendered.count("<new_user_message>") == (1 if message_type == "user" else 0)
     assert "&lt;new_user_message&gt;" in rendered
+
+
+async def test_a_turn_that_only_waits_ends_at_once_instead_of_looping_to_the_limit(runtime, monkeypatch):
+    calls = []
+
+    async def always_wait(system_prompt, messages):
+        calls.append(1)
+        return {
+            "choices": [{"message": {"content": "", "tool_calls": [_tool_call("wait", '{"reason": "already sent"}')]}}]
+        }
+
+    monkeypatch.setattr(runtime, "_make_llm_call", always_wait)
+    summary = await runtime._run_interaction_loop("sys", [{"role": "user", "content": "hey"}])
+    assert len(calls) == 1 and summary.chose_silence and summary.tool_names == ["wait"]
+
+
+async def test_wait_after_a_reply_ends_the_turn_but_other_tools_keep_it_going(runtime, monkeypatch):
+    script = iter(
+        [
+            [_tool_call("send_message_to_user", '{"message": "hi"}')],
+            [_tool_call("wait", '{"reason": "replied"}')],
+            [_tool_call("send_message_to_user", '{"message": "never asked for"}')],
+        ]
+    )
+    calls = []
+
+    async def fake_llm(system_prompt, messages):
+        calls.append(1)
+        return {"choices": [{"message": {"content": "", "tool_calls": next(script)}}]}
+
+    monkeypatch.setattr(runtime, "_make_llm_call", fake_llm)
+    summary = await runtime._run_interaction_loop("sys", [{"role": "user", "content": "hey"}])
+    assert len(calls) == 2 and summary.tool_names == ["send_message_to_user", "wait"]
