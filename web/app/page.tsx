@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Avatar } from '@/components/avatar/Avatar';
+import { useAgentEvents } from '@/components/avatar/useAgentEvents';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { useRuntimeSettings } from '@/components/settings/useRuntimeSettings';
 import { useSettings } from '@/components/settings/useSettings';
@@ -49,6 +51,7 @@ const toBubbles = (payload: unknown): ChatBubble[] => {
 export default function Page() {
   const { settings, loaded: settingsLoaded, setSettings } = useSettings();
   const { runtime, refresh: refreshRuntime, save: saveRuntime } = useRuntimeSettings();
+  const avatar = useAgentEvents();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatBubble[]>([]);
@@ -294,12 +297,19 @@ export default function Page() {
           onTogglePanel={togglePanel}
         />
 
-        <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
           <div
             className={`card flex min-h-0 flex-col overflow-hidden ${
-              panelOpen ? 'w-[40%] min-w-[340px] max-w-2xl' : 'mx-auto w-full max-w-2xl'
+              panelOpen ? 'flex-1 sm:w-[40%] sm:min-w-[340px] sm:max-w-2xl sm:flex-none' : 'mx-auto w-full max-w-2xl'
             }`}
           >
+            <Avatar
+              variant="banner"
+              state={avatar.state}
+              caption={avatar.caption}
+              className="shrink-0 border-b border-gray-200 bg-gradient-to-b from-sky-50 to-white px-4 py-2"
+            />
+
             <ChatMessages
               messages={messages}
               isWaitingForResponse={isWaitingForResponse}

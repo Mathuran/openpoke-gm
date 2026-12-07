@@ -33,6 +33,7 @@ DEFAULT_APP_VERSION = "0.3.0"
 DEFAULT_MODEL = (
     "anthropic/claude-haiku-5.5"  # what OpenPoke runs on by default; each role can be overridden by env (see Settings)
 )
+SEARCH_MODEL = "anthropic/claude-haiku-5.5"  # email and history search stay on Haiku even when other roles run Sonnet
 PROD_MODEL = "anthropic/claude-sonnet-5.5"  # the fixed LLM-judge model for benchmarks; not a Settings default
 
 
@@ -82,7 +83,7 @@ class Settings(BaseModel):
     # LLM model selection
     interaction_agent_model: str = Field(default=os.getenv("OPENPOKE_INTERACTION_AGENT_MODEL", DEFAULT_MODEL))
     execution_agent_model: str = Field(default=os.getenv("OPENPOKE_EXECUTION_AGENT_MODEL", DEFAULT_MODEL))
-    execution_agent_search_model: str = Field(default=os.getenv("OPENPOKE_EXECUTION_AGENT_SEARCH_MODEL", DEFAULT_MODEL))
+    execution_agent_search_model: str = Field(default=os.getenv("OPENPOKE_EXECUTION_AGENT_SEARCH_MODEL", SEARCH_MODEL))
     summarizer_model: str = Field(default=os.getenv("OPENPOKE_SUMMARIZER_MODEL", DEFAULT_MODEL))
     email_classifier_model: str = Field(default=os.getenv("OPENPOKE_EMAIL_CLASSIFIER_MODEL", DEFAULT_MODEL))
 

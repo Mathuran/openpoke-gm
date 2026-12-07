@@ -15,9 +15,9 @@ export function ChatHeader({
   onTogglePanel,
 }: ChatHeaderProps) {
   return (
-    <header className="mb-3 flex shrink-0 items-center justify-between">
+    <header className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
       <div className="flex items-center">
-        <h1 className="text-lg font-semibold">OpenPoke 🌴</h1>
+        <h1 className="whitespace-nowrap text-lg font-semibold">OpenPoke 🌴</h1>
       </div>
       <div className="flex items-center gap-2">
         {gmailBackend && (

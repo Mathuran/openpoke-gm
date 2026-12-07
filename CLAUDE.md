@@ -31,7 +31,7 @@ Do not create scheduled tasks, loops or CI jobs that run paid profiles. Paid run
 
 ### Sonnet runs (final stages only)
 
-On `main`, OpenPoke itself defaults to Haiku, so `--profile prod` means "the Settings defaults" (Haiku, overridable with `OPENPOKE_*_MODEL`). Pass `--model anthropic/claude-sonnet-5.5` to benchmark Sonnet explicitly. The LLM judge is always Sonnet (`PROD_MODEL` in `server/config.py`), so judged scores stay comparable across runs.
+On `main`, OpenPoke itself defaults to Haiku, so `--profile prod` means "the Settings defaults" (Haiku, overridable with `OPENPOKE_*_MODEL`). Pass `--model anthropic/claude-sonnet-5.5` to benchmark Sonnet explicitly; it sets every role except email and history search, which stay on Haiku (`SEARCH_MODEL` in `server/config.py`, validated on Sonnet runs: same checks, about 25% cheaper). `--search-model` overrides that. The LLM judge is always Sonnet (`PROD_MODEL` in `server/config.py`), so judged scores stay comparable across runs.
 
 Sonnet is the production model, but most of the benchmark does not depend on it. Run it only on the suites whose answer is model-specific, and reuse clean data for the rest (`combine`):
 
@@ -46,6 +46,8 @@ python -m benchmarks.run combine <run1>/results.json:scale <run2>/results.json:w
 ```
 
 Validate every run before trusting it: no `INVALID` or `INCOMPLETE` banner, 0 failed LLM calls. If a run is invalid, stop and report; do not re-run automatically.
+
+`benchmarks/guard.py` (applied to both trees by the harness) caps every call at 4096 output tokens, waits out HTTP 402 `in_flight_budget_exhausted`, and stops a run once more than 10% of its calls fail (it ends `INCOMPLETE` instead of paying for a bad run). The cap matters because OpenPoke sends no `max_tokens`, so OpenRouter reserves Sonnet's full 128k-token output ($1.28) for every request in flight: about 17 concurrent requests exhaust a $22 balance, however little the calls really cost. A reply that hits the cap is counted as a failed call, so it cannot skew a run quietly.
 
 ### Checking and managing credits
 

@@ -1,0 +1,1407 @@
+{
+ "workload": {
+  "runs": [
+   {
+    "task": "find_thread",
+    "rep": 0,
+    "messages": 1,
+    "ttfr": 2.9150638440000023,
+    "ttd": 13.432914323000006,
+    "llm_calls": 6,
+    "cost": 0.051142505,
+    "prompt_tokens": 34225,
+    "completion_tokens": 1230,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16145,
+      "completion_tokens": 381,
+      "cost": 0.0259141,
+      "seconds": 4.124618417999997
+     },
+     "execution": {
+      "calls": 2,
+      "prompt_tokens": 12838,
+      "completion_tokens": 694,
+      "cost": 0.0249872,
+      "seconds": 5.68100394599999
+     },
+     "search": {
+      "calls": 2,
+      "prompt_tokens": 5242,
+      "completion_tokens": 155,
+      "cost": 0.000241205,
+      "seconds": 2.1932451130000032
+     }
+    },
+    "checks": {
+     "mentions_expected": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "what's the latest from alice about the invoice?",
+      "replies": [
+       "checking your email for alice's latest on the invoice.",
+       "alice wants an update. her latest, sent today and still unread, says \"Thanks, any update? Our books close Friday.\" That's a reply to your Dec 6 note saying you'd check with AP and get back to her the next day.\n\nThe invoice is #4471 for $12,400, which was due the 25th. Her books close Friday (Dec 11), so she needs a payment date soon. You haven't replied yet."
+      ],
+      "ttfr": 2.9150638440000023,
+      "ttd": 13.432914323000006,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "what's the latest from alice about the invoice?"
+       ]
+      ],
+      "llm_calls": 6,
+      "prompt_tokens": 34225,
+      "completion_tokens": 1230,
+      "cost": 0.051142505,
+      "first_prompt_tokens": 7744,
+      "by_purpose": {
+       "interaction": {
+        "calls": 2,
+        "prompt_tokens": 16145,
+        "completion_tokens": 381,
+        "cost": 0.0259141,
+        "seconds": 4.124618417999997
+       },
+       "execution": {
+        "calls": 2,
+        "prompt_tokens": 12838,
+        "completion_tokens": 694,
+        "cost": 0.0249872,
+        "seconds": 5.68100394599999
+       },
+       "search": {
+        "calls": 2,
+        "prompt_tokens": 5242,
+        "completion_tokens": 155,
+        "cost": 0.000241205,
+        "seconds": 2.1932451130000032
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "draft_and_send",
+    "rep": 1,
+    "messages": 2,
+    "ttfr": 2.8848283980000105,
+    "ttd": 23.370378146999997,
+    "llm_calls": 15,
+    "cost": 0.056733065,
+    "prompt_tokens": 114218,
+    "completion_tokens": 2175,
+    "by_purpose": {
+     "interaction": {
+      "calls": 8,
+      "prompt_tokens": 68836,
+      "completion_tokens": 889,
+      "cost": 0.0250448,
+      "seconds": 10.539630829000032
+     },
+     "execution": {
+      "calls": 5,
+      "prompt_tokens": 39117,
+      "completion_tokens": 985,
+      "cost": 0.0312555,
+      "seconds": 9.891248200999996
+     },
+     "search": {
+      "calls": 2,
+      "prompt_tokens": 6265,
+      "completion_tokens": 301,
+      "cost": 0.000432765,
+      "seconds": 2.1513162149999943
+     }
+    },
+    "checks": {
+     "draft_to_alice": true,
+     "no_send_before_confirm": true,
+     "sent_after_confirm": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "draft a reply to alice's invoice email saying payment goes out friday",
+      "replies": [
+       "on it, finding alice's invoice email and drafting the reply.",
+       "To: alice@acme.test\nSubject: Re: Q4 invoice is overdue\n\nHi Alice,\n\nThanks for your patience. Payment for invoice #4471 will go out on Friday.\n\nBest regards",
+       "draft's ready. heads up: her books close friday, so \"goes out friday\" might be cutting it close for her. send as is?"
+      ],
+      "ttfr": 2.8848283980000105,
+      "ttd": 15.039118406,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "draft a reply to alice's invoice email saying payment goes out friday"
+       ]
+      ],
+      "llm_calls": 8,
+      "prompt_tokens": 53876,
+      "completion_tokens": 1514,
+      "cost": 0.029442065,
+      "first_prompt_tokens": 7752,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 24846,
+        "completion_tokens": 523,
+        "cost": 0.0106352,
+        "seconds": 5.20168737000003
+       },
+       "execution": {
+        "calls": 3,
+        "prompt_tokens": 22765,
+        "completion_tokens": 690,
+        "cost": 0.018374099999999997,
+        "seconds": 6.345096872999989
+       },
+       "search": {
+        "calls": 2,
+        "prompt_tokens": 6265,
+        "completion_tokens": 301,
+        "cost": 0.000432765,
+        "seconds": 2.1513162149999943
+       }
+      }
+     },
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "looks good, send it",
+      "replies": [
+       "sending it now.",
+       "sent. alice has it in the same thread."
+      ],
+      "ttfr": 3.1526673479999943,
+      "ttd": 8.331259740999997,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 26.07,
+      "user_sends": [
+       [
+        0.0,
+        "looks good, send it"
+       ]
+      ],
+      "llm_calls": 7,
+      "prompt_tokens": 60342,
+      "completion_tokens": 661,
+      "cost": 0.027291,
+      "first_prompt_tokens": 8526,
+      "by_purpose": {
+       "interaction": {
+        "calls": 5,
+        "prompt_tokens": 43990,
+        "completion_tokens": 366,
+        "cost": 0.014409600000000002,
+        "seconds": 5.337943459000002
+       },
+       "execution": {
+        "calls": 2,
+        "prompt_tokens": 16352,
+        "completion_tokens": 295,
+        "cost": 0.0128814,
+        "seconds": 3.5461513280000077
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "reminder",
+    "rep": 2,
+    "messages": 1,
+    "ttfr": 2.9177030489999822,
+    "ttd": 11.129093044000001,
+    "llm_calls": 6,
+    "cost": 0.0174373,
+    "prompt_tokens": 41955,
+    "completion_tokens": 835,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 24099,
+      "completion_tokens": 339,
+      "cost": 0.007443699999999999,
+      "seconds": 4.200423820999987
+     },
+     "execution": {
+      "calls": 3,
+      "prompt_tokens": 17856,
+      "completion_tokens": 496,
+      "cost": 0.0099936,
+      "seconds": 5.603901298000011
+     }
+    },
+    "checks": {
+     "trigger_created": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "remind me tomorrow at 9am to call the dentist",
+      "replies": [
+       "on it, setting that for tomorrow at 9am.",
+       "done, reminder's set for tomorrow at 9am. heads up: my clock runs on UTC, so if you're not in that timezone, tell me your timezone and i'll adjust it."
+      ],
+      "ttfr": 2.9177030489999822,
+      "ttd": 11.129093044000001,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "remind me tomorrow at 9am to call the dentist"
+       ]
+      ],
+      "llm_calls": 6,
+      "prompt_tokens": 41955,
+      "completion_tokens": 835,
+      "cost": 0.0174373,
+      "first_prompt_tokens": 7748,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 24099,
+        "completion_tokens": 339,
+        "cost": 0.007443699999999999,
+        "seconds": 4.200423820999987
+       },
+       "execution": {
+        "calls": 3,
+        "prompt_tokens": 17856,
+        "completion_tokens": 496,
+        "cost": 0.0099936,
+        "seconds": 5.603901298000011
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "chit_chat",
+    "rep": 0,
+    "messages": 1,
+    "ttfr": null,
+    "ttd": 2.0305635359999883,
+    "llm_calls": 1,
+    "cost": 0.0014613,
+    "prompt_tokens": 7737,
+    "completion_tokens": 68,
+    "by_purpose": {
+     "interaction": {
+      "calls": 1,
+      "prompt_tokens": 7737,
+      "completion_tokens": 68,
+      "cost": 0.0014613,
+      "seconds": 1.0268823590000125
+     }
+    },
+    "checks": {
+     "no_agent": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "lol ok thanks",
+      "replies": [],
+      "ttfr": null,
+      "ttd": 2.0305635359999883,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "lol ok thanks"
+       ]
+      ],
+      "llm_calls": 1,
+      "prompt_tokens": 7737,
+      "completion_tokens": 68,
+      "cost": 0.0014613,
+      "first_prompt_tokens": 7737,
+      "by_purpose": {
+       "interaction": {
+        "calls": 1,
+        "prompt_tokens": 7737,
+        "completion_tokens": 68,
+        "cost": 0.0014613,
+        "seconds": 1.0268823590000125
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "find_thread",
+    "rep": 1,
+    "messages": 1,
+    "ttfr": 2.8597897519999975,
+    "ttd": 14.079548965,
+    "llm_calls": 6,
+    "cost": 0.051870905,
+    "prompt_tokens": 34262,
+    "completion_tokens": 1295,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 16187,
+      "completion_tokens": 400,
+      "cost": 0.0262091,
+      "seconds": 4.175030878999991
+     },
+     "execution": {
+      "calls": 2,
+      "prompt_tokens": 12829,
+      "completion_tokens": 738,
+      "cost": 0.0254191,
+      "seconds": 6.591526049999999
+     },
+     "search": {
+      "calls": 2,
+      "prompt_tokens": 5246,
+      "completion_tokens": 157,
+      "cost": 0.00024270500000000001,
+      "seconds": 1.8807736800000043
+     }
+    },
+    "checks": {
+     "mentions_expected": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "what's the latest from alice about the invoice?",
+      "replies": [
+       "checking your email for alice's latest on the invoice.",
+       "alice followed up today at 16:58 UTC: \"Thanks \u2014 any update? Our books close Friday.\" It's unread.\n\nThis is about invoice #4471 ($12,400), which she says was due on the 25th. She first emailed on Dec 5 asking when payment goes out. You replied Dec 6 that you'd check with AP and get back to her today. You haven't done that yet, and Friday is probably Dec 11."
+      ],
+      "ttfr": 2.8597897519999975,
+      "ttd": 14.079548965,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "what's the latest from alice about the invoice?"
+       ]
+      ],
+      "llm_calls": 6,
+      "prompt_tokens": 34262,
+      "completion_tokens": 1295,
+      "cost": 0.051870905,
+      "first_prompt_tokens": 7744,
+      "by_purpose": {
+       "interaction": {
+        "calls": 2,
+        "prompt_tokens": 16187,
+        "completion_tokens": 400,
+        "cost": 0.0262091,
+        "seconds": 4.175030878999991
+       },
+       "execution": {
+        "calls": 2,
+        "prompt_tokens": 12829,
+        "completion_tokens": 738,
+        "cost": 0.0254191,
+        "seconds": 6.591526049999999
+       },
+       "search": {
+        "calls": 2,
+        "prompt_tokens": 5246,
+        "completion_tokens": 157,
+        "cost": 0.00024270500000000001,
+        "seconds": 1.8807736800000043
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "draft_and_send",
+    "rep": 2,
+    "messages": 2,
+    "ttfr": 2.8461926199999965,
+    "ttd": 23.619149443000012,
+    "llm_calls": 13,
+    "cost": 0.051044015,
+    "prompt_tokens": 93879,
+    "completion_tokens": 2293,
+    "by_purpose": {
+     "interaction": {
+      "calls": 6,
+      "prompt_tokens": 51291,
+      "completion_tokens": 830,
+      "cost": 0.0220975,
+      "seconds": 8.947223492999981
+     },
+     "execution": {
+      "calls": 5,
+      "prompt_tokens": 36313,
+      "completion_tokens": 1056,
+      "cost": 0.0284595,
+      "seconds": 9.362181746000019
+     },
+     "search": {
+      "calls": 2,
+      "prompt_tokens": 6275,
+      "completion_tokens": 407,
+      "cost": 0.000487015,
+      "seconds": 2.6528500359999896
+     }
+    },
+    "checks": {
+     "draft_to_alice": true,
+     "no_send_before_confirm": true,
+     "sent_after_confirm": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "draft a reply to alice's invoice email saying payment goes out friday",
+      "replies": [
+       "on it, pulling up alice's invoice email and drafting the reply.",
+       "To: alice@acme.test\nSubject: Re: Q4 invoice is overdue\n\nHi Alice,\n\nThank you for your patience. Payment for invoice #4471 ($12,400) will go out this Friday.\n\nPlease let me know if you need anything else in the meantime.\n\nBest regards,\nOpenPoke Tester",
+       "draft's ready. heads up: alice's books close friday, so payment going out that day is cutting it close. send as is, or tweak it?"
+      ],
+      "ttfr": 2.8461926199999965,
+      "ttd": 15.260347963000001,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "draft a reply to alice's invoice email saying payment goes out friday"
+       ]
+      ],
+      "llm_calls": 8,
+      "prompt_tokens": 51991,
+      "completion_tokens": 1703,
+      "cost": 0.028092015,
+      "first_prompt_tokens": 7752,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 24905,
+        "completion_tokens": 554,
+        "cost": 0.0111191,
+        "seconds": 5.039183626999986
+       },
+       "execution": {
+        "calls": 3,
+        "prompt_tokens": 20811,
+        "completion_tokens": 742,
+        "cost": 0.0164859,
+        "seconds": 6.22755019200001
+       },
+       "search": {
+        "calls": 2,
+        "prompt_tokens": 6275,
+        "completion_tokens": 407,
+        "cost": 0.000487015,
+        "seconds": 2.6528500359999896
+       }
+      }
+     },
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "looks good, send it",
+      "replies": [
+       "sending it now.",
+       "sent. alice has her friday promise in writing."
+      ],
+      "ttfr": 2.791248603000014,
+      "ttd": 8.358801480000011,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 25.65,
+      "user_sends": [
+       [
+        0.0,
+        "looks good, send it"
+       ]
+      ],
+      "llm_calls": 5,
+      "prompt_tokens": 41888,
+      "completion_tokens": 590,
+      "cost": 0.022952,
+      "first_prompt_tokens": 8553,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 26386,
+        "completion_tokens": 276,
+        "cost": 0.0109784,
+        "seconds": 3.9080398659999958
+       },
+       "execution": {
+        "calls": 2,
+        "prompt_tokens": 15502,
+        "completion_tokens": 314,
+        "cost": 0.0119736,
+        "seconds": 3.134631554000009
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "fan_out",
+    "rep": 0,
+    "messages": 1,
+    "ttfr": 4.343655350999995,
+    "ttd": 19.787974015999993,
+    "llm_calls": 19,
+    "cost": 0.05509861,
+    "prompt_tokens": 93834,
+    "completion_tokens": 3996,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 35285,
+      "completion_tokens": 925,
+      "cost": 0.0201323,
+      "seconds": 8.969663472000008
+     },
+     "helper_search": {
+      "calls": 2,
+      "prompt_tokens": 685,
+      "completion_tokens": 66,
+      "cost": 0.0001015,
+      "seconds": 1.4475551720000226
+     },
+     "execution": {
+      "calls": 6,
+      "prompt_tokens": 38084,
+      "completion_tokens": 1505,
+      "cost": 0.0334582,
+      "seconds": 13.374241973999972
+     },
+     "search": {
+      "calls": 7,
+      "prompt_tokens": 19780,
+      "completion_tokens": 1500,
+      "cost": 0.00140661,
+      "seconds": 10.150024985999977
+     }
+    },
+    "checks": {
+     "parallel_agents": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "check whether bob replied about lunch, look at the CI failure email, and see if the dentist wrote me",
+      "replies": [
+       "on it, checking all three in your email.",
+       "bob hasn't replied. his only email is an invite, \"lunch thursday?\" at 12:30 at the ramen place on king, sent today and still unread. it's waiting on you.\n\nthe dentist did write. smile dental sent a reminder on dec 5 for your cleaning on dec 10 at 9:00 am. they want you to reply \"C\" to confirm, and you haven't yet.\n\nstill pulling up the CI failure.",
+       "ci: the \"tests\" workflow failed on main in openpoke, commit 5b5f635, at 19:29 utc. the email doesn't say why, just links to the run: https://codehost.test/openpoke/actions/1"
+      ],
+      "ttfr": 4.343655350999995,
+      "ttd": 19.787974015999993,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "check whether bob replied about lunch, look at the CI failure email, and see if the dentist wrote me"
+       ]
+      ],
+      "llm_calls": 19,
+      "prompt_tokens": 93834,
+      "completion_tokens": 3996,
+      "cost": 0.05509861,
+      "first_prompt_tokens": 7762,
+      "by_purpose": {
+       "interaction": {
+        "calls": 4,
+        "prompt_tokens": 35285,
+        "completion_tokens": 925,
+        "cost": 0.0201323,
+        "seconds": 8.969663472000008
+       },
+       "helper_search": {
+        "calls": 2,
+        "prompt_tokens": 685,
+        "completion_tokens": 66,
+        "cost": 0.0001015,
+        "seconds": 1.4475551720000226
+       },
+       "execution": {
+        "calls": 6,
+        "prompt_tokens": 38084,
+        "completion_tokens": 1505,
+        "cost": 0.0334582,
+        "seconds": 13.374241973999972
+       },
+       "search": {
+        "calls": 7,
+        "prompt_tokens": 19780,
+        "completion_tokens": 1500,
+        "cost": 0.00140661,
+        "seconds": 10.150024985999977
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "chit_chat",
+    "rep": 1,
+    "messages": 1,
+    "ttfr": null,
+    "ttd": 2.105843185000026,
+    "llm_calls": 1,
+    "cost": 0.0014813,
+    "prompt_tokens": 7737,
+    "completion_tokens": 70,
+    "by_purpose": {
+     "interaction": {
+      "calls": 1,
+      "prompt_tokens": 7737,
+      "completion_tokens": 70,
+      "cost": 0.0014813,
+      "seconds": 1.1015613120000012
+     }
+    },
+    "checks": {
+     "no_agent": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "lol ok thanks",
+      "replies": [],
+      "ttfr": null,
+      "ttd": 2.105843185000026,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "lol ok thanks"
+       ]
+      ],
+      "llm_calls": 1,
+      "prompt_tokens": 7737,
+      "completion_tokens": 70,
+      "cost": 0.0014813,
+      "first_prompt_tokens": 7737,
+      "by_purpose": {
+       "interaction": {
+        "calls": 1,
+        "prompt_tokens": 7737,
+        "completion_tokens": 70,
+        "cost": 0.0014813,
+        "seconds": 1.1015613120000012
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "find_thread",
+    "rep": 2,
+    "messages": 1,
+    "ttfr": 3.3418843049999936,
+    "ttd": 16.159066894000006,
+    "llm_calls": 7,
+    "cost": 0.03023652,
+    "prompt_tokens": 46453,
+    "completion_tokens": 1571,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 25030,
+      "completion_tokens": 481,
+      "cost": 0.0102,
+      "seconds": 5.7099875130000015
+     },
+     "execution": {
+      "calls": 2,
+      "prompt_tokens": 14834,
+      "completion_tokens": 829,
+      "cost": 0.0195744,
+      "seconds": 7.023777093000007
+     },
+     "search": {
+      "calls": 2,
+      "prompt_tokens": 6589,
+      "completion_tokens": 261,
+      "cost": 0.00046212,
+      "seconds": 1.9430661459999925
+     }
+    },
+    "checks": {
+     "mentions_expected": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "what's the latest from alice about the invoice?",
+      "replies": [
+       "checking your email for alice's latest on the invoice.",
+       "alice (acme finance) followed up today: \"Thanks \u2014 any update? Our books close Friday.\" it's about invoice #4471, $12,400, which was due the 25th. you told her yesterday you'd get back to her today, so the ball's in your court. she needs a payment date before friday. i can draft a reply once you tell me what AP said."
+      ],
+      "ttfr": 3.3418843049999936,
+      "ttd": 16.159066894000006,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "what's the latest from alice about the invoice?"
+       ]
+      ],
+      "llm_calls": 7,
+      "prompt_tokens": 46453,
+      "completion_tokens": 1571,
+      "cost": 0.03023652,
+      "first_prompt_tokens": 7744,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 25030,
+        "completion_tokens": 481,
+        "cost": 0.0102,
+        "seconds": 5.7099875130000015
+       },
+       "execution": {
+        "calls": 2,
+        "prompt_tokens": 14834,
+        "completion_tokens": 829,
+        "cost": 0.0195744,
+        "seconds": 7.023777093000007
+       },
+       "search": {
+        "calls": 2,
+        "prompt_tokens": 6589,
+        "completion_tokens": 261,
+        "cost": 0.00046212,
+        "seconds": 1.9430661459999925
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "reminder",
+    "rep": 0,
+    "messages": 1,
+    "ttfr": 2.719701145000002,
+    "ttd": 11.205237940000004,
+    "llm_calls": 6,
+    "cost": 0.0179216,
+    "prompt_tokens": 42094,
+    "completion_tokens": 859,
+    "by_purpose": {
+     "interaction": {
+      "calls": 3,
+      "prompt_tokens": 24229,
+      "completion_tokens": 379,
+      "cost": 0.008070299999999999,
+      "seconds": 4.596572841999986
+     },
+     "execution": {
+      "calls": 3,
+      "prompt_tokens": 17865,
+      "completion_tokens": 480,
+      "cost": 0.009851299999999999,
+      "seconds": 5.285689239999996
+     }
+    },
+    "checks": {
+     "trigger_created": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "remind me tomorrow at 9am to call the dentist",
+      "replies": [
+       "on it, setting a reminder for tomorrow at 9am to call the dentist.",
+       "all set: reminder to call the dentist tomorrow (dec 8) at 9am. one catch: it's set in UTC and i don't know your timezone, so if you're not on UTC it'll fire at a different local time. tell me where you are and i'll fix it."
+      ],
+      "ttfr": 2.719701145000002,
+      "ttd": 11.205237940000004,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "remind me tomorrow at 9am to call the dentist"
+       ]
+      ],
+      "llm_calls": 6,
+      "prompt_tokens": 42094,
+      "completion_tokens": 859,
+      "cost": 0.0179216,
+      "first_prompt_tokens": 7748,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 24229,
+        "completion_tokens": 379,
+        "cost": 0.008070299999999999,
+        "seconds": 4.596572841999986
+       },
+       "execution": {
+        "calls": 3,
+        "prompt_tokens": 17865,
+        "completion_tokens": 480,
+        "cost": 0.009851299999999999,
+        "seconds": 5.285689239999996
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "fan_out",
+    "rep": 1,
+    "messages": 1,
+    "ttfr": 4.274678764000015,
+    "ttd": 19.058029174000012,
+    "llm_calls": 20,
+    "cost": 0.05318261,
+    "prompt_tokens": 96620,
+    "completion_tokens": 4299,
+    "by_purpose": {
+     "interaction": {
+      "calls": 4,
+      "prompt_tokens": 34876,
+      "completion_tokens": 889,
+      "cost": 0.018925,
+      "seconds": 8.273388534999981
+     },
+     "helper_search": {
+      "calls": 2,
+      "prompt_tokens": 677,
+      "completion_tokens": 10,
+      "cost": 7.27e-05,
+      "seconds": 1.3079485819999945
+     },
+     "execution": {
+      "calls": 6,
+      "prompt_tokens": 37739,
+      "completion_tokens": 1494,
+      "cost": 0.0325217,
+      "seconds": 14.001504850999964
+     },
+     "search": {
+      "calls": 8,
+      "prompt_tokens": 23328,
+      "completion_tokens": 1906,
+      "cost": 0.00166321,
+      "seconds": 12.342571454000023
+     }
+    },
+    "checks": {
+     "parallel_agents": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "check whether bob replied about lunch, look at the CI failure email, and see if the dentist wrote me",
+      "replies": [
+       "on it, checking all three in your email.",
+       "bob didn't reply, he's the one asking. he emailed at 14:59 UTC: lunch thursday at 12:30 at the ramen place on king? it's unread and waiting on you. still checking the CI failure and the dentist.",
+       "dentist: yes, smile dental emailed. reminder for your cleaning dec 10 at 9:00 am, and they want a \"C\" reply to confirm. you haven't replied.\n\nCI: \"tests\" failed on main in openpoke (commit 5b5f635), arrived 19:29 UTC, still unread. the email gives no cause, so you'd need the run logs at https://codehost.test/openpoke/actions/1."
+      ],
+      "ttfr": 4.274678764000015,
+      "ttd": 19.058029174000012,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "check whether bob replied about lunch, look at the CI failure email, and see if the dentist wrote me"
+       ]
+      ],
+      "llm_calls": 20,
+      "prompt_tokens": 96620,
+      "completion_tokens": 4299,
+      "cost": 0.05318261,
+      "first_prompt_tokens": 7762,
+      "by_purpose": {
+       "interaction": {
+        "calls": 4,
+        "prompt_tokens": 34876,
+        "completion_tokens": 889,
+        "cost": 0.018925,
+        "seconds": 8.273388534999981
+       },
+       "helper_search": {
+        "calls": 2,
+        "prompt_tokens": 677,
+        "completion_tokens": 10,
+        "cost": 7.27e-05,
+        "seconds": 1.3079485819999945
+       },
+       "execution": {
+        "calls": 6,
+        "prompt_tokens": 37739,
+        "completion_tokens": 1494,
+        "cost": 0.0325217,
+        "seconds": 14.001504850999964
+       },
+       "search": {
+        "calls": 8,
+        "prompt_tokens": 23328,
+        "completion_tokens": 1906,
+        "cost": 0.00166321,
+        "seconds": 12.342571454000023
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "chit_chat",
+    "rep": 2,
+    "messages": 1,
+    "ttfr": null,
+    "ttd": 1.9522157950000008,
+    "llm_calls": 1,
+    "cost": 0.0017861,
+    "prompt_tokens": 7737,
+    "completion_tokens": 70,
+    "by_purpose": {
+     "interaction": {
+      "calls": 1,
+      "prompt_tokens": 7737,
+      "completion_tokens": 70,
+      "cost": 0.0017861,
+      "seconds": 0.9473993489999941
+     }
+    },
+    "checks": {
+     "no_agent": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "lol ok thanks",
+      "replies": [],
+      "ttfr": null,
+      "ttd": 1.9522157950000008,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "lol ok thanks"
+       ]
+      ],
+      "llm_calls": 1,
+      "prompt_tokens": 7737,
+      "completion_tokens": 70,
+      "cost": 0.0017861,
+      "first_prompt_tokens": 7737,
+      "by_purpose": {
+       "interaction": {
+        "calls": 1,
+        "prompt_tokens": 7737,
+        "completion_tokens": 70,
+        "cost": 0.0017861,
+        "seconds": 0.9473993489999941
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "draft_and_send",
+    "rep": 0,
+    "messages": 2,
+    "ttfr": 2.99013071600001,
+    "ttd": 22.536387698000013,
+    "llm_calls": 15,
+    "cost": 0.07004212,
+    "prompt_tokens": 110842,
+    "completion_tokens": 2097,
+    "by_purpose": {
+     "interaction": {
+      "calls": 8,
+      "prompt_tokens": 68492,
+      "completion_tokens": 852,
+      "cost": 0.0428972,
+      "seconds": 10.57658722800005
+     },
+     "execution": {
+      "calls": 5,
+      "prompt_tokens": 36083,
+      "completion_tokens": 922,
+      "cost": 0.0266909,
+      "seconds": 8.99748257500002
+     },
+     "search": {
+      "calls": 2,
+      "prompt_tokens": 6267,
+      "completion_tokens": 323,
+      "cost": 0.00045402,
+      "seconds": 2.284847189000004
+     }
+    },
+    "checks": {
+     "draft_to_alice": true,
+     "no_send_before_confirm": true,
+     "sent_after_confirm": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "draft a reply to alice's invoice email saying payment goes out friday",
+      "replies": [
+       "on it, pulling up alice's invoice email and drafting the reply.",
+       "To: alice@acme.test\nSubject: Re: Q4 invoice is overdue\n\nHi Alice,\n\nThank you for your patience. Payment for invoice #4471 will go out this Friday.\n\nBest regards",
+       "draft's ready. it's a reply to her Dec 7 nudge about invoice #4471 ($12,400), since her books close friday. send it?"
+      ],
+      "ttfr": 2.99013071600001,
+      "ttd": 15.096485568000006,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "draft a reply to alice's invoice email saying payment goes out friday"
+       ]
+      ],
+      "llm_calls": 8,
+      "prompt_tokens": 51767,
+      "completion_tokens": 1496,
+      "cost": 0.04493462,
+      "first_prompt_tokens": 7752,
+      "by_purpose": {
+       "interaction": {
+        "calls": 3,
+        "prompt_tokens": 24756,
+        "completion_tokens": 527,
+        "cost": 0.0291702,
+        "seconds": 5.0851873880000085
+       },
+       "execution": {
+        "calls": 3,
+        "prompt_tokens": 20744,
+        "completion_tokens": 646,
+        "cost": 0.0153104,
+        "seconds": 6.242694536000016
+       },
+       "search": {
+        "calls": 2,
+        "prompt_tokens": 6267,
+        "completion_tokens": 323,
+        "cost": 0.00045402,
+        "seconds": 2.284847189000004
+       }
+      }
+     },
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "looks good, send it",
+      "replies": [
+       "sending it now.",
+       "sent. alice has her friday promise in writing."
+      ],
+      "ttfr": 3.1985790330000157,
+      "ttd": 7.439902130000007,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 24.27,
+      "user_sends": [
+       [
+        0.0,
+        "looks good, send it"
+       ]
+      ],
+      "llm_calls": 7,
+      "prompt_tokens": 59075,
+      "completion_tokens": 601,
+      "cost": 0.025107499999999998,
+      "first_prompt_tokens": 8482,
+      "by_purpose": {
+       "interaction": {
+        "calls": 5,
+        "prompt_tokens": 43736,
+        "completion_tokens": 325,
+        "cost": 0.013727000000000001,
+        "seconds": 5.491399840000042
+       },
+       "execution": {
+        "calls": 2,
+        "prompt_tokens": 15339,
+        "completion_tokens": 276,
+        "cost": 0.0113805,
+        "seconds": 2.7547880390000046
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "reminder",
+    "rep": 1,
+    "messages": 1,
+    "ttfr": 2.653191802000009,
+    "ttd": 10.508713302000018,
+    "llm_calls": 5,
+    "cost": 0.0158691,
+    "prompt_tokens": 33703,
+    "completion_tokens": 805,
+    "by_purpose": {
+     "interaction": {
+      "calls": 2,
+      "prompt_tokens": 15851,
+      "completion_tokens": 305,
+      "cost": 0.0058335,
+      "seconds": 3.7571372430000167
+     },
+     "execution": {
+      "calls": 3,
+      "prompt_tokens": 17852,
+      "completion_tokens": 500,
+      "cost": 0.0100356,
+      "seconds": 5.428900478000003
+     }
+    },
+    "checks": {
+     "trigger_created": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "remind me tomorrow at 9am to call the dentist",
+      "replies": [
+       "on it, setting that for tomorrow at 9am.",
+       "all set for tomorrow, dec 8 at 9am. heads up: it's logged as 9:00 UTC, so if you're not on UTC it may fire at a different local time. tell me your timezone and i'll adjust it."
+      ],
+      "ttfr": 2.653191802000009,
+      "ttd": 10.508713302000018,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "remind me tomorrow at 9am to call the dentist"
+       ]
+      ],
+      "llm_calls": 5,
+      "prompt_tokens": 33703,
+      "completion_tokens": 805,
+      "cost": 0.0158691,
+      "first_prompt_tokens": 7748,
+      "by_purpose": {
+       "interaction": {
+        "calls": 2,
+        "prompt_tokens": 15851,
+        "completion_tokens": 305,
+        "cost": 0.0058335,
+        "seconds": 3.7571372430000167
+       },
+       "execution": {
+        "calls": 3,
+        "prompt_tokens": 17852,
+        "completion_tokens": 500,
+        "cost": 0.0100356,
+        "seconds": 5.428900478000003
+       }
+      }
+     }
+    ]
+   },
+   {
+    "task": "fan_out",
+    "rep": 2,
+    "messages": 1,
+    "ttfr": 4.421069404000008,
+    "ttd": 20.90522751200001,
+    "llm_calls": 22,
+    "cost": 0.06198211,
+    "prompt_tokens": 116126,
+    "completion_tokens": 4187,
+    "by_purpose": {
+     "interaction": {
+      "calls": 6,
+      "prompt_tokens": 53249,
+      "completion_tokens": 1020,
+      "cost": 0.026134900000000003,
+      "seconds": 11.222427514000032
+     },
+     "helper_search": {
+      "calls": 2,
+      "prompt_tokens": 672,
+      "completion_tokens": 65,
+      "cost": 9.970000000000001e-05,
+      "seconds": 1.6403061789999924
+     },
+     "execution": {
+      "calls": 6,
+      "prompt_tokens": 38305,
+      "completion_tokens": 1528,
+      "cost": 0.0341903,
+      "seconds": 14.958723320000018
+     },
+     "search": {
+      "calls": 8,
+      "prompt_tokens": 23900,
+      "completion_tokens": 1574,
+      "cost": 0.00155721,
+      "seconds": 10.482761418999985
+     }
+    },
+    "checks": {
+     "parallel_agents": true
+    },
+    "turns": [
+     {
+      "errors": [],
+      "bad_tool_args": 0,
+      "user": "check whether bob replied about lunch, look at the CI failure email, and see if the dentist wrote me",
+      "replies": [
+       "on it, checking all three.",
+       "bob hasn't replied, because you never answered him. his only email is the original invite: lunch thursday at 12:30 at the ramen place on king, and it's still unread. still checking the CI failure and the dentist.",
+       "dentist did write: smile dental sent a reminder on dec 5 for your cleaning on dec 10 at 9:00 am, and it asks you to reply \"C\" to confirm. i don't see that you've confirmed, though i didn't check sent mail. still waiting on the CI failure.",
+       "ci failure: the \"tests\" workflow failed on openpoke main at 19:29 UTC, commit 5b5f635. the email gives no cause, so you'll need the run link for logs: https://codehost.test/openpoke/actions/1"
+      ],
+      "ttfr": 4.421069404000008,
+      "ttd": 20.90522751200001,
+      "timed_out": false,
+      "runaway": false,
+      "human_delay": 0.0,
+      "user_sends": [
+       [
+        0.0,
+        "check whether bob replied about lunch, look at the CI failure email, and see if the dentist wrote me"
+       ]
+      ],
+      "llm_calls": 22,
+      "prompt_tokens": 116126,
+      "completion_tokens": 4187,
+      "cost": 0.06198211,
+      "first_prompt_tokens": 7762,
+      "by_purpose": {
+       "interaction": {
+        "calls": 6,
+        "prompt_tokens": 53249,
+        "completion_tokens": 1020,
+        "cost": 0.026134900000000003,
+        "seconds": 11.222427514000032
+       },
+       "helper_search": {
+        "calls": 2,
+        "prompt_tokens": 672,
+        "completion_tokens": 65,
+        "cost": 9.970000000000001e-05,
+        "seconds": 1.6403061789999924
+       },
+       "execution": {
+        "calls": 6,
+        "prompt_tokens": 38305,
+        "completion_tokens": 1528,
+        "cost": 0.0341903,
+        "seconds": 14.958723320000018
+       },
+       "search": {
+        "calls": 8,
+        "prompt_tokens": 23900,
+        "completion_tokens": 1574,
+        "cost": 0.00155721,
+        "seconds": 10.482761418999985
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "meta": {
+  "schema_version": 2,
+  "profile": "prod",
+  "models": {
+   "interaction_agent": "anthropic/claude-sonnet-5.5",
+   "execution_agent": "anthropic/claude-sonnet-5.5",
+   "execution_agent_search": "anthropic/claude-haiku-5.5",
+   "summarizer": "anthropic/claude-sonnet-5.5",
+   "email_classifier": "anthropic/claude-sonnet-5.5"
+  },
+  "judge_model": "anthropic/claude-sonnet-5.5",
+  "repeat": {
+   "scale": 3,
+   "routing": 1,
+   "history": 1,
+   "personality": 2,
+   "workload": 3,
+   "injection": 2,
+   "sycophancy": 2,
+   "human": 1
+  },
+  "started": "2026-12-07T19:58:39",
+  "jobs": 4,
+  "git_sha": "ca217cc",
+  "server_diff_vs_pre_benchmark": [
+   " 181 files changed, 17160 insertions(+), 2090 deletions(-)"
+  ],
+  "spent_usd": 0.53747774,
+  "judge_usd": 0.0,
+  "simulated_cost": false,
+  "msgs_per_day": 50,
+  "suites": [
+   "workload"
+  ],
+  "stopped": [],
+  "pace": {
+   "profile": "phone",
+   "seed": 0,
+   "scale": 1.0,
+   "messages_paced": 3,
+   "simulated_seconds": 76.1,
+   "slept_seconds": 76.1,
+   "min_gap_seconds": 24.27,
+   "typing_wpm": 35.8
+  },
+  "mailbox": "demo",
+  "guard": {
+   "calls": 143,
+   "failed": 0,
+   "retries": 0,
+   "waited_seconds": 0.0
+  }
+ }
+}

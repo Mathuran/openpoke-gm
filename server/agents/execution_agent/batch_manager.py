@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ...logging_config import logger
+from ...services.avatar import get_avatar_bus
 from ...utils.turn_context import current_turn
 from .runtime import ExecutionAgentRuntime, ExecutionResult, changes_note
 
@@ -85,6 +86,9 @@ class ExecutionBatchManager:
         batch_id = self._register_pending_execution(agent_name, instructions, request_id, separate, replaced_batch)
         entry = self._pending[request_id]
         runtime = None
+        avatar = get_avatar_bus()
+        avatar.work_started()
+        failed = True  # until the run says otherwise: an unexpected exception or a shutdown leaves it so
 
         try:
             if resolve is not None:  # registered already, so a correction can stop it during the search
@@ -97,6 +101,7 @@ class ExecutionBatchManager:
             )
             status = "SUCCESS" if result.success else "FAILED"
             logger.info(f"[{agent_name}] Execution finished: {status}")
+            failed = not result.success
         except TimeoutError:
             logger.error(f"[{agent_name}] Execution timed out after {self.timeout_seconds}s")
             note = self._record_unfinished(runtime, f"Execution timed out after {self.timeout_seconds} seconds")
@@ -108,12 +113,14 @@ class ExecutionBatchManager:
                 entry.task.uncancel()
             logger.info(f"[{agent_name}] Execution stopped")
             result = self._stopped_result(agent_name, runtime)
+            failed = False  # replaced by a newer request: not a failure to show
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception(f"[{agent_name}] Execution failed unexpectedly")
             note = self._record_unfinished(runtime, f"Execution failed: {exc}")
             result = ExecutionResult(agent_name=agent_name, success=False, response=note, error=str(exc))
         finally:
             self._pending.pop(request_id, None)
+            avatar.work_finished(failed=failed)
 
         await self._complete_execution(batch_id, result, agent_name)
         return result

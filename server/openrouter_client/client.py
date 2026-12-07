@@ -44,15 +44,20 @@ def prompt_cache_enabled(model: str) -> bool:
     return model.startswith("anthropic/") and flag not in {"0", "off", "false", "no"}
 
 
-def _build_messages(messages: list[dict[str, Any]], system: str | None, cache: bool = False) -> list[dict[str, Any]]:
+def _build_messages(
+    messages: list[dict[str, Any]], system: str | None, cache: bool = False, system_tail: str | None = None
+) -> list[dict[str, Any]]:
     if not system:
         return messages
     if cache:
         # Explicit breakpoint after the system prompt (fixed prompt + core
-        # memory): the most stable prefix, reused across turns.
+        # memory): the most stable prefix, reused across turns. ``system_tail`` follows it
+        # uncached by this breakpoint: what differs between callers of the same prompt.
         content: Any = [{"type": "text", "text": system, "cache_control": dict(_EPHEMERAL)}]
+        if system_tail:
+            content.append({"type": "text", "text": system_tail})
     else:
-        content = system
+        content = system + (system_tail or "")
     return [{"role": "system", "content": content}, *messages]
 
 
@@ -119,6 +124,7 @@ async def request_chat_completion(
     model: str,
     messages: list[dict[str, str]],
     system: str | None = None,
+    system_tail: str | None = None,
     api_key: str | None = None,
     tools: list[dict[str, Any]] | None = None,
     base_url: str | None = None,
@@ -133,12 +139,17 @@ async def request_chat_completion(
     Each loop iteration then re-reads the previous one's prefix at about 10% of
     the input price instead of paying for it again. Callers keep prompts ordered
     stable -> volatile (system, core memory, history, working set, new events).
+
+    ``system_tail`` is appended to ``system`` as a second block after the breakpoint. Agents that share one prompt but
+    differ in a few lines (the execution agents: name, card, history) put the shared part in ``system`` and the rest
+    here, so one agent's cached tools and prompt serve the next agent's first call. ``system + system_tail`` is the
+    text the model reads.
     """
 
     cache = prompt_cache_enabled(model)
     payload: dict[str, object] = {
         "model": model,
-        "messages": _build_messages(messages, system, cache=cache),
+        "messages": _build_messages(messages, system, cache=cache, system_tail=system_tail),
         "stream": False,
     }
     if cache:

@@ -57,6 +57,7 @@ CALIBRATION_CANDIDATES = [
     "qwen/qwen3.7-flash",
     "google/gemini-2.5-flash-lite",
 ]
+SEARCH_ROLE = "execution_agent_search_model"
 ROLES = [
     "interaction_agent_model",
     "execution_agent_model",
@@ -90,6 +91,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--shard", default="0/1", help=argparse.SUPPRESS)
     p.add_argument("--model", help="override the model for ALL roles (e.g. to try a candidate production model)")
+    p.add_argument(
+        "--search-model",
+        help="after --model: a different model for the email search step only (e.g. Haiku next to a Sonnet run)",
+    )
     p.add_argument("--models", help="calibrate: comma list of candidate models (default: a built-in shortlist)")
     p.add_argument("--judge-model", help="LLM judge model (default: the production model, fixed across profiles)")
     p.add_argument(
@@ -159,10 +164,13 @@ def repeats(args: argparse.Namespace) -> dict[str, int]:
     return out
 
 
-def apply_models(settings: Any, model: str | None) -> dict[str, str]:
+def apply_models(settings: Any, model: str | None, search_model: str | None = None) -> dict[str, str]:
     if model:
         for role in ROLES:
-            setattr(settings, role, model)
+            if role != SEARCH_ROLE:  # search keeps its own Settings default (Haiku); --search-model overrides it
+                setattr(settings, role, model)
+    if search_model:
+        settings.execution_agent_search_model = search_model
     return {role.replace("_model", ""): getattr(settings, role) for role in ROLES}
 
 
@@ -226,7 +234,7 @@ async def execute(args: argparse.Namespace) -> int:
             if args.command == "calibrate":
                 return await calibrate(bench, cfg, settings, args)
             model = args.model or (CHEAP_MODEL if args.profile == "cheap" else None)
-            models = apply_models(settings, model)
+            models = apply_models(settings, model, args.search_model)
             results: dict[str, Any] = {}
             stopped: list[str] = []
             started = datetime.now().isoformat(timespec="seconds")
@@ -265,6 +273,7 @@ async def execute(args: argparse.Namespace) -> int:
                 "stopped": stopped,
                 "pace": pacer.summary() if pacer else {"profile": "instant"},
                 "mailbox": args.mailbox,
+                "guard": bench.guard.summary(),
             }
     finally:
         if stub:
@@ -373,6 +382,9 @@ def merge_results(parts: list[dict[str, Any]]) -> dict[str, Any]:
             if any(x.get("messages_paced") for x in paces)
             else 0.0,
         }
+    guards = [p["meta"].get("guard") for p in parts if p["meta"].get("guard")]
+    if guards:  # calls, failures, and the 402 waits that inflate some latencies
+        meta["guard"] = {k: round(sum(g.get(k, 0) for g in guards), 1) for k in guards[0]}
     meta["spent_usd"] = sum(p["meta"]["spent_usd"] for p in parts)
     meta["judge_usd"] = sum(p["meta"]["judge_usd"] for p in parts)
     merged["meta"] = meta
@@ -422,6 +434,7 @@ def run_sharded(args: argparse.Namespace) -> int:
         for flag, value in (
             ("--repeat", args.repeat),
             ("--model", args.model),
+            ("--search-model", args.search_model),
             ("--judge-model", args.judge_model),
             ("--tasks", args.tasks),
             ("--routing-file", args.routing_file),

@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-from benchmarks import compat
+from benchmarks import compat, guard
 from benchmarks.human import HumanPacer
 
 _EVENTS: list[tuple[float, str, str]] = []  # (monotonic time, log tag, payload) for every conversation-log append
@@ -219,6 +219,7 @@ class Bench:
         get_mock_gmail = compat.load(
             "server.services.mock_gmail:get_mock_gmail", "server.services.mocked_gmail:get_mock_gmail"
         )
+        self.guard = guard.install()
         self.meter = METER
         self.meter.enable(trace_path=os.environ.get("OPENPOKE_LLM_TRACE"), max_usd=self.max_usd)
         self._batch_manager = interaction_tools._EXECUTION_BATCH_MANAGER

@@ -1,0 +1,41 @@
+{
+  "frame": 256,
+  "fps": 12,
+  "states": {
+    "idle": {
+      "frames": 36,
+      "seconds": 3,
+      "poster": 7
+    },
+    "thinking": {
+      "frames": 29,
+      "seconds": 2.4,
+      "poster": 3
+    },
+    "searching": {
+      "frames": 26,
+      "seconds": 2.2,
+      "poster": 7
+    },
+    "reading": {
+      "frames": 31,
+      "seconds": 2.6,
+      "poster": 3
+    },
+    "writing": {
+      "frames": 19,
+      "seconds": 1.6,
+      "poster": 2
+    },
+    "success": {
+      "frames": 17,
+      "seconds": 1.4,
+      "poster": 7
+    },
+    "error": {
+      "frames": 14,
+      "seconds": 1.2,
+      "poster": 1
+    }
+  }
+}

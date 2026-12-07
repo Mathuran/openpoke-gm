@@ -104,6 +104,7 @@ Notes on the table:
   wire-layer pass. Activity rows come from a **stream** (`chat`, `agent`, `gmail`, `llm`, `trigger`): the row field is
   `stream`, never `source`. A turn rollup lists the `kinds` of the events that woke it. In an activity row's `detail`,
   `kind` is already the row's own type, so a chat row's event kind is `detail["inbound_kind"]`.
+- *Avatar events.* `AgentEvent` (`server/schemas/avatar.py`, `web/lib/avatar/types.ts`) is a UI signal that mirrors what the execution agents are doing, sent over `GET /api/v1/avatar/events`. It is not an `InboundEvent`: it never wakes the interaction agent, never goes on the event queue and is not an activity row. Its field is `type`, not `kind`, because the wire shape was fixed by the avatar spec.
 - *Heartbeat.* A `heartbeat` event is not a mail poll: the watcher (`kind="watcher"`) polls Gmail; the heartbeat is the
   periodic nudge that lets the interaction agent act on due triggers.
 
@@ -174,7 +175,7 @@ Environment variables are documented here because `.env.example` is protected fr
 |---|---|
 | `OPENPOKE_DATA_DIR` | root for every on-disk file (benchmarks point it at a temp dir) |
 | `OPENPOKE_GMAIL_BACKEND` | `composio` or `mock` |
-| `OPENPOKE_*_MODEL` | per-role model overrides (`INTERACTION_AGENT`, `EXECUTION_AGENT`, `EXECUTION_AGENT_SEARCH`, `EMAIL_CLASSIFIER`, `SUMMARIZER`) |
+| `OPENPOKE_*_MODEL` | per-role model overrides; `EXECUTION_AGENT_SEARCH` defaults to Haiku (`SEARCH_MODEL`) whatever the others use (`INTERACTION_AGENT`, `EXECUTION_AGENT`, `EXECUTION_AGENT_SEARCH`, `EMAIL_CLASSIFIER`, `SUMMARIZER`) |
 | `OPENROUTER_BASE_URL`, `OPENPOKE_LLM_TRACE` | benchmark hooks: where LLM calls go, and trace on/off |
 | `OPENPOKE_JEV`, `OPENPOKE_PROMPT_CACHE`, `OPENPOKE_HISTORY_SEARCH`, `OPENPOKE_HISTORY_TOKENS` | feature switches and budgets |
 | `OPENPOKE_HEARTBEAT_SECONDS`, `OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS` | timings |

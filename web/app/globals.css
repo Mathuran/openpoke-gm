@@ -48,3 +48,60 @@
 .bubble-tail-in {
   @apply rounded-bl-md;
 }
+
+/* Avatar: a baked strip of frames played with steps(). --frames, --loop and --poster come from the
+   component (they differ per clip); --avatar-size is the one place to resize it. */
+.avatar-sprite {
+  --avatar-size: 48px;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  background-repeat: no-repeat;
+  background-size: calc(var(--frames) * var(--avatar-size)) var(--avatar-size);
+  animation: avatar-play var(--loop) steps(var(--frames)) infinite;
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .avatar-sprite {
+    --avatar-size: 56px;
+  }
+}
+
+/* The banner variant: a bigger figure at the top of the chat. */
+.avatar-sprite--lg {
+  --avatar-size: 72px;
+}
+
+@media (min-width: 640px) {
+  .avatar-sprite--lg {
+    --avatar-size: 88px;
+  }
+}
+
+@keyframes avatar-play {
+  to {
+    background-position-x: calc(var(--frames) * var(--avatar-size) * -1);
+  }
+}
+
+.avatar-caption {
+  animation: avatar-fade 0.25s ease-out;
+}
+
+@keyframes avatar-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Motion off: one still pose per state, no fade. */
+@media (prefers-reduced-motion: reduce) {
+  .avatar-sprite {
+    animation: none;
+    background-position-x: calc(var(--poster) * var(--avatar-size) * -1);
+  }
+
+  .avatar-caption {
+    animation: none;
+  }
+}

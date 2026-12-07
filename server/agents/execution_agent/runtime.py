@@ -10,6 +10,7 @@ from ... import wire
 from ...config import get_settings
 from ...logging_config import logger
 from ...openrouter_client import request_chat_completion
+from ...services.avatar import get_avatar_bus
 from .agent import ExecutionAgent
 from .tools import build_tool_schemas, get_tool_registry
 
@@ -81,7 +82,7 @@ class ExecutionAgentRuntime:
         """Execute the agent with given instructions."""
         try:
             # Build system prompt with history
-            system_prompt = self.agent.build_system_prompt_with_history()
+            system_prompt = self.agent.system_prompt_parts()
 
             # Start conversation with the instruction
             messages = [{"role": "user", "content": instructions}]
@@ -91,6 +92,7 @@ class ExecutionAgentRuntime:
 
             for iteration in range(self.MAX_TOOL_ITERATIONS):
                 logger.info(f"[{self.agent.name}] Requesting plan (iteration {iteration + 1})")
+                get_avatar_bus().emit("thinking")  # the avatar acts out background work
                 response = await self._make_llm_call(system_prompt, messages, with_tools=True)
                 assistant_message = response.get("choices", [{}])[0].get("message", {})
 
@@ -133,7 +135,9 @@ class ExecutionAgentRuntime:
                     logger.info(f"[{self.agent.name}] Executing tool: {tool_name}")
 
                     self.in_flight = tool_name if tool_name in CHANGE_TOOLS else None
+                    get_avatar_bus().emit("tool_started", tool=tool_name)
                     success, result = await self._execute_tool(tool_name, tool_args)
+                    get_avatar_bus().emit("tool_finished", tool=tool_name)
                     self.in_flight = None  # (a cancelled await never gets here, which is the point)
 
                     if success:
@@ -187,14 +191,20 @@ class ExecutionAgentRuntime:
             return ExecutionResult(agent_name=self.agent.name, success=False, response=failure_text, error=error_msg)
 
     # Execute OpenRouter API call with system prompt, messages, and optional tool schemas
-    async def _make_llm_call(self, system_prompt: str, messages: list[dict], with_tools: bool) -> dict:
+    async def _make_llm_call(self, system_prompt: tuple[str, str], messages: list[dict], with_tools: bool) -> dict:
         """Make an LLM call."""
         tools_to_send = self.tool_schemas if with_tools else None
         logger.info(
             f"[{self.agent.name}] Calling LLM with model: {self.model}, tools: {len(tools_to_send) if tools_to_send else 0}"
         )
+        shared, own = system_prompt  # see ExecutionAgent.system_prompt_parts: the shared head is cached across agents
         return await request_chat_completion(
-            model=self.model, messages=messages, system=system_prompt, api_key=self.api_key, tools=tools_to_send
+            model=self.model,
+            messages=messages,
+            system=shared,
+            system_tail=own,
+            api_key=self.api_key,
+            tools=tools_to_send,
         )
 
     # Parse and validate tool calls from LLM response into structured format

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit --incremental false",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:warnings": "eslint . --ext .ts,.tsx"
+    "lint:warnings": "eslint . --ext .ts,.tsx",
+    "test": "node --experimental-strip-types --no-warnings --test \"lib/avatar/*.test.ts\""
   },
   "dependencies": {
     "clsx": "^2.1.1",
