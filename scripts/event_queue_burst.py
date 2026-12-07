@@ -1,9 +1,9 @@
 """Burst script: N execution agents finish close together. Count talker turns and LLM calls, before vs after.
 
 Thin wrapper: the work lives in benchmarks/burst_bench.py and benchmarks/burst_driver.py (before = the original
-code from the baseline branch, after = the conversation inbox). No LLM, no network, $0.
+code from the baseline branch, after = the conversation event queue). No LLM, no network, $0.
 
-    .venv/bin/python scripts/inbox_burst.py            # tables for 10 agents
+    .venv/bin/python scripts/event_queue_burst.py            # tables for 10 agents
 """
 
 from __future__ import annotations

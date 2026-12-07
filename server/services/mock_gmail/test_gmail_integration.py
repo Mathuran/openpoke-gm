@@ -11,7 +11,7 @@ from server.agents.execution_agent.tools import gmail as gmail_tools
 from server.services.gmail import importance_watcher
 from server.services.gmail.client import get_active_gmail_user_id
 from server.services.gmail.seen_store import GmailSeenStore
-from server.services.mocked_gmail import MockGmail
+from server.services.mock_gmail import MockGmail
 
 
 class _NullJournal:
@@ -34,7 +34,7 @@ def _no_disk_journal(monkeypatch):
 
 @pytest.fixture
 def alice(mock_gmail: MockGmail) -> str:
-    return mock_gmail.persona("Alice Chen <alice@acme.test>")
+    return mock_gmail.correspondent("Alice Chen <alice@acme.test>")
 
 
 def test_agent_draft_confirm_send_flow(mock_gmail: MockGmail, alice: str, ok) -> None:
@@ -57,7 +57,7 @@ def test_agent_draft_confirm_send_flow(mock_gmail: MockGmail, alice: str, ok) ->
     assert any("Thursday" in (m.text or "") for m in mock_gmail.messages(owner=alice))
 
 
-def test_agent_reply_lands_in_persona_thread(mock_gmail: MockGmail, alice: str, ok) -> None:
+def test_agent_reply_lands_in_correspondent_thread(mock_gmail: MockGmail, alice: str, ok) -> None:
     inbound = mock_gmail.deliver(frm=alice, subject="Lunch?", text="Thursday?")
     result = ok(
         gmail_tools.gmail_reply_to_thread(

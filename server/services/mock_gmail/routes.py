@@ -1,9 +1,9 @@
 """HTTP routes for the mock Gmail backend, under /api/v1/mock-gmail.
 
-Two parts: the OAuth consent stand-in, and the QA inbox JSON API (a Gmail-like
+Two parts: the OAuth consent stand-in, and the QA mail JSON API (a Gmail-like
 view of the mock where a tester reads mail, acts as the user, and sends mail as
 outside people). Every action goes through the same MockGmail the agent's tools
-use, so OpenPoke sees exactly what the tester did. View helpers live in inbox.py.
+use, so OpenPoke sees exactly what the tester did. View helpers live in mailbox.py.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import get_mock_gmail
 from .compose import html_for, with_signature
-from .inbox import (
+from .mailbox import (
     UnknownFolderError,
     folder_counts,
     is_user,
@@ -32,8 +32,8 @@ from .inbox import (
     user_forward,
     user_reply,
 )
-from .models import CATEGORY_ALIASES, Mailbox, Message, address_of, split_addresses
-from .simulator import MockGmail
+from .records import CATEGORY_ALIASES, Mailbox, Message, address_of, split_addresses
+from .service import MockGmail
 from .store import SendResult
 
 router = APIRouter(prefix="/mock-gmail", tags=["mock-gmail"])
@@ -66,7 +66,7 @@ async def mock_gmail_consent(connection_id: str) -> HTMLResponse:
 
 
 # ----------------------------------------------------------------------
-# QA inbox API
+# QA mail API
 # ----------------------------------------------------------------------
 Addresses = str | list[str]
 
@@ -183,7 +183,7 @@ def _received_payload(mock: MockGmail, message: Message) -> dict[str, Any]:
 
 @router.get("/mailboxes")
 def get_mailboxes() -> dict[str, Any]:
-    """The user's mailbox and every simulated person (persona) with their own mailbox."""
+    """The user's mailbox and every simulated person (correspondent) with their own mailbox."""
 
     mock = get_mock_gmail()
     with mock.store.lock:
@@ -193,7 +193,7 @@ def get_mailboxes() -> dict[str, Any]:
                 "name": box.display_name,
                 "from": box.from_header,
                 "is_user": box.email == mock.user,
-                "inbox_unread": folder_counts(box, "INBOX")["unread"],
+                "inbox_unread": folder_counts(box, "INBOX")["unread"],  # vocab: allow V5 (unread INBOX label count)
             }
             for box in mock.store.state.mailboxes.values()
         ]
@@ -268,9 +268,9 @@ def compose(request: ComposeRequest) -> dict[str, Any]:
         result = user_compose(mock, to=to, cc=cc, subject=request.subject, body=request.body)
         return _sent_payload(mock, result)
 
-    sender = mock.persona(request.frm)
-    persona_box = mock.mailbox(sender)
-    text, body_html = with_signature(request.body, html_for(request.body, None), persona_box.signature)
+    sender = mock.correspondent(request.frm)
+    correspondent_box = mock.mailbox(sender)
+    text, body_html = with_signature(request.body, html_for(request.body, None), correspondent_box.signature)
     delivered = mock.deliver(
         frm=request.frm,
         to=to or None,
@@ -285,21 +285,21 @@ def compose(request: ComposeRequest) -> dict[str, Any]:
 
 @router.post("/messages/{message_id}/reply")
 def reply(message_id: str, request: ReplyRequest) -> dict[str, Any]:
-    """Reply to a message in the user's mailbox, as the user or as a persona."""
+    """Reply to a message in the user's mailbox, as the user or as a correspondent."""
 
     mock = get_mock_gmail()
     target = _message(mock.mailbox(), message_id)
     if is_user(mock, request.frm):
         return _sent_payload(mock, user_reply(mock, target, body=request.body, reply_all=request.reply_all))
     assert request.frm is not None
-    mock.persona(request.frm)
+    mock.correspondent(request.frm)
     delivered = mock.reply(as_=request.frm, to_message=target, text=request.body, reply_all=request.reply_all)
     return _received_payload(mock, delivered)
 
 
 @router.post("/messages/{message_id}/forward")
 def forward(message_id: str, request: ForwardRequest) -> dict[str, Any]:
-    """Forward a message in the user's mailbox, as the user (to `to`) or as a persona (to the user by default)."""
+    """Forward a message in the user's mailbox, as the user (to `to`) or as a correspondent (to the user by default)."""
 
     mock = get_mock_gmail()
     target = _message(mock.mailbox(), message_id)
@@ -310,7 +310,7 @@ def forward(message_id: str, request: ForwardRequest) -> dict[str, Any]:
     if is_user(mock, request.frm):
         return _sent_payload(mock, user_forward(mock, target, to=to, body=request.body))
     assert request.frm is not None
-    mock.persona(request.frm)
+    mock.correspondent(request.frm)
     delivered = mock.forward(as_=request.frm, message=target, to=to or None, note=request.body)
     return _received_payload(mock, delivered)
 
@@ -365,7 +365,7 @@ def get_wire(limit: int = Query(100, ge=1, le=1000)) -> dict[str, Any]:
 
 @router.post("/reset")
 def reset() -> dict[str, Any]:
-    """Wipe all mail, personas, audit and wire (connections are kept)."""
+    """Wipe all mail, correspondents, audit and wire (connections are kept)."""
 
     mock = get_mock_gmail()
     mock.reset()
@@ -374,7 +374,7 @@ def reset() -> dict[str, Any]:
 
 @router.post("/seed/demo")
 def seed_demo(reset: bool = False) -> dict[str, Any]:
-    """Add the demo inbox (Alice's overdue invoice, Bob's lunch, a newsletter, CI mail, spam...)."""
+    """Add the demo mailbox (Alice's overdue invoice, Bob's lunch, a newsletter, CI mail, spam...)."""
 
     mock = get_mock_gmail()
     if reset:

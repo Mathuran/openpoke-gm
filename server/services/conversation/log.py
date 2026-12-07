@@ -165,7 +165,7 @@ class ConversationLog:
         self._working_memory_log.append_entry("user_message", content, timestamp)
 
     def record_agent_message(self, content: str, source: str | None = None) -> None:
-        """Record a non-user inbound event; ``source`` is the inbox event kind
+        """Record a non-user inbound event; ``source`` is the event kind
         (agent, watcher, trigger, heartbeat). Old lines have no source."""
 
         timestamp = self._append("agent_message", content, source=source)

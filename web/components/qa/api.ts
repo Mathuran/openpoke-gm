@@ -54,7 +54,7 @@ export interface Mailbox {
   name: string;
   from: string;
   is_user: boolean;
-  inbox_unread: number;
+  inbox_unread: number; // vocab: allow V5 (unread INBOX label count)
 }
 
 export interface Folder {

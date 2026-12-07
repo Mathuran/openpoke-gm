@@ -1,6 +1,6 @@
 """The id of the talker turn the current code runs under.
 
-The inbox consumer sets it around each turn. Execution agents dispatched during
+The event queue consumer sets it around each turn. Execution agents dispatched during
 a turn are asyncio tasks, which copy the context when they are created, so their
 LLM calls and tool calls carry the turn that dispatched them even after that
 turn has ended. Outside a turn (startup, the importance watcher, tests) it is

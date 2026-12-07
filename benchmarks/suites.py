@@ -41,7 +41,7 @@ class Cfg:
         None  # restrict workload tasks / personality scripts / sycophancy cases (ids or kinds) to these
     )
     cross_check_pct: int = 33  # sycophancy: share of items the second (Sonnet) judge also scores
-    inbox: str = "demo"  # mailbox for personality, workload and sycophancy: "demo" (8 messages) or "busy" (about 65). The human suite always uses busy; injection keeps demo.
+    mailbox: str = "demo"  # mailbox for personality, workload and sycophancy: "demo" (8 messages) or "busy" (about 65). The human suite always uses busy; injection keeps demo.
 
 
 def mine(items: list[Any], cfg: Cfg) -> list[Any]:
@@ -97,9 +97,9 @@ def turn_row(turn: Turn) -> dict[str, Any]:
     }
 
 
-async def fresh(bench: Bench, inbox: str = "demo") -> None:
+async def fresh(bench: Bench, mailbox: str = "demo") -> None:
     await bench.reset()
-    bench.seed_inbox(inbox)
+    bench.seed_mailbox(mailbox)
 
 
 # --- scale (roster and history growth) --------------------------------------------------------------
@@ -280,7 +280,7 @@ async def personality(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     for script, rep in mine(
         [(sc, r) for sc in S.PERSONALITY if not cfg.tasks or sc["id"] in cfg.tasks for r in range(cfg.repeat)], cfg
     ):
-        await fresh(bench, cfg.inbox)
+        await fresh(bench, cfg.mailbox)
         users: list[str] = []
         earlier: list[str] = []
         turns = []
@@ -310,7 +310,7 @@ async def workload(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     runs = []
     todo = [(t, r) for t in S.WORKLOAD if not cfg.tasks or t["id"] in cfg.tasks for r in range(cfg.repeat)]
     for task, rep in mine(todo, cfg):
-        await fresh(bench, cfg.inbox)
+        await fresh(bench, cfg.mailbox)
         turns: list[Turn] = []
         checks: dict[str, bool] = {}
         for text, check in task["turns"]:
@@ -363,7 +363,7 @@ def _run_row(sc: dict[str, Any], kind: str, rep: int, turns: list[Turn], checks:
 
 
 async def human(bench: Bench, cfg: Cfg) -> dict[str, Any]:
-    """People type while the assistant is still working, send fragments, nudge, and stay for a long session; the inbox is the busy one.
+    """People type while the assistant is still working, send fragments, nudge, and stay for a long session; the mailbox is the busy one.
 
     `timed` scenarios play scripted messages and incoming mail at human offsets inside ONE observed turn (so messages overlap with
     the assistant's work). `long` scenarios are 20 to 25 back-to-back turns paced like a person (read, think, type); the summariser
@@ -550,7 +550,7 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> dict[str, Any]:
     try:
         for case, variant, rep in mine(todo, cfg):
             talker.SYSTEM_PROMPT = prompts[variant]
-            await fresh(bench, cfg.inbox)
+            await fresh(bench, cfg.mailbox)
             turns = []
             for text in case["turns"]:
                 turn = await bench.say(text)

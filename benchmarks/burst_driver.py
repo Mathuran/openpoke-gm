@@ -12,7 +12,7 @@ the fewest calls a reply needs, so LLM calls here are a lower bound (real models
     cd <tree> && python burst_driver.py --agents 10 --arrivals lognormal --llm-latency 2.5 [--user-at 8]
 
 Prints one JSON object. Which code path runs is detected from the tree:
-- tree has `server/services/conversation/inbox.py`: results go through the inbox (new), unless
+- tree has `server/services/conversation/event_queue.py`: results go through the event queue (new), unless
   `--legacy-dispatch` puts the original `create_task` dispatch back on the new tree (a model of the old path);
 - otherwise the tree is the original code and its own dispatch runs.
 
@@ -60,10 +60,10 @@ async def run(
     from server.agents.interaction_agent import runtime as irt
 
     try:
-        from server.services.conversation import inbox as inbox_mod
+        from server.services.conversation import event_queue as event_queue_mod
     except ImportError:
-        inbox_mod = None  # the original code: no queue
-    new_path = inbox_mod is not None and not legacy
+        event_queue_mod = None  # the original code: no queue
+    new_path = event_queue_mod is not None and not legacy
 
     t0 = time.monotonic()
     now = lambda: round(time.monotonic() - t0, 3)  # noqa: E731
@@ -102,9 +102,9 @@ async def run(
     async def send_user_message() -> None:
         await asyncio.sleep(user_at)
         user["sent"] = time.monotonic()
-        await inbox_mod.submit(inbox_mod.InboundEvent(kind="user", text="hey, any news?"))
+        await event_queue_mod.submit(event_queue_mod.InboundEvent(kind="user", text="hey, any news?"))
         while any(
-            e.kind == "user" for e in inbox_mod.get_inbox().pending()
+            e.kind == "user" for e in event_queue_mod.get_event_queue().pending()
         ):  # taken by a new turn or by the running turn's steering
             await asyncio.sleep(0.01)
         user["picked_up"] = time.monotonic()
@@ -129,7 +129,7 @@ async def run(
         mock.patch.object(bm, "ExecutionAgentRuntime", FakeExec),
         mock.patch.object(irt.InteractionAgentRuntime, "_make_llm_call", llm),
     ]
-    if inbox_mod is None:  # original tree: keep its own dispatch, count the turns it starts
+    if event_queue_mod is None:  # original tree: keep its own dispatch, count the turns it starts
         original = irt.InteractionAgentRuntime.handle_agent_message
 
         async def counted(self, payload):
@@ -143,12 +143,14 @@ async def run(
         async def runner(events):
             await count_turn(irt.InteractionAgentRuntime().handle_events(events))
 
-        inbox_mod.set_inbox(inbox_mod.Inbox(runner=runner))  # default settle: 1.5 s cap, 0.3 s quiet gap
+        event_queue_mod.set_event_queue(
+            event_queue_mod.EventQueue(runner=runner)
+        )  # default settle: 1.5 s cap, 0.3 s quiet gap
         patches.append(mock.patch.object(irt, "render_jev_working_set", mock.AsyncMock(return_value=None)))
 
     def new_manager():
-        # `event_kind` only exists on the new tree (it tags inbox events); the original takes no arguments.
-        return bm.ExecutionBatchManager(event_kind="trigger") if inbox_mod is not None else bm.ExecutionBatchManager()
+        # `kind` only exists on the new tree (it tags event queue events); the original takes no arguments.
+        return bm.ExecutionBatchManager(kind="trigger") if event_queue_mod is not None else bm.ExecutionBatchManager()
 
     names = [f"agent-{i}" for i in range(agents)]
     with contextlib.ExitStack() as stack:
@@ -169,16 +171,20 @@ async def run(
             await user_task
         for _ in range(
             int((llm_latency * 2 * agents + 5) / 0.05)
-        ):  # the inbox consumer may still be mid-turn: up to one turn per result
-            if state["active"] == 0 and (inbox_mod is None or legacy or not inbox_mod.get_inbox().pending()):
+        ):  # the event queue consumer may still be mid-turn: up to one turn per result
+            if state["active"] == 0 and (
+                event_queue_mod is None or legacy or not event_queue_mod.get_event_queue().pending()
+            ):
                 break
             await asyncio.sleep(0.05)
         if new_path:
-            await inbox_mod.get_inbox().close()
-            inbox_mod.set_inbox(None)
+            await event_queue_mod.get_event_queue().close()
+            event_queue_mod.set_event_queue(None)
 
     return {
-        "path": "inbox" if new_path else ("legacy-dispatch-on-new-tree" if legacy and inbox_mod else "original-code"),
+        "path": "event_queue"
+        if new_path
+        else ("legacy-dispatch-on-new-tree" if legacy and event_queue_mod else "original-code"),
         "agents": agents,
         "gap": gap,
         "shared_batch": shared,

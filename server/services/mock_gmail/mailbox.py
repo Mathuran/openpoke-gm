@@ -1,8 +1,8 @@
-"""Inbox views and user-side actions for the QA inbox API (routes.py).
+"""Mailbox views and user-side actions for the QA mail API (routes.py).
 
 Read side: folders, thread summaries and message details, shaped for a Gmail-like UI.
 Write side: the user sending, replying and forwarding by hand. The facade only has
-persona-side helpers (deliver/reply/forward), so user mail is built with the same
+correspondent-side helpers (deliver/reply/forward), so user mail is built with the same
 compose helpers the Composio tools use and sent through the facade's store.
 """
 
@@ -15,8 +15,8 @@ from typing import Any
 
 from .compose import forward_mail, html_for, reply_mail, with_signature
 from .mime import snippet
-from .models import Mailbox, Message, address_of
-from .simulator import MockGmail
+from .records import Mailbox, Message, address_of
+from .service import MockGmail
 from .store import OutgoingMail, SendResult
 
 # Folder id -> display name, in Gmail's sidebar order. "ALL" is All mail (not a label).

@@ -35,7 +35,7 @@ fi
 log "Installing backend dependencies"
 uv pip install --quiet --python .venv/bin/python -r server/requirements-dev.txt
 # Composio is optional here: it can fail to build in sandboxes/CI (pysher).
-# Mocked Gmail, the tests and the benchmarks work without it.
+# Mock Gmail, the tests and the benchmarks work without it.
 if ! uv pip install --quiet --python .venv/bin/python -r server/requirements-composio.txt; then
   printf '\033[1;33mnote:\033[0m composio failed to install; continuing (real Gmail needs it, mocks/tests/benchmarks do not)\n'
 fi

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 import server.config
 import server.services
-import server.services.mocked_gmail
+import server.services.mock_gmail
 from server.openrouter_client import metering
 from server.routes import api_router
 from server.routes import chat as chat_routes
@@ -74,7 +74,7 @@ async def test_clearing_chat_history_clears_trace_prompts_and_gmail_audit(client
     monkeypatch.setattr(server.services, "get_execution_agent_logs", lambda: fake("execution"))
     monkeypatch.setattr(server.services, "get_agent_directory", lambda: fake("directory"))
     monkeypatch.setattr(server.config, "get_settings", lambda: SimpleNamespace(gmail_is_mock=True))
-    monkeypatch.setattr(server.services.mocked_gmail, "get_mock_gmail", lambda: env.mock)
+    monkeypatch.setattr(server.services.mock_gmail, "get_mock_gmail", lambda: env.mock)
     monkeypatch.setattr(metering.METER, "_default_trace", True)  # the app's mode, files under env.path
 
     assert client.delete("/api/v1/chat/history").status_code == 200

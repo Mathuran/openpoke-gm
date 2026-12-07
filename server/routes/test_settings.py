@@ -11,7 +11,7 @@ from server.app import app
 from server.services import runtime_settings as rs
 from server.services.gmail import client
 from server.services.gmail import importance_watcher as iw
-from server.services.mocked_gmail import FakeComposio, MockGmail, set_mock_gmail
+from server.services.mock_gmail import MockComposio, MockGmail, set_mock_gmail
 
 SETTINGS_URL = "/api/v1/settings"
 CONSENT_URL = "/api/v1/mock-gmail/oauth/consent"
@@ -99,7 +99,7 @@ async def test_invalid_put_is_422_and_applies_nothing(http, body):
 
 async def test_put_backend_switches_the_live_client(http):
     await http.put(SETTINGS_URL, json={"gmail_backend": "mock"})
-    assert isinstance(client._get_composio_client(), FakeComposio)
+    assert isinstance(client._get_composio_client(), MockComposio)
     assert client.get_active_gmail_user_id() == client.MOCK_DEFAULT_USER_ID
     await http.put(SETTINGS_URL, json={"gmail_backend": "composio"})
     assert isinstance(client._get_composio_client(), StubComposio)

@@ -150,7 +150,7 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
         <span>{rows.size} rows · newest turn first</span>
         <label
           className="flex cursor-pointer items-center gap-1.5"
-          title="The importance watcher's inbox polls and classifier calls"
+          title="The importance watcher's mailbox polls and classifier calls"
         >
           <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} />
           watcher polls{hidden && !background ? ` (${hidden.rows} hidden)` : ''}
@@ -160,7 +160,7 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
       <div className="flex-1 overflow-y-auto font-mono text-[12px] leading-5">
         {groups.length === 0 && !error && (
           <p className="p-6 text-center font-sans text-sm text-gray-500">
-            Nothing yet. Send a chat message or an email from the Inbox tab.
+            Nothing yet. Send a chat message or an email from the Mail tab.
           </p>
         )}
         {groups.map((group) => (
@@ -324,7 +324,7 @@ function RowDetail({ id, onOpenThread }: { id: string; onOpenThread: (threadId: 
     <div className="space-y-2 px-8 pb-3 pt-1 font-sans text-xs text-gray-700">
       {threadId && (
         <button type="button" className="text-brand-900 underline" onClick={() => onOpenThread(threadId)}>
-          Open thread {threadId} in Inbox
+          Open thread {threadId} in Mail
         </button>
       )}
       {d.kind === 'chat' && (

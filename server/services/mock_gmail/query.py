@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from dateutil.relativedelta import relativedelta
 
 from .mime import html_to_text
-from .models import CATEGORY_ALIASES, Mailbox, Message, address_of
+from .records import CATEGORY_ALIASES, Mailbox, Message, address_of
 
 KNOWN_OPS = {
     "from",

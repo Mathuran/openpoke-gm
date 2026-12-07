@@ -17,7 +17,7 @@ from .agent import build_system_prompt, prepare_message_with_history
 from .tools import ToolResult, get_tool_schemas, handle_tool_call
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...services.conversation.inbox import InboundEvent
+    from ...services.conversation.event_queue import InboundEvent
 
 _SOURCE_LABELS = {"agent": "agent", "trigger": "trigger", "watcher": "watcher", "heartbeat": "heartbeat"}
 # Shown when part of a failed turn will not be retried.
@@ -118,9 +118,9 @@ class InteractionAgentRuntime:
         if not self.api_key:
             raise ValueError("OpenRouter API key not configured. Set OPENROUTER_API_KEY environment variable.")
 
-    # Inbox entry point: one turn for a grouped batch of inbound events
+    # Event queue entry point: one turn for a grouped batch of inbound events
     async def handle_events(self, events: list["InboundEvent"]) -> InteractionResult:
-        """Handle every event the inbox grouped into this turn, with mid-turn steering."""
+        """Handle every event the event queue grouped into this turn, with mid-turn steering."""
 
         # Each steered message, with how many tools had run when it arrived.
         steered: list[tuple[InboundEvent, int]] = []
@@ -142,14 +142,14 @@ class InteractionAgentRuntime:
                 "", transcript_before, active_agents=working_set, current_turn=grouped
             )
 
-            from ...services.conversation.inbox import drain_user_events
+            from ...services.conversation.event_queue import drain_user_events
 
             def steer() -> list["InboundEvent"]:
                 taken = drain_user_events()
                 steered.extend((event, len(summary.tool_names)) for event in taken)
                 return taken
 
-            logger.info("Processing inbox turn", extra={"events": len(events)})
+            logger.info("Processing event queue turn", extra={"events": len(events)})
             await self._run_interaction_loop(system_prompt, messages, steer=steer, summary=summary)
 
             final_response = self._finalize_response(summary)
@@ -162,7 +162,7 @@ class InteractionAgentRuntime:
                 execution_agents_used=len(summary.execution_agents),
             )
         except Exception as exc:
-            logger.error("Interaction agent (inbox turn) failed", extra={"error": str(exc)})
+            logger.error("Interaction agent (event queue turn) failed", extra={"error": str(exc)})
             await self._recover_failed_turn(events, steered, summary)
             return InteractionResult(success=False, response="", error=str(exc))
 
@@ -184,7 +184,7 @@ class InteractionAgentRuntime:
         retry += [event for event, ran_before in steered if ran_before == ran]
         gave_up = ran > 0
         if retry:
-            from ...services.conversation.inbox import requeue
+            from ...services.conversation.event_queue import requeue
 
             try:
                 dropped = await requeue(retry)  # those already retried once

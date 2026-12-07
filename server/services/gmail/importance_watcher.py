@@ -36,7 +36,7 @@ DEFAULT_SEEN_LIMIT = 300
 
 _DATA_DIR = data_dir()
 _DEFAULT_SEEN_PATH = _DATA_DIR / "gmail_seen.json"
-# Separate seen-state for the mock backend so mock runs never touch real-inbox state.
+# Separate seen-state for the mock backend so mock runs never touch real-mailbox state.
 _MOCK_SEEN_PATH = _DATA_DIR / "gmail_seen.mock.json"
 
 
@@ -96,7 +96,7 @@ class ImportantEmailWatcher:
     def on_backend_changed(self) -> None:
         """The Gmail backend was switched: use that backend's seen-store and warm up again.
 
-        Warm-up marks whatever is already in the new inbox as seen instead of surfacing it as news."""
+        Warm-up marks whatever is already in the new mailbox as seen instead of surfacing it as news."""
 
         if self._owns_seen_store:
             self._seen_store = GmailSeenStore(_default_seen_path(), DEFAULT_SEEN_LIMIT)
@@ -270,7 +270,7 @@ class ImportantEmailWatcher:
                 continue
 
             summaries_sent += 1
-            # Non-urgent (FYI) mail is held by the inbox until the next turn.
+            # Non-urgent (FYI) mail is held by the event queue until the next turn.
             await self._dispatch_summary(summary, urgent=getattr(summary, "urgent", True))
 
         if processed_ids:
@@ -287,11 +287,11 @@ class ImportantEmailWatcher:
         self._complete_poll(user_now)
 
     async def _dispatch_summary(self, summary: str, urgent: bool = True) -> None:
-        from ..conversation.inbox import InboundEvent, submit
+        from ..conversation.event_queue import InboundEvent, submit
 
         try:
             contextualized = f"Important email watcher notification:\n{summary}"
-            # Non-urgent alerts are held by the inbox and ride along with the next turn.
+            # Non-urgent alerts are held by the event queue and ride along with the next turn.
             await submit(InboundEvent(kind="watcher", text=contextualized, urgent=urgent))
         except Exception as exc:  # pragma: no cover - defensive
             logger.error(

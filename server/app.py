@@ -12,7 +12,7 @@ from .logging_config import configure_logging, logger
 from .routes import api_router
 from .services import get_important_email_watcher, get_trigger_scheduler
 from .services.gmail import prepare_gmail_backend
-from .services.mocked_gmail.routes import router as mock_gmail_router
+from .services.mock_gmail.routes import router as mock_gmail_router
 
 
 # Register global exception handlers for consistent error responses across the API

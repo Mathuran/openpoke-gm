@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import pytest
 
 from server.services.gmail import client as gmail_client
-from server.services.mocked_gmail import FakeComposio, FrozenClock, MockGmail, set_mock_gmail
+from server.services.mock_gmail import FrozenClock, MockComposio, MockGmail, set_mock_gmail
 
 TEST_NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 TEST_USER_ID = "test-user"
@@ -26,7 +26,7 @@ def mock_gmail(clock: FrozenClock) -> Iterator[MockGmail]:
     mock = MockGmail(clock=clock, strict=True, auto_connect=True)
     previous_client = gmail_client._CLIENT
     previous_user = gmail_client.get_active_gmail_user_id()
-    gmail_client._CLIENT = FakeComposio(mock)
+    gmail_client._CLIENT = MockComposio(mock)
     gmail_client._set_active_gmail_user_id(TEST_USER_ID)
     gmail_client._clear_cached_profile()
     set_mock_gmail(mock)

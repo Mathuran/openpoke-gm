@@ -1,4 +1,4 @@
-"""Mocked Gmail: a local, multi-account Gmail clone that speaks Composio's tool protocol.
+"""Mock Gmail: a local, multi-account Gmail clone that speaks Composio's tool protocol.
 
 It runs as a service beside OpenPoke: mailboxes, threads, labels, drafts, search
 and delivery between accounts. Select it in the Settings modal (stored in settings.json) or with OPENPOKE_GMAIL_BACKEND=mock.
@@ -13,8 +13,8 @@ from pathlib import Path
 from ...config import Settings, get_settings
 from ...logging_config import logger
 from .clock import Clock, FrozenClock, SystemClock, parse_duration
-from .fake_composio import FakeComposio
-from .simulator import AuditEntry, MockGmail, MockGmailNotConnectedError
+from .mock_composio import MockComposio
+from .service import AuditEntry, MockGmail, MockGmailNotConnectedError
 
 _LOCK = threading.Lock()
 _INSTANCE: MockGmail | None = None
@@ -65,8 +65,8 @@ def set_mock_gmail(mock: MockGmail | None) -> None:
 __all__ = [
     "AuditEntry",
     "Clock",
-    "FakeComposio",
     "FrozenClock",
+    "MockComposio",
     "MockGmail",
     "MockGmailNotConnectedError",
     "SystemClock",

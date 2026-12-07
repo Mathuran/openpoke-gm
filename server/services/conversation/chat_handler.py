@@ -5,7 +5,7 @@ from ...agents.interaction_agent.runtime import InteractionAgentRuntime
 from ...logging_config import logger
 from ...models import ChatMessage, ChatRequest
 from ...utils import error_response
-from .inbox import InboundEvent, submit
+from .event_queue import InboundEvent, submit
 
 
 # Extract the most recent user message from the chat request payload

@@ -36,13 +36,10 @@ _EVENTS: list[tuple[float, str, str]] = []  # (monotonic time, log tag, payload)
 def configure_env(data_dir: str, *, api_key: str | None = None) -> None:
     """Isolate state in `data_dir`, use the mock Gmail, and keep it all in memory."""
 
-    os.environ.update(
-        OPENPOKE_DATA_DIR=data_dir,
-        OPENPOKE_GMAIL_BACKEND="mock",
-        MOCK_GMAIL_STATE_PATH="memory",
-        MOCK_GMAIL_SEED="none",
-        MOCK_GMAIL_AUTO_CONNECT="1",
-    )
+    os.environ.update(OPENPOKE_DATA_DIR=data_dir, OPENPOKE_GMAIL_BACKEND="mock")
+    for name, value in (("STATE_PATH", "memory"), ("SEED", "none"), ("AUTO_CONNECT", "1")):
+        os.environ[f"OPENPOKE_MOCK_GMAIL_{name}"] = value
+        os.environ[f"MOCK_GMAIL_{name}"] = value  # the baseline tree reads the pre-rename spelling
     if api_key:
         os.environ["OPENROUTER_API_KEY"] = api_key
 
@@ -199,8 +196,10 @@ class Bench:
         from server.openrouter_client.metering import METER
         from server.services.conversation.log import ConversationLog
         from server.services.gmail.client import prepare_gmail_backend
-        from server.services.mocked_gmail import get_mock_gmail
 
+        get_mock_gmail = compat.load(
+            "server.services.mock_gmail:get_mock_gmail", "server.services.mocked_gmail:get_mock_gmail"
+        )
         self.meter = METER
         self.meter.enable(trace_path=os.environ.get("OPENPOKE_LLM_TRACE"), max_usd=self.max_usd)
         self._batch_manager = interaction_tools._EXECUTION_BATCH_MANAGER
@@ -303,8 +302,8 @@ class Bench:
         except ImportError:
             pass
 
-    def seed_inbox(self, kind: str = "demo") -> None:
-        """The mailbox the scenario starts from: the 8-message demo inbox, or the ~65-message busy one (benchmarks/mailbox.py)."""
+    def seed_mailbox(self, kind: str = "demo") -> None:
+        """The mailbox the scenario starts from: the 8-message demo mailbox, or the ~65-message busy one (benchmarks/mailbox.py)."""
 
         if kind == "busy":
             from benchmarks.mailbox import seed_busy
@@ -411,12 +410,12 @@ class Bench:
     def _busy(self) -> bool:
         if self._scheduled > 0 or self.meter.in_flight > 0 or self._batch_manager.get_pending_executions():
             return True
-        try:  # newer OpenPoke queues events in an inbox with a settle window before a turn starts; held (non-urgent) events never start one
-            from server.services.conversation.inbox import get_inbox
-        except ImportError:  # the pre-inbox baseline has no queue
+        try:  # newer OpenPoke queues events with a settle window before a turn starts; held (non-urgent) events never start one
+            get_event_queue = compat.load("server.services.conversation.event_queue:get_event_queue")
+        except ImportError:  # the baseline predates the event queue
             return False
-        inbox = get_inbox()
-        return inbox.turn_running or any(e.urgent for e in inbox.pending())
+        queue = get_event_queue()
+        return queue.turn_running or any(e.urgent for e in queue.pending())
 
     async def say(self, text: str, *, human: bool = True, kind: str | None = None, **kwargs: Any) -> Turn:
         """Send one user message and observe the turn. After the first message of a conversation, a human-paced

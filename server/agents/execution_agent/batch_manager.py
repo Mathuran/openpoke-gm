@@ -58,9 +58,9 @@ class ExecutionBatchManager:
     """Run execution agents and deliver their combined outcome."""
 
     # Initialize batch manager with timeout and coordination state for execution agents
-    def __init__(self, timeout_seconds: int = 90, event_kind: str = "agent") -> None:
+    def __init__(self, timeout_seconds: int = 90, kind: str = "agent") -> None:
         self.timeout_seconds = timeout_seconds
-        self.event_kind = event_kind  # "agent" or "trigger": source tag on the inbox event
+        self.kind = kind  # "agent" or "trigger": the kind of the event this manager queues
         self._pending: dict[str, PendingExecution] = {}
         self._batches: dict[str, _BatchState] = {}
 
@@ -246,10 +246,10 @@ class ExecutionBatchManager:
             entries.append(f"[{status}] {result.agent_name}: {response_text}")
         return "\n".join(entries)
 
-    # Forward combined execution results to the conversation inbox (one talker at a time)
+    # Forward combined execution results to the conversation event queue (one talker at a time)
     async def _dispatch_to_interaction_agent(self, payload: str, agents: tuple = ()) -> None:
         """Queue the aggregated execution summary for the talker."""
 
-        from ...services.conversation.inbox import InboundEvent, submit
+        from ...services.conversation.event_queue import InboundEvent, submit
 
-        await submit(InboundEvent(kind=self.event_kind, text=payload, agents=agents))  # type: ignore[arg-type]
+        await submit(InboundEvent(kind=self.kind, text=payload, agents=agents))  # type: ignore[arg-type]

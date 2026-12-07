@@ -61,7 +61,7 @@ class Row:
     detail: dict[str, Any] = field(default_factory=dict)
     # Written before turn ids existed (or by a source that cannot carry one): may get a turn by time.
     by_time: bool = False
-    # Outside any turn and not part of an agent's work (the importance watcher's inbox polls and
+    # Outside any turn and not part of an agent's work (the importance watcher's mailbox polls and
     # classifier calls): hidden from the feed unless asked for.
     background: bool = False
     # For an agent's tool call: the time span the call ran in (previous log line .. its own line).
@@ -165,7 +165,7 @@ def default_sources() -> ActivitySources:
     mock = None
     try:
         if get_settings().gmail_is_mock:
-            from .mocked_gmail import get_mock_gmail
+            from .mock_gmail import get_mock_gmail
 
             mock = get_mock_gmail()
     except Exception as exc:  # pragma: no cover - the feed works without Gmail
@@ -694,7 +694,7 @@ def _fold_into_actions(streams: dict[str, list[_Item]]) -> None:
     a tool that nests calls (``task_email_search``). The row keeps the agent as actor; its
     status comes from the audit. Folded items stay in their streams (for the cursor) but emit
     nothing. Audit entries no agent call claims, outside any turn, are the importance
-    watcher's inbox polls: ``background``.
+    watcher's mailbox polls: ``background``.
     """
 
     audit = [item.row for item in streams.get("gmail", []) if item.row is not None]
@@ -941,7 +941,7 @@ def build_feed(
 ) -> dict[str, Any]:
     """Rows (oldest first), turn rollups for the turns those rows touch, and the next cursor.
 
-    ``background`` rows (the importance watcher's inbox polls and classifier calls, outside
+    ``background`` rows (the importance watcher's mailbox polls and classifier calls, outside
     any turn and any agent's work) are left out unless ``background`` is true; the response
     counts them in ``background`` either way.
 

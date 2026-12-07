@@ -1,4 +1,4 @@
-"""Build replies and forwards. Shared by the Composio tool handlers and the simulator,
+"""Build replies and forwards. Shared by the Composio tool handlers and the mock service,
 so mail from OpenPoke and mail from simulated people is shaped the same way."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from .mime import forward_block, join_html, join_text, quote_block, text_to_html
-from .models import Attachment, Message
+from .records import Attachment, Message
 from .store import OutgoingMail
 
 Body = tuple[str | None, str | None]  # (text, html)

@@ -15,7 +15,7 @@ from email.policy import default as default_policy
 from email.utils import format_datetime
 from typing import Any
 
-from .models import Message
+from .records import Message
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _BLOCK_TAG_RE = re.compile(r"<\s*(br|/p|/div|/li|/tr|/h\d)\s*/?\s*>", re.IGNORECASE)

@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from jsonschema import validators
 
-from server.services.mocked_gmail import MockGmail
-from server.services.mocked_gmail.tools import HANDLERS, load_schema
+from server.services.mock_gmail import MockGmail
+from server.services.mock_gmail.tools import HANDLERS, load_schema
 
 
 def _assert_matches_output_schema(slug: str, envelope: dict) -> None:
@@ -21,7 +21,7 @@ def _assert_matches_output_schema(slug: str, envelope: dict) -> None:
 
 @pytest.fixture
 def scenario(mock_gmail: MockGmail, run_tool) -> dict:
-    alice = mock_gmail.persona("Alice Chen <alice@acme.test>")
+    alice = mock_gmail.correspondent("Alice Chen <alice@acme.test>")
     mock_gmail.add_contact("Carol Nguyen <carol@partner.test>", phone="+1 555 0100", organization="Partner Labs")
     inbound = mock_gmail.deliver(
         frm=alice,

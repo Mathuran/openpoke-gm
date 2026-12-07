@@ -12,8 +12,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .models import Connection
-from .simulator import TOOLKIT_SLUG, MockGmail
+from .records import Connection
+from .service import TOOLKIT_SLUG, MockGmail
 
 
 class MockComposioNotFoundError(Exception):
@@ -121,7 +121,7 @@ class _LowLevelClient:
         self.tools = tools
 
 
-class FakeComposio:
+class MockComposio:
     """Drop-in replacement for `composio.Composio` as OpenPoke uses it."""
 
     def __init__(self, mock: MockGmail) -> None:
@@ -131,4 +131,4 @@ class FakeComposio:
         self.client = _LowLevelClient(self.tools)
 
 
-__all__ = ["FakeComposio", "FakeConnectedAccount", "MockComposioNotFoundError"]
+__all__ = ["FakeConnectedAccount", "MockComposio", "MockComposioNotFoundError"]

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ...logging_config import logger
 from .clock import Clock, SystemClock
-from .models import (
+from .records import (
     SYSTEM_LABELS,
     Attachment,
     Draft,
@@ -346,7 +346,7 @@ class MailStore:
                         external.append(recipient)
                         continue
                     if sender_box is not None and box.email == sender_box.email and sent is not None:
-                        sent.add_labels("INBOX")  # mail to yourself lands in your inbox once
+                        sent.add_labels("INBOX")  # mail to yourself lands in your INBOX once
                         delivered[addr] = sent
                         continue
                     copy = self._build(mail, at=when, rfc822_id=rfc822_id, labels=inbound_labels, keep_bcc=False)

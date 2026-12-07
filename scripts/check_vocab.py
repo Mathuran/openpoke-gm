@@ -14,6 +14,7 @@ Rules marked ``wire`` name things the models read; they stay in the baseline unt
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import subprocess
@@ -37,6 +38,7 @@ EXCLUDED = (
     "scripts/check_vocab.py",
     "scripts/check_naming.py",
     "scripts/vocab_baseline.json",
+    "benchmarks/compat.py",
     "server/testdata/",
     "server/wire.py",
     "benchmarks/fixtures/system_prompt_baseline.md",
@@ -64,8 +66,14 @@ RULES = [
     rule("V2", r"(?i)talker", "interaction agent"),
     rule("V3", r"(?i)\bsub-?agents?\b", "execution agent (or helper)"),
     rule("V4", r"\bevent_kind\b", "InboundEvent.kind"),
-    # The event queue was called "inbox". Gmail's INBOX label (uppercase) and the `in:inbox` search operator stay.
-    rule("V5", r"(?<![:\w\"'-])\w*[Ii]nbox\w*", "event queue / mailbox", exts=CODE),
+    # The event queue was called "inbox", and so was the mail side. Gmail's INBOX label, `inbox_label`, `in:inbox` and
+    # the user's own "my inbox" stay.
+    rule(
+        "V5",
+        r"(?<![:\w\"'#-])(?<!my )(?<!your )(?<!user's )(?<!user’s )(?<!Gmail )(?<!real )\w*[Ii]nbox(?!_?[Ll]abel)\w*",
+        "event queue / mailbox (INBOX is Gmail's label; `my inbox` is the user's Gmail)",
+        exts=CODE,
+    ),
     rule("V5", r"conversation[./]inbox|\bget_inbox\b|\bOPENPOKE_INBOX_\w*|\bInbox\b", "event queue", exts=TEXT - CODE),
     rule(
         "V6",
@@ -77,7 +85,7 @@ RULES = [
     rule("V10", r"importance_watcher|ImportanceWatcher|importance watcher", "important email watcher"),
     rule(
         "V11",
-        r"mocked_gmail|MockedGmail|FakeComposio|fake_composio|(?<!OPENPOKE_)\bMOCK_GMAIL_\w+|\bsimulator\b|\bpersona\w*",
+        r"mocked_gmail|MockedGmail|FakeComposio|fake_composio|(?<!OPENPOKE_)\bMOCK_GMAIL_\w+|\bsimulator\b|\bpersonas?\b|\bpersona_\w+",
         "mock_gmail / MockComposio / service / correspondent",
         paths=("server/services/mock", "benchmarks/mailbox.py", "benchmarks/test_mailbox.py"),
     ),
@@ -91,6 +99,20 @@ ALLOW = re.compile(r"vocab: allow ([V0-9, ]+)")
 def tracked_files() -> list[str]:
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     return out.splitlines()
+
+
+def compat_lines(text: str) -> set[int]:
+    """Lines inside ``compat.load/legacy/method(...)`` calls: they spell the pre-rename names on purpose."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return set()
+    lines: set[int] = set()
+    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+        func = call.func
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "compat":
+            lines.update(range(call.lineno, (call.end_lineno or call.lineno) + 1))
+    return lines
 
 
 def scan() -> tuple[Counter[tuple[str, str]], list[tuple[str, str, str]]]:
@@ -107,7 +129,10 @@ def scan() -> tuple[Counter[tuple[str, str]], list[tuple[str, str, str]]]:
             lines = path.read_text(encoding="utf-8").splitlines()
         except UnicodeDecodeError:
             continue
+        exempt = compat_lines("\n".join(lines)) if path.suffix == ".py" else set()
         for number, line in enumerate(lines, 1):
+            if number in exempt:
+                continue
             allowed = ALLOW.search(line)
             allowed_ids = set(re.findall(r"V\d+", allowed.group(1))) if allowed else set()
             for r in RULES:
@@ -134,12 +159,14 @@ def main(argv: list[str]) -> int:
     counts, findings = scan()
     baseline = load_baseline()
     if "--write-baseline" in argv:
-        raised = [
-            f"{rid} {name}: {baseline.get(rid, {}).get(name, 0)} -> {n}"
-            for (rid, name), n in counts.items()
-            if n > baseline.get(rid, {}).get(name, 0)
-        ]
-        if raised and baseline:
+        # A moved file shows up as a new key, so compare per-rule totals: the baseline may shrink, never grow.
+        raised = []
+        for rid in sorted({rid for rid, _ in counts} | set(baseline)):
+            before = sum(baseline.get(rid, {}).values())
+            after = sum(n for (r, _), n in counts.items() if r == rid)
+            if baseline and after > before:
+                raised.append(f"{rid}: {before} -> {after}")
+        if raised:
             print("refusing to raise the baseline (fix the new findings instead):\n  " + "\n  ".join(raised))
             return 1
         BASELINE.write_text(json.dumps(to_nested(counts), indent=2, sort_keys=True) + "\n", encoding="utf-8")

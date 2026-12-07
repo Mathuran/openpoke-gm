@@ -92,7 +92,7 @@ def test_named_in_batch():
     assert agent._named_in(["[SUCCESS] Email Alice: done"], recs) == {"Email Alice"}
 
 
-def test_current_turn_shape_kept_for_inbox():
+def test_current_turn_shape_kept_for_event_queue():
     assert agent._render_current_turn("", "user") == "<new_user_message>\n\n</new_user_message>"
 
 

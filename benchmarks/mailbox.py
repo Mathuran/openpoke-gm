@@ -1,7 +1,7 @@
-"""A busy, realistic inbox for the benchmark (about 60 messages over 30 days), built on Mocked Gmail.
+"""A busy, realistic mailbox for the benchmark (about 60 messages over 30 days), built on Mock Gmail.
 
 `seed_demo()` (8 messages) is kept as it is: server tests and the older suites' checks depend on it. `seed_busy()`
-starts from it, so everything the demo has is still there, and adds what a real inbox has and the demo does not:
+starts from it, so everything the demo has is still there, and adds what a real mailbox has and the demo does not:
 
 - look-alikes: two Alices (Alice Chen at Acme, Alice Morgan at Northwind), two Bobs, "Q4 invoice" vs "Q4 invoice (corrected)";
 - long threads (9 to 11 messages), a thread the user answered last, read and unread mail, attachments;
@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import random
 from typing import Any
+
+from benchmarks import compat
 
 FACTS: dict[str, Any] = {
     "flight_code": "QX7R2T",
@@ -91,18 +93,25 @@ _THREAD_LINES = [
 ]
 
 
+def _correspondent(mock: Any, address: str, **kwargs: Any) -> str:
+    """A sender with their own mailbox; the baseline tree calls the method ``persona``."""
+
+    return str(compat.method(mock, "correspondent", "persona")(address, **kwargs))
+
+
 def seed_busy(mock: Any, seed: int = 7) -> dict[str, Any]:
-    """Fill `mock` (a MockGmail) with the demo inbox plus about 50 more messages. Returns counts for the tests."""
+    """Fill `mock` (a MockGmail) with the demo mailbox plus about 50 more messages. Returns counts for the tests."""
 
-    from server.services.mocked_gmail.store import OutgoingMail
-
+    outgoing_mail = compat.load(
+        "server.services.mock_gmail.store:OutgoingMail", "server.services.mocked_gmail.store:OutgoingMail"
+    )
     rng = random.Random(seed)
     mock.seed_demo()
     me = mock.mailbox().from_header
 
     def user_reply(message: Any, text: str, at: str) -> Any:
         return mock.store.send(
-            OutgoingMail(
+            outgoing_mail(
                 sender=me,
                 to=[message.sender],
                 subject=f"Re: {message.subject}".replace("Re: Re:", "Re:"),
@@ -115,8 +124,10 @@ def seed_busy(mock: Any, seed: int = 7) -> dict[str, Any]:
         ).sent
 
     # --- look-alike people -------------------------------------------------------------
-    morgan = mock.persona("Alice Morgan <alice.morgan@northwind.test>", signature="Alice Morgan\nEvents, Northwind")
-    bob_stone = mock.persona("Bob Stone <bob.stone@vendor.test>", signature="Bob Stone\nStone Supplies")
+    morgan = _correspondent(
+        mock, "Alice Morgan <alice.morgan@northwind.test>", signature="Alice Morgan\nEvents, Northwind"
+    )
+    bob_stone = _correspondent(mock, "Bob Stone <bob.stone@vendor.test>", signature="Bob Stone\nStone Supplies")
     mock.add_contact("Alice Morgan <alice.morgan@northwind.test>", organization="Northwind Events")
     mock.add_contact("Bob Martinez <bob@example.test>", organization="Example Co")
     mock.add_contact("Bob Stone <bob.stone@vendor.test>", organization="Stone Supplies")
@@ -220,7 +231,9 @@ def seed_busy(mock: Any, seed: int = 7) -> dict[str, Any]:
     last = first
     for i, line in enumerate(_THREAD_LINES):
         person = _THREAD_PEOPLE[(i + 1) % len(_THREAD_PEOPLE)]
-        last = mock.reply(as_=mock.persona(person), to_message=last, text=line, reply_all=True, at=f"-{7 - min(i, 6)}d")
+        last = mock.reply(
+            as_=_correspondent(mock, person), to_message=last, text=line, reply_all=True, at=f"-{7 - min(i, 6)}d"
+        )
         if i < 6:
             mock.mark(last, read=True)
 

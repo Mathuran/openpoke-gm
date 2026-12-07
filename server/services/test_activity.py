@@ -14,10 +14,10 @@ from server.openrouter_client.metering import Meter
 from server.services import activity
 from server.services.activity import ActivitySources, CursorError, build_feed, decode_cursor, get_detail
 from server.services.conversation import log as log_mod
-from server.services.conversation.inbox import InboundEvent, Inbox
+from server.services.conversation.event_queue import EventQueue, InboundEvent
 from server.services.conversation.log import ConversationLog
 from server.services.execution.log_store import ExecutionAgentLogStore
-from server.services.mocked_gmail import MockGmail
+from server.services.mock_gmail import MockGmail
 from server.utils.timezones import resolve_user_timezone
 
 AGENT = "Alice-invoices"
@@ -98,7 +98,7 @@ async def run_stub_turns(env):
         env.logs.record_action(AGENT, f"Calling GMAIL_REPLY_TO_THREAD with: {json.dumps(args)[:200]}")
         env.logs.record_tool_response(AGENT, "GMAIL_REPLY_TO_THREAD", json.dumps(result))
         env.logs.record_agent_response(AGENT, "Replied to Alice confirming the Q4 invoice.")
-        await inbox.submit(InboundEvent(kind="agent", text=f"[SUCCESS] {AGENT}: Replied to Alice."))
+        await event_queue.submit(InboundEvent(kind="agent", text=f"[SUCCESS] {AGENT}: Replied to Alice."))
 
     async def talker(events):
         for event in events:  # what InteractionAgentRuntime._record_inbound does
@@ -120,13 +120,13 @@ async def run_stub_turns(env):
             llm(env.meter, "server.agents.interaction_agent.runtime", tools=["send_message_to_user"])
             env.conv.record_reply("Done: replied to Alice.")
 
-    inbox = Inbox(runner=talker, settle_seconds=0)
-    await inbox.submit(InboundEvent(kind="user", text="confirm Alice's Q4 invoice"))
+    event_queue = EventQueue(runner=talker, settle_seconds=0)
+    await event_queue.submit(InboundEvent(kind="user", text="confirm Alice's Q4 invoice"))
     for _ in range(100):
         await asyncio.sleep(0.01)
-        if spawned and spawned[0].done() and inbox.turns_started == 2 and not inbox.turn_running:
+        if spawned and spawned[0].done() and event_queue.turns_started == 2 and not event_queue.turn_running:
             break
-    await inbox.close()
+    await event_queue.close()
 
 
 def by_verb(rows):
@@ -362,10 +362,10 @@ def real_tools(env, monkeypatch):
 
     from server.agents.execution_agent.tools import gmail as gmail_tools
     from server.services.gmail import client as gmail_client
-    from server.services.mocked_gmail import FakeComposio
+    from server.services.mock_gmail import MockComposio
 
     monkeypatch.setattr(gmail_tools, "_LOG_STORE", env.logs)
-    monkeypatch.setattr(gmail_client, "_CLIENT", FakeComposio(env.mock))
+    monkeypatch.setattr(gmail_client, "_CLIENT", MockComposio(env.mock))
     previous = gmail_client.get_active_gmail_user_id()
     gmail_client._set_active_gmail_user_id("u1")
     gmail_client._clear_cached_profile()

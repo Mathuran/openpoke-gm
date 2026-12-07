@@ -22,8 +22,8 @@ from jsonschema import validators
 
 from .compose import forward_mail, reply_mail, with_signature
 from .mime import composio_message_body, display_url, gmail_message_ref, text_to_html
-from .models import Attachment, Contact, Mailbox, Message
 from .query import search, unknown_operators
+from .records import Attachment, Contact, Mailbox, Message
 from .store import MailStore, OutgoingMail
 
 SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"

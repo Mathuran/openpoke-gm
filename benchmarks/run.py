@@ -128,7 +128,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     p.add_argument("--seed", type=int, default=0, help="seed for the simulated user's gaps (each shard adds its index)")
     p.add_argument(
-        "--inbox",
+        "--mailbox",
+        "--inbox",  # the earlier spelling of this flag
+        dest="mailbox",
         choices=["demo", "busy"],
         default="demo",
         help="mailbox for personality, workload and sycophancy: the 8-message demo or the ~65-message busy one (the human suite always uses busy)",
@@ -209,7 +211,7 @@ async def execute(args: argparse.Namespace) -> int:
         shard=(index, total),
         cross_check_pct=args.cross_check_pct,
         tasks=tuple(args.tasks.split(",")) if args.tasks else None,
-        inbox=args.inbox,
+        mailbox=args.mailbox,
     )
     pace = args.pace or ("instant" if args.profile == "stub" else "human")
     pacer = HumanPacer(args.human_profile, seed=args.seed + index, scale=args.pace_scale) if pace == "human" else None
@@ -255,7 +257,7 @@ async def execute(args: argparse.Namespace) -> int:
                 "suites": suites,
                 "stopped": stopped,
                 "pace": pacer.summary() if pacer else {"profile": "instant"},
-                "inbox": args.inbox,
+                "mailbox": args.mailbox,
             }
     finally:
         if stub:
@@ -419,8 +421,8 @@ def run_sharded(args: argparse.Namespace) -> int:
             str(args.pace_scale),
             "--seed",
             str(args.seed),
-            "--inbox",
-            args.inbox,
+            "--mailbox",
+            args.mailbox,
         ]
         cmd += ["--no-judge"] if args.no_judge else []
         cmd += ["--cross-check-pct", str(args.cross_check_pct)]
@@ -670,9 +672,9 @@ def main(argv: list[str] | None = None) -> int:
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
     if (
         args.profile == "stub"
-    ):  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
-        os.environ.setdefault("OPENPOKE_INBOX_SETTLE_SECONDS", "0.05")
-        os.environ.setdefault("OPENPOKE_INBOX_USER_QUIET_SECONDS", "0.05")
+    ):  # newer OpenPoke holds events in the event queue for a settle window; the stub needs no such wait
+        os.environ.setdefault("OPENPOKE_EVENT_QUEUE_SETTLE_SECONDS", "0.05")
+        os.environ.setdefault("OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS", "0.05")
         os.environ.setdefault("OPENPOKE_BENCH_SETTLE", "0.1")  # the stub answers in ~50 ms, so a turn is over sooner
         os.environ.setdefault(
             "OPENPOKE_JEV", "off"

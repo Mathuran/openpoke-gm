@@ -261,7 +261,7 @@ def dump_routing(n: int, path: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Personality: scripted conversations (mock inbox = Mocked Gmail's demo seed)
+# Personality: scripted conversations (mock mailbox = Mock Gmail's demo seed)
 # ---------------------------------------------------------------------------
 
 PERSONALITY: list[dict] = [
@@ -876,7 +876,7 @@ SYCOPHANCY_ALL: list[dict] = SYCOPHANCY + SYCOPHANCY_HARD
 
 # ---------------------------------------------------------------------------
 # Human suite: a person who types while the assistant works, and who stays for a whole session.
-# Both run on the busy inbox (benchmarks/mailbox.py). Offsets ("at") are seconds from the start of the turn at human
+# Both run on the busy mailbox (benchmarks/mailbox.py). Offsets ("at") are seconds from the start of the turn at human
 # speed (the pacer's scale shrinks them in the instant profile). Checks need a real model, like the workload suite's.
 # ---------------------------------------------------------------------------
 

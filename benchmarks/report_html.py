@@ -247,7 +247,7 @@ def build(paths: list[Path], title: str) -> str:
     parsed = [sections(r) for r in runs]
     body = [
         f"<h1>{html.escape(title)}</h1>",
-        "<p class='mute'>Baseline of the current OpenPoke, measured against Mocked Gmail. Numbers marked single-sample have one repeat; "
+        "<p class='mute'>Baseline of the current OpenPoke, measured against Mock Gmail. Numbers marked single-sample have one repeat; "
         "budgets are editable opinions (<code>benchmarks/report.py</code>), not facts.</p>",
     ]
     body += [md_to_html(head, 1) for head, _, _ in parsed]

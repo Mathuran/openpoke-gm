@@ -19,7 +19,8 @@ from ...logging_config import logger
 from ...utils.turn_context import current_turn
 from .clock import Clock, DurationLike, SystemClock, parse_duration
 from .compose import forward_mail, reply_mail
-from .models import (
+from .query import search
+from .records import (
     AUDIT_CAP,
     AUDIT_PREVIEW_CHARS,
     CATEGORY_ALIASES,
@@ -31,7 +32,6 @@ from .models import (
     WireRecord,
     address_of,
 )
-from .query import search
 from .store import MailStore, OutgoingMail
 from .tools import HANDLERS, ToolContext, ToolError, check_user_id, contact_from, validate_arguments
 
@@ -247,7 +247,7 @@ class MockGmail:
         return self.mailbox(connection.mailbox_email)
 
     # ------------------------------------------------------------------
-    # Tool execution (what FakeComposio.tools.execute calls)
+    # Tool execution (what MockComposio.tools.execute calls)
     # ------------------------------------------------------------------
     def execute(self, slug: str, user_id: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         arguments = dict(arguments or {})
@@ -289,7 +289,7 @@ class MockGmail:
     # ------------------------------------------------------------------
     # Simulating the outside world
     # ------------------------------------------------------------------
-    def persona(self, address: str, *, signature: str | None = None) -> str:
+    def correspondent(self, address: str, *, signature: str | None = None) -> str:
         """Create (or update) a simulated person with their own mailbox. Returns their address."""
 
         name, addr = parseaddr(address)
@@ -362,7 +362,7 @@ class MockGmail:
         headers: dict[str, str] | None = None,
         in_reply_to: Message | None = None,
     ) -> Message:
-        """Mail arrives from `frm` (a persona or any outside address). Returns the user's copy."""
+        """Mail arrives from `frm` (a correspondent or any outside address). Returns the user's copy."""
 
         recipients = list(to) if to else [self.mailbox().from_header]
         references: list[str] = []
@@ -443,18 +443,18 @@ class MockGmail:
         attachments: Iterable[AttachmentSpec] | None = None,
         at: When = None,
     ) -> Message:
-        """A persona replies to a message (or the latest message of a thread) in the user's mailbox."""
+        """A correspondent replies to a message (or the latest message of a thread) in the user's mailbox."""
 
         target = self._find(to_message)
-        persona_addr = address_of(as_)
-        to = list(target.to) if address_of(target.sender) == persona_addr else [target.sender]
+        correspondent_addr = address_of(as_)
+        to = list(target.to) if address_of(target.sender) == correspondent_addr else [target.sender]
         cc = [
             a
             for a in [*target.to, *target.cc]
-            if reply_all and address_of(a) not in (persona_addr, *map(address_of, to))
+            if reply_all and address_of(a) not in (correspondent_addr, *map(address_of, to))
         ]
 
-        persona_box = self.store.mailbox(persona_addr)
+        correspondent_box = self.store.mailbox(correspondent_addr)
         mail = reply_mail(
             target,
             sender=self._from_header(as_),
@@ -462,12 +462,12 @@ class MockGmail:
             cc=cc,
             text=text,
             html=html,
-            signature=persona_box.signature if persona_box else None,
+            signature=correspondent_box.signature if correspondent_box else None,
             attachments=self._attachments(attachments),
         )
         hint = None
-        if persona_box is not None:
-            own = next((m for m in persona_box.messages.values() if m.rfc822_id == target.rfc822_id), None)
+        if correspondent_box is not None:
+            own = next((m for m in correspondent_box.messages.values() if m.rfc822_id == target.rfc822_id), None)
             hint = own.thread_id if own else None
         return self._send_inbound(mail, at=at, thread_hint=hint)
 
@@ -480,15 +480,15 @@ class MockGmail:
         note: str | None = None,
         at: When = None,
     ) -> Message:
-        """A persona forwards a message (from the user's mailbox) to the user, or to `to`."""
+        """A correspondent forwards a message (from the user's mailbox) to the user, or to `to`."""
 
-        persona_box = self.store.mailbox(address_of(as_))
+        correspondent_box = self.store.mailbox(address_of(as_))
         mail = forward_mail(
             self._find(message),
             sender=self._from_header(as_),
             to=list(to) if to else [self.mailbox().from_header],
             note=note,
-            signature=persona_box.signature if persona_box else None,
+            signature=correspondent_box.signature if correspondent_box else None,
             new_attachment_id=self.store.new_attachment_id,
         )
         return self._send_inbound(mail, at=at)
@@ -559,9 +559,9 @@ class MockGmail:
     # Seed data
     # ------------------------------------------------------------------
     def seed_demo(self) -> None:
-        """A small realistic inbox for manual testing (all addresses on .test domains)."""
+        """A small realistic mailbox for manual testing (all addresses on .test domains)."""
 
-        alice = self.persona("Alice Chen <alice@acme.test>", signature="Alice Chen\nFinance, Acme Corp")
+        alice = self.correspondent("Alice Chen <alice@acme.test>", signature="Alice Chen\nFinance, Acme Corp")
         self.add_contact("Alice Chen <alice@acme.test>", phone="+1 416 555 0134", organization="Acme Corp")
         self.add_contact("Carol Nguyen <carol@partner.test>", organization="Partner Labs")
         me = self.mailbox().from_header

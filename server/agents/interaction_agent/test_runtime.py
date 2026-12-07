@@ -5,7 +5,7 @@ import pytest
 
 from server.agents.interaction_agent import agent as agent_mod
 from server.agents.interaction_agent import runtime as rt
-from server.services.conversation.inbox import InboundEvent
+from server.services.conversation.event_queue import InboundEvent
 from server.services.execution import ranker
 from server.services.execution.directory import AgentRecord
 
@@ -87,9 +87,9 @@ async def test_handle_events_renders_grouped_blocks(runtime, monkeypatch):
         return {"choices": [{"message": {"content": "done"}}]}
 
     runtime._make_llm_call = fake_llm
-    import server.services.conversation.inbox as inbox_mod
+    import server.services.conversation.event_queue as event_queue_mod
 
-    monkeypatch.setattr(inbox_mod, "drain_user_events", list)
+    monkeypatch.setattr(event_queue_mod, "drain_user_events", list)
     events = [
         InboundEvent(kind="agent", text="[SUCCESS] A: sent"),
         InboundEvent(kind="trigger", text="[SUCCESS] B: reminded"),
@@ -172,9 +172,9 @@ async def test_jev_none_falls_back_to_bm25_order(hooks, monkeypatch):
 
 async def test_handle_events_passes_jev_block_into_prompt(runtime, hooks, monkeypatch):
     monkeypatch.setattr(ranker.jev, "available", lambda: False)
-    import server.services.conversation.inbox as inbox_mod
+    import server.services.conversation.event_queue as event_queue_mod
 
-    monkeypatch.setattr(inbox_mod, "drain_user_events", list)
+    monkeypatch.setattr(event_queue_mod, "drain_user_events", list)
     captured = {}
 
     async def fake_llm(system_prompt, messages):
@@ -222,17 +222,17 @@ async def test_no_steering_into_the_last_iteration(runtime):
 
 
 async def test_failed_turn_requeues_steered_messages_once(runtime, monkeypatch):
-    import server.services.conversation.inbox as inbox_mod
+    import server.services.conversation.event_queue as event_queue_mod
 
     steered = [[InboundEvent(kind="user", text="no wait, it's Sarah")]]
-    monkeypatch.setattr(inbox_mod, "drain_user_events", lambda: steered.pop() if steered else [])
+    monkeypatch.setattr(event_queue_mod, "drain_user_events", lambda: steered.pop() if steered else [])
     requeued = []
 
     async def fake_requeue(events):
         requeued.extend(events)
         return []
 
-    monkeypatch.setattr(inbox_mod, "requeue", fake_requeue)
+    monkeypatch.setattr(event_queue_mod, "requeue", fake_requeue)
     replies = iter([{"choices": [{"message": {"content": "", "tool_calls": [_tool_call("noop")]}}]}])
 
     async def flaky_llm(system_prompt, messages):
@@ -257,19 +257,19 @@ async def _fail_turn(runtime, monkeypatch, events, tool_replies=0, steering=(), 
 
     ``steering`` lists what each drain returns. Returns (requeued texts, whether the user was told).
     """
-    import server.services.conversation.inbox as inbox_mod
+    import server.services.conversation.event_queue as event_queue_mod
 
     drains = list(steering)
-    monkeypatch.setattr(inbox_mod, "drain_user_events", lambda: drains.pop(0) if drains else [])
+    monkeypatch.setattr(event_queue_mod, "drain_user_events", lambda: drains.pop(0) if drains else [])
     requeued = []
 
     async def fake_requeue(retry):
         if already_retried:
-            return list(retry)  # dropped, as Inbox.requeue does the second time
+            return list(retry)  # dropped, as EventQueue.requeue does the second time
         requeued.extend(retry)
         return []
 
-    monkeypatch.setattr(inbox_mod, "requeue", fake_requeue)
+    monkeypatch.setattr(event_queue_mod, "requeue", fake_requeue)
     replies = [{"choices": [{"message": {"content": "", "tool_calls": [_tool_call("noop")]}}]}] * tool_replies
 
     async def flaky_llm(system_prompt, messages):

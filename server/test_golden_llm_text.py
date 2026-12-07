@@ -26,7 +26,7 @@ from server.agents.interaction_agent import runtime as interaction_runtime
 from server.agents.interaction_agent import tools as interaction_tools
 from server.services.conversation import core_memory
 from server.services.conversation import log as conversation_log_module
-from server.services.conversation.inbox import InboundEvent
+from server.services.conversation.event_queue import InboundEvent
 from server.services.conversation.summarization import prompt_builder
 from server.services.conversation.summarization.state import LogEntry, SummaryState
 from server.services.conversation.summarization.working_memory_log import WorkingMemoryLog

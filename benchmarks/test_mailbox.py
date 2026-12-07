@@ -1,10 +1,10 @@
-"""The busy benchmark inbox: size, look-alikes, long threads, determinism. Runs on in-memory Mocked Gmail ($0)."""
+"""The busy benchmark mailbox: size, look-alikes, long threads, determinism. Runs on in-memory Mock Gmail ($0)."""
 
 from datetime import UTC
 
 from benchmarks.mailbox import FACTS, facts_ok, seed_busy
-from server.services.mocked_gmail.clock import FrozenClock
-from server.services.mocked_gmail.simulator import MockGmail
+from server.services.mock_gmail.clock import FrozenClock
+from server.services.mock_gmail.service import MockGmail
 
 
 def build(seed=7):

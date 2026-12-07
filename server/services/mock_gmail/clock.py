@@ -15,7 +15,7 @@ DurationLike = str | int | float | timedelta
 def parse_duration(value: DurationLike) -> timedelta:
     """Parse '10m', '-2h', '3d', seconds, or a timedelta into a timedelta.
 
-    Note: here 'm' means minutes (simulator convenience). This is NOT Gmail query
+    Note: here 'm' means minutes (mock convenience). This is NOT Gmail query
     syntax, where `newer_than:10m` means ten *months*.
     """
 

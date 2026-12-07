@@ -70,9 +70,9 @@ def _get_composio_client(settings: Settings | None = None):
         if _CLIENT is None:
             resolved_settings = settings or get_settings()
             if resolved_settings.gmail_is_mock:
-                from ..mocked_gmail import FakeComposio, get_mock_gmail
+                from ..mock_gmail import MockComposio, get_mock_gmail
 
-                _CLIENT = FakeComposio(get_mock_gmail())
+                _CLIENT = MockComposio(get_mock_gmail())
                 return _CLIENT
             Composio = _gmail_import_client()
             api_key = resolved_settings.composio_api_key

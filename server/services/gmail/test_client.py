@@ -7,7 +7,7 @@ import pytest
 from server.services import runtime_settings as rs
 from server.services.gmail import client
 from server.services.gmail import importance_watcher as iw
-from server.services.mocked_gmail import FakeComposio, MockGmail, set_mock_gmail
+from server.services.mock_gmail import MockComposio, MockGmail, set_mock_gmail
 
 
 class StubComposio:
@@ -39,7 +39,7 @@ def backends(tmp_path, monkeypatch):
 
 def test_mock_real_mock_restores_each_connection(backends):
     assert client.switch_gmail_backend("mock") == "mock"
-    assert isinstance(client._get_composio_client(), FakeComposio)
+    assert isinstance(client._get_composio_client(), MockComposio)
     assert client.get_active_gmail_user_id() == client.MOCK_DEFAULT_USER_ID  # auto-connect
 
     client._set_active_gmail_user_id("mock-alice")  # the user reconnected the mock as someone else
@@ -52,7 +52,7 @@ def test_mock_real_mock_restores_each_connection(backends):
 
     client.switch_gmail_backend("mock")
     assert client.get_active_gmail_user_id() == "mock-alice"  # not reset to the default, not the real id
-    assert isinstance(client._get_composio_client(), FakeComposio)
+    assert isinstance(client._get_composio_client(), MockComposio)
 
     client.switch_gmail_backend("composio")
     assert client.get_active_gmail_user_id() == "web-real"
@@ -128,4 +128,4 @@ def test_switch_resets_the_watchers_warmup(backends):
     watcher = iw.get_important_email_watcher()
     watcher._has_seeded_initial_snapshot = True
     client.switch_gmail_backend("mock")
-    assert watcher._has_seeded_initial_snapshot is False  # the new inbox is marked seen, not announced
+    assert watcher._has_seeded_initial_snapshot is False  # the new mailbox is marked seen, not announced

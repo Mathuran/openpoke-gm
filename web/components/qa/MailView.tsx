@@ -15,19 +15,19 @@ import {
   shortDate,
 } from './api';
 
-// The mock Gmail inbox, as the user sees it. One composer covers both sides: leave From as the
+// The mock Gmail mailbox, as the user sees it. One composer covers both sides: leave From as the
 // user to act as the user, or pick (or type) an outside sender to play the other side.
 
 const POLL_MS = 3000;
 const MAIN_FOLDERS = ['INBOX', 'STARRED', 'IMPORTANT', 'SENT', 'DRAFT', 'ALL', 'SPAM', 'TRASH'];
 
-interface InboxViewProps {
+interface MailViewProps {
   openThread: { id: string; nonce: number } | null;
   gmailBackend?: 'composio' | 'mock';
   onUseMock: () => void;
 }
 
-export function InboxView({ openThread, gmailBackend, onUseMock }: InboxViewProps) {
+export function MailView({ openThread, gmailBackend, onUseMock }: MailViewProps) {
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folder, setFolder] = useState('INBOX');
@@ -66,7 +66,7 @@ export function InboxView({ openThread, gmailBackend, onUseMock }: InboxViewProp
         setThreads(t.threads);
         setError(null);
       })
-      .catch((err) => live && setError(err?.message || 'Failed to load the mock inbox'));
+      .catch((err) => live && setError(err?.message || 'Failed to load the mock mailbox'));
     return () => {
       live = false;
     };
@@ -75,7 +75,7 @@ export function InboxView({ openThread, gmailBackend, onUseMock }: InboxViewProp
   if (gmailBackend === 'composio') {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-gray-600">
-        <p>The Inbox view needs Gmail: Mock. Activity still works with real Gmail.</p>
+        <p>The Mail view needs Gmail: Mock. Activity still works with real Gmail.</p>
         <button type="button" className="btn" onClick={onUseMock}>
           Switch to Gmail: Mock
         </button>
@@ -234,7 +234,7 @@ function ThreadView({ id, tick, mailboxes, onBack, onChanged }: ThreadViewProps)
 
   const unread = thread?.messages.some((m) => m.unread);
   const starred = thread?.messages.some((m) => m.starred);
-  const inInbox = thread?.messages.some((m) => m.label_names.includes('INBOX'));
+  const hasInboxLabel = thread?.messages.some((m) => m.label_names.includes('INBOX'));
 
   return (
     <div className="p-3">
@@ -262,7 +262,7 @@ function ThreadView({ id, tick, mailboxes, onBack, onChanged }: ThreadViewProps)
             >
               {starred ? 'Unstar' : 'Star'}
             </button>
-            {inInbox && (
+            {hasInboxLabel && (
               <button
                 type="button"
                 className="rounded-md border border-gray-200 px-2 py-0.5 hover:bg-gray-50"
@@ -434,9 +434,9 @@ function ReplyForm({ message, mailboxes, onDone }: { message: MailMessage; mailb
 
 function Composer({ mailboxes, onCancel, onSent }: { mailboxes: Mailbox[]; onCancel: () => void; onSent: () => void }) {
   const user = mailboxes.find((m) => m.is_user);
-  const persona = mailboxes.find((m) => !m.is_user);
+  const correspondent = mailboxes.find((m) => !m.is_user);
   // The usual QA move is mail arriving from outside, so start as an outside sender.
-  const [frm, setFrm] = useState(persona?.from ?? 'Alice Chen <alice@acme.test>');
+  const [frm, setFrm] = useState(correspondent?.from ?? 'Alice Chen <alice@acme.test>');
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -496,7 +496,7 @@ function Composer({ mailboxes, onCancel, onSent }: { mailboxes: Mailbox[]; onCan
           Cancel
         </button>
         <span className="text-gray-400">
-          {asUser ? 'Sending as the user' : 'Arrives in the user’s inbox from an outside sender'}
+          {asUser ? 'Sending as the user' : 'Arrives in the user’s INBOX from an outside sender'}
         </span>
       </div>
     </form>

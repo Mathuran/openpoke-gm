@@ -402,7 +402,7 @@ async def handle_tool_call(name: str, arguments: Any) -> ToolResult:
             return await find_agents(**args)
         if name == "update_memory":
             # An identity edit waits on a Jev anchor check (up to ~2.5 s); off the
-            # event loop so the inbox, watcher and scheduler keep running meanwhile.
+            # event loop so the event queue, watcher and scheduler keep running meanwhile.
             return await asyncio.to_thread(update_memory, **args)
 
         logger.warning("unexpected tool", extra={"tool": name})

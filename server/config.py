@@ -1,5 +1,6 @@
 """Simplified configuration management."""
 
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -41,6 +42,25 @@ def data_dir() -> Path:
     return Path(override) if override else Path(__file__).parent / "data"
 
 
+_LEGACY_NOTED: set[str] = set()
+
+
+def env(name: str, default: str = "", *, legacy: str | None = None) -> str:
+    """`os.getenv`, falling back to a legacy spelling of the same variable (docs/NAMING.md, section C).
+
+    The legacy name is read forever and noted in the log once per process, so an old `.env` keeps working.
+    """
+    value = os.getenv(name)
+    if value is None and legacy is not None:
+        value = os.getenv(legacy)
+        if value is not None and legacy not in _LEGACY_NOTED:
+            _LEGACY_NOTED.add(legacy)
+            logging.getLogger(__name__).warning(
+                "environment variable has been renamed", extra={"legacy_name": legacy, "env_name": name}
+            )
+    return default if value is None else value
+
+
 def _env_int(name: str, fallback: int) -> int:
     try:
         return int(os.getenv(name, str(fallback)))
@@ -72,18 +92,32 @@ class Settings(BaseModel):
     composio_api_key: str | None = Field(default=os.getenv("COMPOSIO_API_KEY"))
 
     # Gmail backend from the environment: "composio" (real Gmail) or "mock" (local Gmail clone in
-    # server/services/mocked_gmail). Only the startup default: the live choice is made in the Settings
+    # server/services/mock_gmail). Only the startup default: the live choice is made in the Settings
     # modal and read through `gmail_is_mock` / services.runtime_settings (stored value, else this env).
     gmail_backend: str = Field(default=os.getenv("OPENPOKE_GMAIL_BACKEND", "composio").strip().lower())
-    mock_gmail_user_email: str = Field(default=os.getenv("MOCK_GMAIL_USER_EMAIL", "me@openpoke.test"))
-    mock_gmail_user_name: str = Field(default=os.getenv("MOCK_GMAIL_USER_NAME", "OpenPoke Tester"))
-    # JSON file the mock inbox persists to; set to "memory" to keep it in memory only.
-    mock_gmail_state_path: str = Field(default=os.getenv("MOCK_GMAIL_STATE_PATH", str(data_dir() / "mock_gmail.json")))
-    mock_gmail_auto_connect: bool = Field(default=os.getenv("MOCK_GMAIL_AUTO_CONNECT", "1") != "0")
-    mock_gmail_strict: bool = Field(default=os.getenv("MOCK_GMAIL_STRICT", "0") == "1")
-    # Seed to load into an empty mock inbox: "demo" or "none".
-    mock_gmail_seed: str = Field(default=os.getenv("MOCK_GMAIL_SEED", "demo").strip().lower())
-    mock_gmail_public_url: str | None = Field(default=os.getenv("MOCK_GMAIL_PUBLIC_URL"))
+    mock_gmail_user_email: str = Field(
+        default=env("OPENPOKE_MOCK_GMAIL_USER_EMAIL", "me@openpoke.test", legacy="MOCK_GMAIL_USER_EMAIL")
+    )
+    mock_gmail_user_name: str = Field(
+        default=env("OPENPOKE_MOCK_GMAIL_USER_NAME", "OpenPoke Tester", legacy="MOCK_GMAIL_USER_NAME")
+    )
+    # JSON file the mock mailbox persists to; set to "memory" to keep it in memory only.
+    mock_gmail_state_path: str = Field(
+        default=env(
+            "OPENPOKE_MOCK_GMAIL_STATE_PATH", str(data_dir() / "mock_gmail.json"), legacy="MOCK_GMAIL_STATE_PATH"
+        )
+    )
+    mock_gmail_auto_connect: bool = Field(
+        default=env("OPENPOKE_MOCK_GMAIL_AUTO_CONNECT", "1", legacy="MOCK_GMAIL_AUTO_CONNECT") != "0"
+    )
+    mock_gmail_strict: bool = Field(default=env("OPENPOKE_MOCK_GMAIL_STRICT", "0", legacy="MOCK_GMAIL_STRICT") == "1")
+    # Seed to load into an empty mock mailbox: "demo" or "none".
+    mock_gmail_seed: str = Field(
+        default=env("OPENPOKE_MOCK_GMAIL_SEED", "demo", legacy="MOCK_GMAIL_SEED").strip().lower()
+    )
+    mock_gmail_public_url: str | None = Field(
+        default=env("OPENPOKE_MOCK_GMAIL_PUBLIC_URL", legacy="MOCK_GMAIL_PUBLIC_URL") or None
+    )
 
     # HTTP behaviour
     cors_allow_origins_raw: str = Field(default=os.getenv("OPENPOKE_CORS_ALLOW_ORIGINS", "*"))
@@ -108,7 +142,7 @@ class Settings(BaseModel):
 
     @property
     def gmail_is_mock(self) -> bool:
-        """True when Gmail calls go to the local mock inbox instead of Composio.
+        """True when Gmail calls go to the mock mailbox instead of Composio.
 
         Reads the runtime store on every access (stored value, else OPENPOKE_GMAIL_BACKEND, else
         "composio") rather than this instance's cached copy of the env, so the Settings modal can

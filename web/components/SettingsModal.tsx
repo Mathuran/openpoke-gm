@@ -476,7 +476,7 @@ export default function SettingsModal({
   const handleSave = useCallback(async () => {
     const parsed = Number(pollSeconds);
     if (pollSeconds.trim() === '' || !Number.isFinite(parsed) || parsed < minPollSeconds) {
-      setRuntimeError(`Check inbox every: enter at least ${minPollSeconds} seconds.`);
+      setRuntimeError(`Check mail every: enter at least ${minPollSeconds} seconds.`);
       return;
     }
     setRuntimeError('');
@@ -569,14 +569,14 @@ export default function SettingsModal({
             <p className="text-xs text-gray-500">
               {runtime
                 ? isMock
-                  ? 'Mock: a local fake inbox. No Google account or Composio needed; nothing real is sent. Applies immediately.'
+                  ? 'Mock: a local mock mailbox. No Google account or Composio needed; nothing real is sent. Applies immediately.'
                   : 'Real: your Gmail through Composio. Applies immediately.'
                 : 'Could not load server settings. Is the Python server running?'}
             </p>
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor="watcher-poll-seconds">
-              Check inbox every
+              Check mail every
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -607,11 +607,11 @@ export default function SettingsModal({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="text-sm font-semibold text-gray-900">
-                    {isMock ? 'Gmail (mock inbox)' : 'Gmail (via Composio)'}
+                    {isMock ? 'Gmail (mock mailbox)' : 'Gmail (via Composio)'}
                   </div>
                   <p className="mt-1 text-sm text-gray-600">
                     {isMock
-                      ? 'Using the local mock inbox, so no Composio account is involved. Connecting only simulates the consent screen.'
+                      ? 'Using the mock mailbox, so no Composio account is involved. Connecting only simulates the consent screen.'
                       : 'Connect Gmail to unlock email search, drafting, and automations inside OpenPoke.'}
                   </p>
                 </div>

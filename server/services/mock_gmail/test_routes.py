@@ -1,4 +1,4 @@
-"""The QA inbox JSON API (routes.py) through FastAPI's TestClient."""
+"""The QA mail JSON API (routes.py) through FastAPI's TestClient."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from server.services.mocked_gmail import MockGmail
-from server.services.mocked_gmail.routes import router
+from server.services.mock_gmail import MockGmail
+from server.services.mock_gmail.routes import router
 
 BASE = "/api/v1/mock-gmail"
 ALICE = "Alice Chen <alice@acme.test>"
@@ -32,7 +32,7 @@ def _folders(api: TestClient, mailbox: str = "") -> dict[str, dict[str, Any]]:
     return {f["id"]: f for f in _ok(api.get(f"{BASE}/folders", params=params))["folders"]}
 
 
-def _inbox(api: TestClient, folder: str = "INBOX", **params) -> dict[str, Any]:
+def _folder(api: TestClient, folder: str = "INBOX", **params) -> dict[str, Any]:
     return _ok(api.get(f"{BASE}/threads", params={"folder": folder, **params}))
 
 
@@ -40,7 +40,7 @@ def _alice_writes(api: TestClient, subject: str = "Budget review", body: str = "
     return _ok(api.post(f"{BASE}/compose", json={"from": ALICE, "subject": subject, "body": body}))
 
 
-def test_outside_sender_compose_lands_unread_in_inbox(api: TestClient, mock_gmail: MockGmail) -> None:
+def test_outside_sender_compose_lands_unread_in_the_inbox_label(api: TestClient, mock_gmail: MockGmail) -> None:
     sent = _alice_writes(api)
     assert sent["mailbox"] == mock_gmail.user
     message = sent["message"]
@@ -49,10 +49,10 @@ def test_outside_sender_compose_lands_unread_in_inbox(api: TestClient, mock_gmai
     assert message["unread"] is True
     assert "Can we meet Friday?" in message["text"]
 
-    # Alice now exists as a persona, and the message is in the user's inbox listing.
+    # Alice now exists as a correspondent, and the message is in the user's INBOX listing.
     mailboxes = _ok(api.get(f"{BASE}/mailboxes"))
     assert "alice@acme.test" in {b["email"] for b in mailboxes["mailboxes"]}
-    threads = _inbox(api)["threads"]
+    threads = _folder(api)["threads"]
     assert [t["subject"] for t in threads] == ["Budget review"]
     assert threads[0]["unread"] is True
     assert threads[0]["participants"] == [{"name": "Alice Chen", "email": "alice@acme.test"}]
@@ -64,7 +64,7 @@ def test_mark_read_clears_unread(api: TestClient) -> None:
     message_id = _alice_writes(api)["message"]["id"]
     marked = _ok(api.post(f"{BASE}/messages/{message_id}/mark", json={"read": True}))
     assert "UNREAD" not in marked["message"]["labels"]
-    assert _inbox(api)["threads"][0]["unread"] is False
+    assert _folder(api)["threads"][0]["unread"] is False
     assert _folders(api)["INBOX"]["unread"] == 0
 
 
@@ -82,13 +82,13 @@ def test_user_reply_threads_and_appears_in_sent(api: TestClient, mock_gmail: Moc
     assert [p["email"] for p in sent["to"]] == ["alice@acme.test"]
     assert reply["delivered_to"] == ["alice@acme.test"]
 
-    sent_threads = _inbox(api, "SENT")["threads"]
+    sent_threads = _folder(api, "SENT")["threads"]
     assert [t["id"] for t in sent_threads] == [incoming["thread_id"]]
     thread = _ok(api.get(f"{BASE}/threads/{incoming['thread_id']}"))
     assert [m["id"] for m in thread["messages"]] == [incoming["id"], sent["id"]]
 
     # Alice's own mailbox got the reply, threaded with her sent original.
-    alice_threads = _inbox(api, mailbox="alice@acme.test")["threads"]
+    alice_threads = _folder(api, mailbox="alice@acme.test")["threads"]
     assert alice_threads[0]["subject"] == "Budget review"  # a thread shows its first subject
     assert alice_threads[0]["message_count"] == 2
     alice_thread = _ok(api.get(f"{BASE}/threads/{alice_threads[0]['id']}", params={"mailbox": "alice@acme.test"}))
@@ -101,7 +101,7 @@ def test_reply_without_from_is_the_user(api: TestClient, mock_gmail: MockGmail) 
     assert sent["from"]["email"] == mock_gmail.user
 
 
-def test_persona_reply_threads(api: TestClient, mock_gmail: MockGmail) -> None:
+def test_correspondent_reply_threads(api: TestClient, mock_gmail: MockGmail) -> None:
     incoming = _alice_writes(api)["message"]
     user_reply = _ok(api.post(f"{BASE}/messages/{incoming['id']}/reply", json={"body": "Friday works."}))["message"]
     follow_up = _ok(api.post(f"{BASE}/messages/{user_reply['id']}/reply", json={"from": ALICE, "body": "Great, 2pm?"}))
@@ -111,12 +111,12 @@ def test_persona_reply_threads(api: TestClient, mock_gmail: MockGmail) -> None:
     assert message["in_reply_to"] == user_reply["rfc822_id"]
     assert message["references"] == [incoming["rfc822_id"], user_reply["rfc822_id"]]
     assert message["unread"] is True
-    thread = _inbox(api)["threads"][0]
+    thread = _folder(api)["threads"][0]
     assert thread["message_count"] == 3
     assert thread["unread"] is True
 
 
-def test_persona_forward_reaches_user(api: TestClient) -> None:
+def test_correspondent_forward_reaches_user(api: TestClient) -> None:
     incoming = _alice_writes(api)["message"]
     fwd = _ok(
         api.post(f"{BASE}/messages/{incoming['id']}/forward", json={"from": "Bob <bob@example.test>", "body": "FYI"})
@@ -136,8 +136,8 @@ def test_user_forward_to_outside_address_goes_on_the_wire(api: TestClient) -> No
     assert wire["records"][0]["subject"] == "Fwd: Budget review"
 
 
-def test_user_compose_to_persona(api: TestClient, mock_gmail: MockGmail) -> None:
-    mock_gmail.persona(ALICE)
+def test_user_compose_to_correspondent(api: TestClient, mock_gmail: MockGmail) -> None:
+    mock_gmail.correspondent(ALICE)
     sent = _ok(
         api.post(
             f"{BASE}/compose", json={"from": mock_gmail.user, "to": [ALICE], "subject": "Hello", "body": "Hi Alice"}
@@ -149,15 +149,15 @@ def test_user_compose_to_persona(api: TestClient, mock_gmail: MockGmail) -> None
     assert _folders(api, "alice@acme.test")["INBOX"]["unread"] == 1
 
 
-def test_archive_removes_inbox(api: TestClient) -> None:
+def test_archive_removes_the_inbox_label(api: TestClient) -> None:
     incoming = _alice_writes(api)["message"]
     marked = _ok(api.post(f"{BASE}/messages/{incoming['id']}/mark", json={"archived": True}))
     assert "INBOX" not in marked["message"]["labels"]
-    assert _inbox(api)["threads"] == []
-    assert [t["id"] for t in _inbox(api, "ALL")["threads"]] == [incoming["thread_id"]]
+    assert _folder(api)["threads"] == []
+    assert [t["id"] for t in _folder(api, "ALL")["threads"]] == [incoming["thread_id"]]
 
 
-def test_trash_hides_from_inbox_and_all_mail(api: TestClient) -> None:
+def test_trash_hides_from_the_inbox_label_and_all_mail(api: TestClient) -> None:
     incoming = _alice_writes(api)["message"]
     _ok(api.post(f"{BASE}/messages/{incoming['id']}/mark", json={"trash": True}))
     folders = _folders(api)
@@ -182,14 +182,14 @@ def test_labels_and_whole_thread_mark(api: TestClient) -> None:
     assert label["type"] == "user" and label["total"] == 1 and label["messages_total"] == 2
     assert folders["STARRED"]["total"] == 1
     # A user label is reachable by name or id.
-    assert len(_inbox(api, "Finance")["threads"]) == 1
-    assert len(_inbox(api, label["id"])["threads"]) == 1
+    assert len(_folder(api, "Finance")["threads"]) == 1
+    assert len(_folder(api, label["id"])["threads"]) == 1
 
 
 def test_folder_counts_on_demo_seed(api: TestClient) -> None:
     seeded = _ok(api.post(f"{BASE}/seed/demo"))
     folders = {f["id"]: f for f in seeded["folders"]}
-    # Inbox threads: invoice (3 messages), lunch, newsletter, CI, dental reminder. Spam is separate.
+    # INBOX threads: invoice (3 messages), lunch, newsletter, CI, dental reminder. Spam is separate.
     assert folders["INBOX"]["total"] == 5
     assert folders["INBOX"]["unread"] == 4  # Alice's follow-up, lunch, newsletter, CI
     assert folders["SPAM"]["total"] == 1
@@ -197,7 +197,7 @@ def test_folder_counts_on_demo_seed(api: TestClient) -> None:
     assert folders["ALL"]["total"] == 5
     assert folders["DRAFT"]["total"] == 0
 
-    threads = _inbox(api)["threads"]
+    threads = _folder(api)["threads"]
     assert threads[0]["subject"] == "[openpoke] CI failed on main"  # newest first
     invoice = next(t for t in threads if t["subject"] == "Q4 invoice is overdue")
     assert invoice["message_count"] == 3 and invoice["has_attachments"]
@@ -218,13 +218,13 @@ def test_folder_counts_on_demo_seed(api: TestClient) -> None:
 
 def test_query_and_paging(api: TestClient) -> None:
     _ok(api.post(f"{BASE}/seed/demo"))
-    found = _inbox(api, q="from:bob")
+    found = _folder(api, q="from:bob")
     assert [t["subject"] for t in found["threads"]] == ["Lunch Thursday?"]
-    spam = _inbox(api, "SPAM", q="prize")
+    spam = _folder(api, "SPAM", q="prize")
     assert spam["total"] == 1
-    page = _inbox(api, page=2, page_size=2)
+    page = _folder(api, page=2, page_size=2)
     assert page["total"] == 5 and len(page["threads"]) == 2 and page["has_more"] is True
-    assert _inbox(api, page=3, page_size=2)["has_more"] is False
+    assert _folder(api, page=3, page_size=2)["has_more"] is False
 
 
 def test_unknown_ids_give_404(api: TestClient) -> None:

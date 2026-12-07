@@ -15,7 +15,7 @@ Every ``interval`` seconds (default 300, ``OPENPOKE_HEARTBEAT_SECONDS``; 0 = off
 - **Gate 2 (Jev yes/no):** "is anything here worth telling the user now?"
   Below 0.6 -> stop. If Jev is unavailable (no key, ``OPENPOKE_JEV=off``,
   timeout) gate 1 alone decides.
-- Only then a ``heartbeat`` event goes to the inbox. The talker turn defaults
+- Only then a ``heartbeat`` event goes to the event queue. The talker turn defaults
   to ``wait`` (system prompt rule) and speaks only with something new.
 """
 
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from ...logging_config import logger
-from .inbox import InboundEvent, Inbox, get_inbox
+from .event_queue import EventQueue, InboundEvent, get_event_queue
 
 GATE2_THRESHOLD = 0.6
 STALL_SECONDS = 60.0  # execution agents time out at 90 s (batch_manager); a run past 60 s is slow.
@@ -62,12 +62,12 @@ class Signals:
         return out
 
 
-def collect_signals(inbox: Inbox, now: datetime | None = None) -> Signals:
+def collect_signals(event_queue: EventQueue, now: datetime | None = None) -> Signals:
     """Gate-1 inputs, read from in-process state and the trigger store. No LLM."""
 
     now = now or _now()
     sig = Signals()
-    sig.held_alerts = [e.text[:160] for e in inbox.pending() if not e.urgent]
+    sig.held_alerts = [e.text[:160] for e in event_queue.pending() if not e.urgent]
 
     try:
         from ...agents.interaction_agent.tools import _EXECUTION_BATCH_MANAGER
@@ -92,7 +92,7 @@ def collect_signals(inbox: Inbox, now: datetime | None = None) -> Signals:
     except Exception:  # pragma: no cover - defensive
         pass
 
-    last = inbox.last_user_at
+    last = event_queue.last_user_at
     sig.user_quiet = last is None or now - last > QUIET_USER
     return sig
 
@@ -120,12 +120,12 @@ async def _jev_gate(state: str) -> float | None:
 class Heartbeat:
     def __init__(
         self,
-        inbox: Inbox | None = None,
+        event_queue: EventQueue | None = None,
         interval: float | None = None,
-        signals: Callable[[Inbox], Signals] | None = None,
+        signals: Callable[[EventQueue], Signals] | None = None,
         gate2: Callable[[str], Awaitable[float | None]] | None = None,
     ) -> None:
-        self._inbox = inbox
+        self._event_queue = event_queue
         if interval is None:
             try:
                 interval = float(os.getenv("OPENPOKE_HEARTBEAT_SECONDS", "300"))
@@ -148,20 +148,20 @@ class Heartbeat:
         }
 
     @property
-    def inbox(self) -> Inbox:
-        return self._inbox or get_inbox()
+    def event_queue(self) -> EventQueue:
+        return self._event_queue or get_event_queue()
 
     async def tick(self) -> bool:
         """One heartbeat. Returns True if a heartbeat event was submitted."""
 
         self.stats["ticks"] += 1
-        inbox = self.inbox
-        last_user = inbox.last_user_at
-        if inbox.turn_running or (last_user is not None and _now() - last_user < RECENT_USER):
+        event_queue = self.event_queue
+        last_user = event_queue.last_user_at
+        if event_queue.turn_running or (last_user is not None and _now() - last_user < RECENT_USER):
             # The talker is awake or the user is mid-conversation: don't interrupt.
             self.stats["skipped_live"] += 1
             return False
-        current = frozenset(self._signals(inbox).reasons())
+        current = frozenset(self._signals(event_queue).reasons())
         # Forget reasons that cleared, so one that comes back later is new again.
         self._seen = self._seen & current
         if not current:
@@ -180,7 +180,7 @@ class Heartbeat:
             return False
 
         self.stats["fired"] += 1
-        await inbox.submit(InboundEvent(kind="heartbeat", text=state))
+        await event_queue.submit(InboundEvent(kind="heartbeat", text=state))
         logger.info("heartbeat fired", extra={"reasons": len(reasons), "p": p})
         return True
 

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from server.services.mocked_gmail import MockGmail
-from server.services.mocked_gmail.models import address_of
+from server.services.mock_gmail import MockGmail
+from server.services.mock_gmail.records import address_of
 
 
 @pytest.fixture
 def alice(mock_gmail: MockGmail) -> str:
-    return mock_gmail.persona("Alice Chen <alice@acme.test>")
+    return mock_gmail.correspondent("Alice Chen <alice@acme.test>")
 
 
 def test_profile(ok, run_tool, mock_gmail: MockGmail) -> None:
@@ -27,7 +27,7 @@ def test_not_connected_raises_like_sdk(mock_gmail: MockGmail) -> None:
         execute_gmail_tool("GMAIL_GET_PROFILE", "someone-else", arguments={})
 
 
-def test_draft_send_delivers_to_persona_and_threads(ok, run_tool, mock_gmail: MockGmail, alice: str) -> None:
+def test_draft_send_delivers_to_correspondent_and_threads(ok, run_tool, mock_gmail: MockGmail, alice: str) -> None:
     inbound = mock_gmail.deliver(frm=alice, subject="Q4 invoice", text="Please pay invoice #4471", at="-1h")
 
     draft = ok(
@@ -157,11 +157,11 @@ def test_forward_with_old_argument_name_fails_schema(run_tool, mock_gmail: MockG
 
 
 def test_bcc_hidden_from_recipients(ok, run_tool, mock_gmail: MockGmail, alice: str) -> None:
-    bob = mock_gmail.persona("bob@example.test")
+    bob = mock_gmail.correspondent("bob@example.test")
     draft = ok(run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, bcc=[bob], subject="s", body="b"))
     ok(run_tool("GMAIL_SEND_DRAFT", draft_id=draft["id"]))
-    for persona in (alice, bob):
-        received = next(iter(mock_gmail.mailbox(persona).messages.values()))
+    for correspondent in (alice, bob):
+        received = next(iter(mock_gmail.mailbox(correspondent).messages.values()))
         assert received.bcc == []
     sent = mock_gmail.messages("in:sent")[0]
     assert [address_of(b) for b in sent.bcc] == [bob]
@@ -285,9 +285,9 @@ def test_audit_survives_a_restart(tmp_path, clock) -> None:
 
 
 def test_persisted_audit_keeps_the_last_entries(tmp_path, clock, monkeypatch) -> None:
-    from server.services.mocked_gmail import simulator
+    from server.services.mock_gmail import service
 
-    monkeypatch.setattr(simulator, "AUDIT_CAP", 3)
+    monkeypatch.setattr(service, "AUDIT_CAP", 3)
     mock = MockGmail(clock=clock, state_path=tmp_path / "mock.json")
     for i in range(5):
         mock.execute("GMAIL_FETCH_EMAILS", "u1", {"query": f"q{i}"})
@@ -296,7 +296,7 @@ def test_persisted_audit_keeps_the_last_entries(tmp_path, clock, monkeypatch) ->
 
 
 def test_update_draft_edits_in_place_and_keeps_what_is_left_out(mock_gmail, run_tool) -> None:
-    alice = mock_gmail.persona("Alice Chen <alice@acme.test>")
+    alice = mock_gmail.correspondent("Alice Chen <alice@acme.test>")
     draft_id = run_tool("GMAIL_CREATE_EMAIL_DRAFT", recipient_email=alice, subject="Plans", body="Thursday?")["data"][
         "id"
     ]

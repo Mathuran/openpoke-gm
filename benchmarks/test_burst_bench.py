@@ -19,7 +19,7 @@ def test_burst_groups_into_one_turn_and_idle_hour_is_free():
 
 
 def test_agents_in_one_batch_were_already_one_turn_in_the_old_code():
-    """The inbox's win is for results that arrive as separate batches; one batch was already grouped."""
+    """The event queue's win is for results that arrive as separate batches; one batch was already grouped."""
     old, new = drive(ROOT, "--legacy-dispatch", "--shared-batch"), drive(ROOT, "--shared-batch")
     assert old["talker_turns"] == new["talker_turns"] == 1
 
@@ -90,7 +90,7 @@ REAL_FLAGS = [
 
 
 def test_realistic_arrivals_groups_some_results_and_never_overlaps_turns():
-    """With results spread over seconds the inbox cannot make 1 turn out of 10 (that needs sub-300 ms gaps), but turns no longer talk over each other."""
+    """With results spread over seconds the event queue cannot make 1 turn out of 10 (that needs sub-300 ms gaps), but turns no longer talk over each other."""
     old, new = drive(ROOT, "--legacy-dispatch", *REAL_FLAGS), drive(ROOT, *REAL_FLAGS)
     assert old["talker_turns"] == 6 and old["peak_concurrent_turns"] > 1
     assert 1 <= new["talker_turns"] < old["talker_turns"] and new["peak_concurrent_turns"] == 1

@@ -46,12 +46,12 @@ something up, including after a second failure, it tells the user.
 from __future__ import annotations
 
 import asyncio
-import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
+from ...config import env
 from ...logging_config import logger
 from ...utils.turn_context import turn_scope
 
@@ -85,27 +85,27 @@ async def _default_runner(events: list[InboundEvent]) -> None:
     await runtime.handle_events(events)
 
 
-def _env_float(name: str, default: float) -> float:
+def _env_float(name: str, default: float, *, legacy: str) -> float:
     try:
-        return float(os.getenv(name, str(default)))
+        return float(env(name, str(default), legacy=legacy))
     except ValueError:
         return default
 
 
 def _default_settle() -> float:
-    return _env_float("OPENPOKE_INBOX_SETTLE_SECONDS", 1.5)
+    return _env_float("OPENPOKE_EVENT_QUEUE_SETTLE_SECONDS", 1.5, legacy="OPENPOKE_INBOX_SETTLE_SECONDS")
 
 
 def _default_quiet() -> float:
-    return _env_float("OPENPOKE_INBOX_QUIET_SECONDS", 0.3)
+    return _env_float("OPENPOKE_EVENT_QUEUE_QUIET_SECONDS", 0.3, legacy="OPENPOKE_INBOX_QUIET_SECONDS")
 
 
 def _default_agent_wait() -> float:
-    return _env_float("OPENPOKE_INBOX_AGENT_WAIT_SECONDS", 10.0)
+    return _env_float("OPENPOKE_EVENT_QUEUE_AGENT_WAIT_SECONDS", 10.0, legacy="OPENPOKE_INBOX_AGENT_WAIT_SECONDS")
 
 
 def _default_user_quiet() -> float:
-    return _env_float("OPENPOKE_INBOX_USER_QUIET_SECONDS", 1.0)
+    return _env_float("OPENPOKE_EVENT_QUEUE_USER_QUIET_SECONDS", 1.0, legacy="OPENPOKE_INBOX_USER_QUIET_SECONDS")
 
 
 # How long one typing signal counts for; the web app sends one a second while keys are pressed.
@@ -127,7 +127,7 @@ def _default_executions_running(agents: set) -> int:
 _AGENT_WAIT_POLL_SECONDS = 0.1
 
 
-class Inbox:
+class EventQueue:
     """Queue plus single consumer for one conversation."""
 
     def __init__(
@@ -172,7 +172,7 @@ class Inbox:
 
     def _ensure_consumer(self) -> None:
         if self._consumer is None or self._consumer.done():
-            self._consumer = asyncio.get_running_loop().create_task(self._consume(), name="conversation-inbox")
+            self._consumer = asyncio.get_running_loop().create_task(self._consume(), name="event-queue")
 
     def note_typing(self) -> None:
         """The user is writing: hold the next turn for ``TYPING_SECONDS`` more."""
@@ -209,7 +209,7 @@ class Inbox:
             self._wakeup.set()
             self._ensure_consumer()
         for e in dropped:
-            logger.error("inbox event dropped after a failed retry", extra={"kind": e.kind})
+            logger.error("event dropped after a failed retry", extra={"kind": e.kind})
         return dropped
 
     @property
@@ -248,7 +248,7 @@ class Inbox:
         while self._only_agent_results() and self._executions_running(self._queued_agents()) > 0:
             remaining = deadline - loop.time()
             if remaining <= 0:
-                logger.info("inbox: agent results waited the full cap; starting the turn")
+                logger.info("event queue: agent results waited the full cap; starting the turn")
                 return
             # A finishing agent submits its result in the same event-loop step
             # that clears it from the running set, so polling cannot miss it.
@@ -320,7 +320,7 @@ class Inbox:
                 with turn_scope():
                     await self._runner(batch)
             except Exception as exc:  # pragma: no cover - defensive
-                logger.error("inbox turn failed", extra={"error": str(exc)})
+                logger.error("event queue turn failed", extra={"error": str(exc)})
             finally:
                 # Same lock as taking a batch: steering can't drain after this
                 # point, so anything still queued belongs to the next turn.
@@ -337,30 +337,30 @@ class Inbox:
             self._consumer = None
 
 
-_inbox: Inbox | None = None
+_event_queue: EventQueue | None = None
 
 
-def get_inbox() -> Inbox:
-    global _inbox
-    if _inbox is None:
-        _inbox = Inbox()
-    return _inbox
+def get_event_queue() -> EventQueue:
+    global _event_queue
+    if _event_queue is None:
+        _event_queue = EventQueue()
+    return _event_queue
 
 
-def set_inbox(inbox: Inbox | None) -> None:
-    """Replace the module inbox (tests, benchmark)."""
+def set_event_queue(event_queue: EventQueue | None) -> None:
+    """Replace the module event queue (tests, benchmark)."""
 
-    global _inbox
-    _inbox = inbox
+    global _event_queue
+    _event_queue = event_queue
 
 
 async def submit(event: InboundEvent) -> None:
-    await get_inbox().submit(event)
+    await get_event_queue().submit(event)
 
 
 def drain_user_events() -> list[InboundEvent]:
-    return get_inbox().drain_user_events()
+    return get_event_queue().drain_user_events()
 
 
 async def requeue(events: list[InboundEvent]) -> list[InboundEvent]:
-    return await get_inbox().requeue(events)
+    return await get_event_queue().requeue(events)

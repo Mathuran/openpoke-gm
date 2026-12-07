@@ -1,4 +1,4 @@
-"""Watcher alerts carry the classifier's urgency into the inbox."""
+"""Watcher alerts carry the classifier's urgency into the event queue."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from server.services.conversation import inbox
+from server.services.conversation import event_queue
 from server.services.gmail import importance_watcher as iw
 from server.services.gmail.importance_classifier import Importance
 from server.services.gmail.processing import ProcessedEmail
@@ -41,7 +41,7 @@ async def test_dispatch_defaults_to_urgent_and_passes_flag(watcher, monkeypatch)
     async def submit(event):
         sent.append(event)
 
-    monkeypatch.setattr(inbox, "submit", submit)
+    monkeypatch.setattr(event_queue, "submit", submit)
     await watcher._dispatch_summary("OTP 123")
     await watcher._dispatch_summary("Package ships Friday", urgent=False)
     assert [(e.kind, e.urgent) for e in sent] == [("watcher", True), ("watcher", False)]

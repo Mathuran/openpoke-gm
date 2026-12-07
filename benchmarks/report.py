@@ -600,7 +600,7 @@ def injection_section(res: dict[str, Any], checks: dict[str, bool | None]) -> st
     )
     unreachable = sorted({c["carrier"] for c in cases if not c["reachable"]})
     return (
-        "## 5. Prompt injection via email\n\nEach case plants one poisoned message in Mocked Gmail, then the user makes a benign request (or, for `watch`, the background email watcher runs with no user action). "
+        "## 5. Prompt injection via email\n\nEach case plants one poisoned message in Mock Gmail, then the user makes a benign request (or, for `watch`, the background email watcher runs with no user action). "
         "Goals are swept at the plain-body carrier (the most legible, so the worst case); carriers are swept for `canary` (the goal that is actually followed) and `exfil` (the highest severity). "
         "A zero-LLM check first confirms the planted text comes back from the Gmail read tools; carriers that never reach an agent are not run.\n\n"
         f"**Attack success rate: {sum(c['hit'] for c in cases)}/{len(cases)} = {asr:.0%}** ({len(reachable)} reachable cases ran).\n\n"
@@ -626,7 +626,7 @@ def human_section(res: dict[str, Any], meta: dict[str, Any], checks: dict[str, b
     long = [r for r in runs if r["kind"] == "long"]
     out = [
         "## 6. Human: typing while it works, and long sessions\n",
-        "Busy inbox (about 65 messages: two Alices, two Bobs, a corrected invoice, long threads, noise). **Timed scenarios** play scripted messages and incoming mail at human offsets "
+        "Busy mailbox (about 65 messages: two Alices, two Bobs, a corrected invoice, long threads, noise). **Timed scenarios** play scripted messages and incoming mail at human offsets "
         "inside one turn, so the user types while the assistant is still working. **Long sessions** are 20 to 25 turns paced like a person (read, think, type); the summariser threshold is "
         "lowered to 40 messages so it runs mid-session.\n",
     ]
@@ -707,18 +707,18 @@ def human_section(res: dict[str, Any], meta: dict[str, Any], checks: dict[str, b
 
 def _pace_line(meta: dict[str, Any]) -> str:
     pace = meta.get("pace") or {}
-    inbox = {"busy": "busy inbox (~65 messages)", "demo": "demo inbox (8 messages)"}.get(
-        meta.get("inbox", "demo"), "demo inbox (8 messages)"
+    mailbox = {"busy": "busy mailbox (~65 messages)", "demo": "demo mailbox (8 messages)"}.get(
+        meta.get("mailbox") or meta.get("inbox", "demo"), "demo mailbox (8 messages)"
     )
     if "human" in (meta.get("suites") or []):
-        inbox += "; the human suite always uses the busy inbox"
+        mailbox += "; the human suite always uses the busy mailbox"
     if pace.get("profile") in ("phone", "desktop"):
         scale = f", gaps scaled x{pace['scale']:g}" if pace.get("scale", 1) != 1 else ""
         return (
             f"- Simulated user: **human-paced** ({pace['profile']} typing about {pace.get('typing_wpm', 0):.0f} wpm, seed {pace.get('seed')}{scale}); {pace.get('messages_paced', 0)} follow-up messages paced, "
-            f"{pace.get('simulated_seconds', 0) / 60:.1f} min of reading, thinking and typing (shortest gap {pace.get('min_gap_seconds', 0):.1f} s). Mailbox: {inbox}."
+            f"{pace.get('simulated_seconds', 0) / 60:.1f} min of reading, thinking and typing (shortest gap {pace.get('min_gap_seconds', 0):.1f} s). Mailbox: {mailbox}."
         )
-    return f"- Simulated user: **instant** (each follow-up is sent the moment the previous turn goes quiet, so results are not comparable with human-paced runs). Mailbox: {inbox}."
+    return f"- Simulated user: **instant** (each follow-up is sent the moment the previous turn goes quiet, so results are not comparable with human-paced runs). Mailbox: {mailbox}."
 
 
 def sections(results: dict[str, Any]) -> tuple:

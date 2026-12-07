@@ -8,7 +8,7 @@ import pytest
 from server.openrouter_client import client as oc
 from server.openrouter_client import metering
 from server.openrouter_client.metering import PROMPT_CAP_BYTES, Meter, cap_messages
-from server.services.conversation.inbox import InboundEvent, Inbox
+from server.services.conversation.event_queue import EventQueue, InboundEvent
 from server.utils.turn_context import current_turn, turn_scope
 
 # server/conftest.py points the trace at a temp dir for the session; these tests check the
@@ -172,13 +172,13 @@ async def test_execution_tasks_inherit_the_turn_that_spawned_them(data):
         call(meter)  # the talker's own call
         spawned.append(asyncio.get_running_loop().create_task(execution_agent()))
 
-    inbox = Inbox(runner=runner, settle_seconds=0)
-    await inbox.submit(InboundEvent(kind="user", text="email Sam"))
+    event_queue = EventQueue(runner=runner, settle_seconds=0)
+    await event_queue.submit(InboundEvent(kind="user", text="email Sam"))
     await asyncio.sleep(0.01)
-    await inbox.submit(InboundEvent(kind="user", text="and Bob"))
+    await event_queue.submit(InboundEvent(kind="user", text="and Bob"))
     await asyncio.sleep(0.01)
     await asyncio.gather(*spawned)
-    await inbox.close()
+    await event_queue.close()
 
     assert current_turn() is None  # the consumer's turn never leaks out
     by_purpose = {}

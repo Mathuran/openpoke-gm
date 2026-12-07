@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from server.services.mocked_gmail import MockGmail
+from server.services.mock_gmail import MockGmail
 
 
 @pytest.fixture
-def inbox(mock_gmail: MockGmail) -> dict:
+def seeded(mock_gmail: MockGmail) -> dict:
     mock = mock_gmail
-    alice = mock.persona("Alice Chen <alice@acme.test>")
+    alice = mock.correspondent("Alice Chen <alice@acme.test>")
     ids = {}
     ids["invoice"] = mock.deliver(
         frm=alice,
@@ -41,7 +41,7 @@ def inbox(mock_gmail: MockGmail) -> dict:
 
 
 def _search(mock: MockGmail, query: str, **kwargs) -> set:
-    from server.services.mocked_gmail.query import search
+    from server.services.mock_gmail.query import search
 
     return {m.id for m in search(mock.mailbox(), query, now=mock.clock.now(), **kwargs)}
 
@@ -79,33 +79,33 @@ def _search(mock: MockGmail, query: str, **kwargs) -> set:
         ("unknownop:value", set()),
     ],
 )
-def test_query(mock_gmail: MockGmail, inbox: dict, query: str, expected: set) -> None:
-    assert _search(mock_gmail, query) == {inbox[k] for k in expected}
+def test_query(mock_gmail: MockGmail, seeded: dict, query: str, expected: set) -> None:
+    assert _search(mock_gmail, query) == {seeded[k] for k in expected}
 
 
-def test_after_epoch_seconds(mock_gmail: MockGmail, inbox: dict) -> None:
+def test_after_epoch_seconds(mock_gmail: MockGmail, seeded: dict) -> None:
     """The watcher's query form: label:INBOX after:<unix seconds>."""
 
     from datetime import timedelta
 
     cutoff = int((mock_gmail.clock.now() - timedelta(hours=3)).timestamp())
-    assert _search(mock_gmail, f"label:INBOX after:{cutoff}") == {inbox["lunch"]}
+    assert _search(mock_gmail, f"label:INBOX after:{cutoff}") == {seeded["lunch"]}
 
 
-def test_spam_and_trash_hidden_unless_requested(mock_gmail: MockGmail, inbox: dict) -> None:
+def test_spam_and_trash_hidden_unless_requested(mock_gmail: MockGmail, seeded: dict) -> None:
     everything = _search(mock_gmail, "")
-    assert inbox["spam"] not in everything and inbox["trash"] not in everything
+    assert seeded["spam"] not in everything and seeded["trash"] not in everything
     with_all = _search(mock_gmail, "", include_spam_trash=True)
-    assert {inbox["spam"], inbox["trash"]} <= with_all
-    assert {inbox["spam"], inbox["trash"]} <= _search(mock_gmail, "in:anywhere")
+    assert {seeded["spam"], seeded["trash"]} <= with_all
+    assert {seeded["spam"], seeded["trash"]} <= _search(mock_gmail, "in:anywhere")
 
 
-def test_label_ids_filter_is_and(mock_gmail: MockGmail, inbox: dict) -> None:
-    assert _search(mock_gmail, "", label_ids=["INBOX", "IMPORTANT"]) == {inbox["invoice"]}
+def test_label_ids_filter_is_and(mock_gmail: MockGmail, seeded: dict) -> None:
+    assert _search(mock_gmail, "", label_ids=["INBOX", "IMPORTANT"]) == {seeded["invoice"]}
 
 
-def test_results_are_newest_first(mock_gmail: MockGmail, inbox: dict) -> None:
-    from server.services.mocked_gmail.query import search
+def test_results_are_newest_first(mock_gmail: MockGmail, seeded: dict) -> None:
+    from server.services.mock_gmail.query import search
 
     dates = [m.internal_date for m in search(mock_gmail.mailbox(), "", now=mock_gmail.clock.now())]
     assert dates == sorted(dates, reverse=True)

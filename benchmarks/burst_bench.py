@@ -1,14 +1,14 @@
 """Offline burst and idle-heartbeat benchmark ($0, deterministic, no LLM, no network).
 
 Burst: N execution agents finish close together. Before = the original code, where every batch
-result started its own talker turn with `asyncio.create_task`; after = the inbox (one consumer,
+result started its own talker turn with `asyncio.create_task`; after = the event queue (one consumer,
 adaptive settle window: closes after 0.3 s of quiet, 1.5 s at most). The same driver
 (`burst_driver.py`) runs three ways:
 
 - `original`: against a `git archive` of the baseline branch, so it is the real old code;
 - `legacy`:   against this tree with the original dispatch put back (a model of the old path;
               used when the baseline branch is not in the clone, and cross-checked against `original`);
-- `inbox`:    against this tree as it is.
+- `event_queue`: against this tree as it is.
 
 Only the execution agents and the model are stubbed. A talker turn makes two LLM calls (reply, then
 stop), the fewest a reply needs, so LLM counts are a lower bound; real models add `wait` calls per turn.
@@ -29,8 +29,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from server.services.conversation.event_queue import EventQueue
 from server.services.conversation.heartbeat import Heartbeat, Signals
-from server.services.conversation.inbox import Inbox
 
 ROOT = Path(__file__).resolve().parent.parent
 DRIVER = Path(__file__).with_name("burst_driver.py")
@@ -148,7 +148,7 @@ async def idle_hour(ticks: int = 12) -> dict[str, int]:
         return 0.9
 
     hb = Heartbeat(
-        inbox=Inbox(runner=_noop, settle_seconds=0),
+        event_queue=EventQueue(runner=_noop, settle_seconds=0),
         interval=0,
         signals=lambda _i: Signals(user_quiet=True),
         gate2=gate2,
@@ -189,7 +189,7 @@ def added_latency(runs: dict[str, Any], suffix: str) -> dict[str, float]:
 
 
 def real_rows(runs: dict[str, Any]) -> list[str]:
-    """One row per seed: the old code's turns / overlap vs the inbox's, and what the sequential turns cost in latency."""
+    """One row per seed: the old code's turns / overlap vs the event queue's, and what the sequential turns cost in latency."""
 
     rows = []
     for seed in SEEDS:
@@ -213,7 +213,7 @@ def table(r: dict[str, Any]) -> str:
         else "a model of the original dispatch (baseline branch not in this clone)"
     )
     lines = [
-        f"Old = {source}; new = the inbox with its default adaptive settle (0.3 s quiet gap, 1.5 s cap). Execution agents and the model are stubbed; a talker turn is 2 LLM calls (a lower bound).",
+        f"Old = {source}; new = the event queue with its default adaptive settle (0.3 s quiet gap, 1.5 s cap). Execution agents and the model are stubbed; a talker turn is 2 LLM calls (a lower bound).",
         "",
         f"| {agents} results arriving every... | Old: turns / LLM calls / messages | New: turns / LLM calls / messages |",
         "|---|---|---|",
@@ -252,7 +252,7 @@ def table(r: dict[str, Any]) -> str:
         ),
         *(
             [
-                f"| A user message {USER_AT} s into the burst waits | {runs['new real+user seed=0']['user_wait_s'] * 1000:.0f} ms before the talker takes it (new tree only: the old code has no inbox) | | |"
+                f"| A user message {USER_AT} s into the burst waits | {runs['new real+user seed=0']['user_wait_s'] * 1000:.0f} ms before the talker takes it (new tree only: the old code has no event queue) | | |"
             ]
             if runs.get("new real+user seed=0", {}).get("user_wait_s") is not None
             else []
