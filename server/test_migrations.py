@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -136,3 +137,19 @@ def test_rename_data_file_never_overwrites_or_loses_a_file(tmp_path: Path, monke
     monkeypatch.setattr(Path, "rename", refuse)
     assert migrations.rename_data_file(old, new) == old  # the move failed: keep using the old file
     assert old.read_text(encoding="utf-8") == "old"
+
+
+def test_no_fixture_is_hidden_by_gitignore() -> None:
+    """A fixture that .gitignore hides exists on one disk only: a fresh checkout (CI) fails the tests that read it."""
+
+    repo = Path(__file__).parent.parent
+    listed = subprocess.run(
+        ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "server/testdata"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if listed.returncode != 0:
+        pytest.skip("not a git checkout")
+    assert listed.stdout.split() == []

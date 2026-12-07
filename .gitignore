@@ -11,6 +11,8 @@ yarn-error.log*
 *.log
 .server.log
 .server.pid
+# the migration tests copy these old-format logs (server/test_migrations.py)
+!server/testdata/**/*.log
 
 # Envs
 .env
@@ -32,9 +34,8 @@ __pycache__/
 *.db-shm
 *.db-wal
 
-# Data folder
-server/data/
-data/
+# Data folder (the runtime data dir only: benchmarks/reports/data/ is tracked)
+/server/data/
 
 # Python virtual environment
 server/venv/
