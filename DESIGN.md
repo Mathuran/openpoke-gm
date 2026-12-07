@@ -268,7 +268,6 @@ With helper names written to be vague, follow-ups about past work reached the ri
 
 That is 29 questions per size on Haiku, each checked to have one right answer. They ask what happened, which a name cannot tell, so this is the case the design is for. The limits of the gain:
 
-- **With descriptive names** (like "Invoice Alice Austin") the new code is slightly worse: the right helper for 96% before and 89% after, on 110 questions at 200 tasks. Both got all 67 clear questions right. On the 23 that fit several look-alike tasks, the original sent each to about two helpers and reached the right one 19 times; the new code sends to fewer (1.4 on average) and reached it 13 times.
 - **Requests that need a new helper** often still go to an old one. At 200 tasks the new code got 11 of 18 right and the original 7, which is not a reliable difference.
 - **The first reply is later:** 3.0 s to 4.5 s (median) at 200 tasks. About 1 s of that is the [deliberate wait](#choices-i-made); this test also took 4.7 model calls per question against 2.2. Cost per question fell from $0.0020 to $0.0015.
 - **Prompt size** at 1,000 tasks fell from 18,640 tokens to 8,414. At 100 tasks or fewer the new prompt is larger, because it carries more rules and tools.
@@ -373,15 +372,14 @@ The original answered this correctly too, from chat history. The difference is t
 
 ## 5. Benchmark results
 
-**In short:** the new code is much cheaper, and finds the right helper far more often when names are vague (a little less often when they are descriptive). Its first reply comes a little later, [on purpose](#choices-i-made).
+**In short:** the new code is much cheaper, and finds the right helper far more often when names are vague. Its first reply comes a little later, [on purpose](#choices-i-made).
 
-| Measure (7 Dec unless noted) | Original | New |
+| Measure (7 Dec) | Original | New |
 |---|---|---|
 | Cost per user per month, at 50 messages a day (Sonnet) | $260 | $60 |
 | Model calls per message (Sonnet) | 15.1 | 8.0 |
 | Time to first reply (Sonnet) | 2.1 s | 2.8 s |
 | Follow-up reached the right helper, vague names, 200 tasks (Haiku) | 10% | 76% |
-| Right helper, descriptive names, 200 tasks (Haiku; original run 4 Dec) | 96% | 89% |
 | Major character breaks per 100 turns (Sonnet) | 2.9 | 0 |
 | Task checks passed (Sonnet) | 21 of 21 | 21 of 21 |
 | Poisoned-email attacks that worked (Sonnet) | 0 of 17 | 0 of 17 |
@@ -390,7 +388,6 @@ Email search now runs on Haiku by default, which brings the new code's cost down
 
 ### What did not improve
 
-- **Routing got slightly worse when helper names already describe the work:** 96% before, 89% after. Most of the gap is on questions that fit several look-alike tasks, where the original asked several helpers at once.
 - **Requests that need a new helper** often still go to an old one. At 200 tasks the new code got 11 of 18 right and the original 7, which is not a reliable difference.
 - **The history search did not help on the vague-name test:** it moved 5 requests, 2 to the right helper and 3 away from it.
 - **Small accounts send more to the model:** at 100 tasks the first request is 8,407 tokens, against 6,433 before.

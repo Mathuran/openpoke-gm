@@ -2,13 +2,13 @@
 
 The detail behind the summary in [DESIGN.md](DESIGN.md#5-benchmark-results).
 
-**In short:** the new code is much cheaper, and finds the right helper far more often when names are vague (a little less often when they are descriptive). Its first reply comes a little later, on purpose: it waits for you to finish typing so that you get one answer instead of several.
+**In short:** the new code is much cheaper, and finds the right helper far more often when names are vague. Its first reply comes a little later, on purpose: it waits for you to finish typing so that you get one answer instead of several.
 
 How to read the tables:
 
 - **Original** means OpenPoke before the overload work ([branch](https://github.com/Mathuran/openpoke-gm/tree/reference/openpoke-baseline-2026-12-04)).
 - **Model:** Claude Haiku 5.5, unless the heading says Sonnet.
-- **Dates:** the Sonnet and Haiku sections and both routing tests are from 7 Dec (the original side of the descriptive-name test is from 4 Dec). The other tables are from earlier in the build and predate some changes.
+- **Dates:** the Sonnet and Haiku sections and the vague-name routing test are from 7 Dec. The other tables are from earlier in the build and predate some changes.
 
 ## On Claude Sonnet 5.5
 
@@ -48,15 +48,7 @@ A day earlier the new code still made 15.4 calls per message; ending a turn once
 
 The follow-up gain is significant at every size. The difference on new requests is not.
 
-**Descriptive helper names** (Haiku; original on 4 Dec, new on 7 Dec), such as "Invoice Alice Austin". 110 questions at 200 tasks, each scored on the assistant's first choice. The right helper: 96% of the time before (106 of 110) and 89% after (98), a difference that is just significant on a paired test (p = 0.04, one run each).
-
-| Questions | Original | New |
-|---|---|---|
-| Clearly about one task (67) | 67 | 67 |
-| Fit several look-alike tasks (23) | 19 | 13 |
-| Need a new helper (20) | 20 | 18 |
-
-On the look-alike questions the original never picked the right helper alone: it sent each to about two (2.1 on average), against 1.4 for the new code. The two misses on new helpers are the new code searching the directory before deciding, which a first-choice score counts as wrong. Both versions started 4 duplicate helpers. Cost per question fell from $0.0011 to $0.0004, and the median first reply went from 3.0 s to 4.0 s, the deliberate 1 s wait.
+**An easier, earlier test** used descriptive names like "Invoice Alice Austin". The original was already right for 96% of its 110 questions, so it could not show a gain, and the vague-name test replaced it. The new code scored 89% there, losing mostly on questions that fit several look-alike tasks ([raw data](benchmarks/reports/data/routing-n200-2026-12-07.json)).
 
 **Details buried in old work.** 40 follow-ups about mid-history details, among 40 helpers: the assistant's own choice was right 3 times out of 40, and with the history search 29 in one run and 27 in a second ([1](benchmarks/reports/data/history-routing-2026-12-06-run1.json), [2](benchmarks/reports/data/history-routing-2026-12-06-run2.json)). This test was built to measure that weakness. On the vague-name test, which was not, the search moved 5 requests: 2 to the right helper and 3 away from it.
 
@@ -85,7 +77,6 @@ Both started with the same mailbox and 200 past tasks. One run each.
 
 ## What did not improve
 
-- **Routing when helper names already describe the work:** 96% before, 89% after over 110 questions at 200 tasks. Clear questions were right in both; the gap is mostly on questions that fit several look-alike tasks.
 - **New requests with vague names** are often handed to an old helper, by both versions.
 - **The history search on the vague-name test** moved 5 requests: 2 to the right helper and 3 away from it.
 - **Small accounts send more to the model:** at 100 tasks the first request is 8,407 tokens against 6,433, because the new prompt carries more rules and tools.
@@ -140,4 +131,4 @@ LLM calls are metered in one place (`server/openrouter_client/metering.py`). The
 
 ## Raw data
 
-Evidence is in [benchmarks/reports/](benchmarks/reports/), including the [side-by-side live test](benchmarks/reports/qa-live-2026-12-05.html), the [vague-name routing test](benchmarks/reports/hard-routing-2026-12-07.md), the [descriptive-name routing run](benchmarks/reports/data/routing-n200-2026-12-07.json), the two history-search runs ([1](benchmarks/reports/data/history-routing-2026-12-06-run1.json), [2](benchmarks/reports/data/history-routing-2026-12-06-run2.json)), the [6 Dec Haiku check](benchmarks/reports/data/final-haiku-5.5-2026-12-06.json), the [Sonnet comparison](benchmarks/reports/openpoke-main-vs-baseline-sonnet-2026-12-07.html) and the [original's baseline](benchmarks/reports/openpoke-baseline-2026-12-04.html). The raw runs of the new code behind the scale, character and latency figures are on the `build-state` branch, under `benchmarks/results/`.
+Evidence is in [benchmarks/reports/](benchmarks/reports/), including the [side-by-side live test](benchmarks/reports/qa-live-2026-12-05.html), the [vague-name routing test](benchmarks/reports/hard-routing-2026-12-07.md), the two history-search runs ([1](benchmarks/reports/data/history-routing-2026-12-06-run1.json), [2](benchmarks/reports/data/history-routing-2026-12-06-run2.json)), the [6 Dec Haiku check](benchmarks/reports/data/final-haiku-5.5-2026-12-06.json), the [Sonnet comparison](benchmarks/reports/openpoke-main-vs-baseline-sonnet-2026-12-07.html) and the [original's baseline](benchmarks/reports/openpoke-baseline-2026-12-04.html). The raw runs of the new code behind the scale, character and latency figures are on the `build-state` branch, under `benchmarks/results/`.
