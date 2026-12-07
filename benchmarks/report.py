@@ -725,6 +725,19 @@ def _pace_line(meta: dict[str, Any]) -> str:
     return f"- Simulated user: **instant** (each follow-up is sent the moment the previous turn goes quiet, so results are not comparable with human-paced runs). Mailbox: {mailbox}."
 
 
+def parts_lines(meta: dict[str, Any]) -> list[str]:
+    """For a combined result: which run each part came from and the models it ran on (the header names the first only)."""
+
+    parts = meta.get("parts") or []
+    if not parts:
+        return []
+    lines = ["- Assembled from separate runs; the models of each part:"]
+    for part in parts:
+        models = ", ".join(f"{k}=`{v}`" for k, v in part["models"].items())
+        lines.append(f"  - `{part['source']}` ({part['suites']}): {models}")
+    return lines
+
+
 def sections(results: dict[str, Any]) -> tuple:
     """(header markdown, [section markdown, ...], budget checks): shared by the markdown and HTML reports."""
 
@@ -739,6 +752,7 @@ def sections(results: dict[str, Any]) -> tuple:
     head = [
         f"# OpenPoke benchmark: `{meta['profile']}` profile\n",
         f"- Models: {', '.join(f'{k}=`{v}`' for k, v in meta['models'].items())}",
+        *parts_lines(meta),
         f"- Judge model: `{meta.get('judge_model')}`; repeats: {meta['repeat']}; jobs: {meta.get('jobs', 1)}; run: {meta['started']}{sha}",
         _pace_line(meta),
         f"- Spend (product calls): ${meta['spent_usd']:.4f}"

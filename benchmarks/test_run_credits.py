@@ -18,3 +18,28 @@ def test_paid_run_refuses_when_balance_unknown(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         run.main(["run", "--profile", "cheap", "--max-usd", "1"])
     assert "not starting a paid run" in str(exc.value)
+
+
+def test_calibrate_is_a_paid_command_and_needs_a_cap_too(monkeypatch):
+    import pytest
+
+    reads: list[int] = []
+
+    def balance() -> float:
+        reads.append(1)
+        return 50.0
+
+    monkeypatch.setattr(run, "fetch_credit_balance", balance)
+    with pytest.raises(SystemExit) as exc:
+        run.main(["calibrate"])  # defaults to the paid cheap profile
+    assert "--max-usd" in str(exc.value)
+    assert reads == []
+
+
+def test_calibrate_refuses_when_the_balance_is_below_the_cap(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(run, "fetch_credit_balance", lambda: 0.5)
+    with pytest.raises(SystemExit) as exc:
+        run.main(["calibrate", "--max-usd", "2"])
+    assert "below the cap" in str(exc.value)

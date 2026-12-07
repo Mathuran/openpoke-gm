@@ -250,6 +250,8 @@ def history_set() -> tuple[list[dict], list[dict]]:
     """(cards, queries) for the history-routing check; see ``make_history_set``."""
 
     data = json.loads(HISTORY_FIXTURE.read_text(encoding="utf-8"))
+    if data.get("model") == "dry-run":
+        raise ValueError(f"{HISTORY_FIXTURE.name} holds placeholder wording (made with --dry-run): restore it from git")
     return data["cards"], data["queries"]
 
 

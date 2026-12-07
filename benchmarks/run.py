@@ -692,7 +692,8 @@ def main(argv: list[str] | None = None) -> int:
             else f"OpenRouter balance: ${balance:.2f}"
         )
         return 0 if balance is not None else 1
-    if args.profile != "stub" and args.command == "run":  # paid run: needs a cap, and the cap must be affordable
+    paid = args.profile != "stub" and args.command in ("run", "calibrate")
+    if paid:  # a paid command needs a cap, and the cap must be affordable
         if not args.max_usd:
             sys.exit("paid profiles need --max-usd (hard spend cap)")
         balance = fetch_credit_balance()

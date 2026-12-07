@@ -215,12 +215,19 @@ async def build(dry_run: bool) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--out", default=str(HISTORY_FIXTURE))
+    parser.add_argument("--dry-run", action="store_true", help="placeholder wording, printed; writes only with --out")
+    parser.add_argument("--out", help=f"where to write (default for a paid run: {HISTORY_FIXTURE})")
     args = parser.parse_args(argv)
     data = asyncio.run(build(args.dry_run))
-    Path(args.out).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {args.out}: {len(data['cards'])} helpers, {len(data['queries'])} messages")
+    if args.dry_run and not args.out:  # never replace the tracked fixture with placeholders
+        print(json.dumps(data, indent=1))
+        print(
+            f"dry run, nothing written: {len(data['cards'])} helpers, {len(data['queries'])} messages", file=sys.stderr
+        )
+        return 0
+    out = args.out or str(HISTORY_FIXTURE)
+    Path(out).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {out}: {len(data['cards'])} helpers, {len(data['queries'])} messages")
     return 0
 
 

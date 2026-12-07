@@ -67,3 +67,18 @@ def test_routing_suite_runs_every_query_once_with_cards_and_no_network_jev(routi
     seeding = results["routing"]["seeding"]["50"]
     assert seeding["aliases_kept"] < seeding["aliases_proposed"]
     assert "Live routing with realistic cards" in report and "right agent in the working set" in report
+
+
+def test_a_combined_report_header_names_the_models_of_every_part():
+    from benchmarks.report import parts_lines
+
+    meta = {
+        "parts": [
+            {"source": "run-a", "suites": "scale", "models": {"interaction_agent": "haiku"}},
+            {"source": "run-b", "suites": "workload,injection", "models": {"interaction_agent": "sonnet"}},
+        ]
+    }
+    lines = parts_lines(meta)
+    assert "`run-a` (scale): interaction_agent=`haiku`" in lines[1]
+    assert "`run-b` (workload,injection): interaction_agent=`sonnet`" in lines[2]
+    assert parts_lines({}) == []  # a plain run has no parts
