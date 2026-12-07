@@ -90,7 +90,7 @@ ignore = [
 "server/services/execution/directory.py" = ["PERF401", "PLW2901"]
 "server/services/execution/ranker.py" = ["PLW2901"]
 "server/services/gmail/client.py" = ["C901", "N806", "PERF403", "PLR0912"]
-"server/services/gmail/test_importance_watcher.py" = ["ASYNC109"]
+"server/services/gmail/test_important_email_watcher.py" = ["ASYNC109"]
 "server/services/mock_gmail/compose.py" = ["PLR0913"]
 "server/services/mock_gmail/mailbox.py" = ["PERF401"]
 "server/services/mock_gmail/query.py" = ["ARG002", "C901", "PLR0911", "PLR0912"]
@@ -170,7 +170,7 @@ module = [
     "server.services.conversation.summarization.working_memory_log",
     "server.services.execution.directory",
     "server.services.gmail.client",
-    "server.services.gmail.importance_watcher",
+    "server.services.gmail.important_email_watcher",
     "server.services.gmail.processing",
     "server.services.mock_gmail.mime",
     "server.services.mock_gmail.routes",
@@ -199,7 +199,7 @@ module = [
     "server.services.execution.test_ranker",
     "server.services.gmail.test_client",
     "server.services.gmail.test_importance_classifier",
-    "server.services.gmail.test_importance_watcher",
+    "server.services.gmail.test_important_email_watcher",
     "server.services.mock_gmail.conftest",
     "server.services.mock_gmail.test_connections",
     "server.services.mock_gmail.test_contract",

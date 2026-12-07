@@ -8,7 +8,7 @@ import pytest
 
 from server.agents.execution_agent.tasks.search_email import tool as search_tool
 from server.agents.execution_agent.tools import gmail as gmail_tools
-from server.services.gmail import importance_watcher
+from server.services.gmail import important_email_watcher
 from server.services.gmail.client import get_active_gmail_user_id
 from server.services.gmail.seen_store import GmailSeenStore
 from server.services.mock_gmail import MockGmail
@@ -139,8 +139,8 @@ async def test_watcher_surfaces_only_new_important_mail(mock_gmail: MockGmail, c
         classified.append(email.subject)
         return f"Important: {email.subject}" if "URGENT" in email.subject else None
 
-    monkeypatch.setattr(importance_watcher, "classify_email_importance", fake_classifier)
-    watcher = importance_watcher.ImportantEmailWatcher(
+    monkeypatch.setattr(important_email_watcher, "classify_email_importance", fake_classifier)
+    watcher = important_email_watcher.ImportantEmailWatcher(
         poll_interval_seconds=60,
         lookback_minutes=10,
         seen_store=GmailSeenStore(tmp_path / "seen.json"),

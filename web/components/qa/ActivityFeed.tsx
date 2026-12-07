@@ -150,7 +150,7 @@ export function ActivityFeed({ resetKey, onOpenThread }: ActivityFeedProps) {
         <span>{rows.size} rows · newest turn first</span>
         <label
           className="flex cursor-pointer items-center gap-1.5"
-          title="The importance watcher's mailbox polls and classifier calls"
+          title="The important email watcher's mailbox polls and classifier calls"
         >
           <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} />
           watcher polls{hidden && !background ? ` (${hidden.rows} hidden)` : ''}

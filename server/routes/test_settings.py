@@ -10,7 +10,7 @@ import pytest
 from server.app import app
 from server.services import runtime_settings as rs
 from server.services.gmail import client
-from server.services.gmail import importance_watcher as iw
+from server.services.gmail import important_email_watcher as iw
 from server.services.mock_gmail import MockComposio, MockGmail, set_mock_gmail
 
 SETTINGS_URL = "/api/v1/settings"
@@ -124,7 +124,7 @@ async def test_put_mock_real_mock_restores_connections(http):
 
 
 async def test_put_new_rate_wakes_the_sleeping_watcher(http, monkeypatch):
-    """The route sets the watcher's wake event (the sleep itself is covered in test_importance_watcher)."""
+    """The route sets the watcher's wake event (the sleep itself is covered in test_important_email_watcher)."""
 
     watcher = iw.get_important_email_watcher()
     polls = []

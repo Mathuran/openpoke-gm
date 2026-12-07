@@ -15,7 +15,9 @@ router = APIRouter(prefix="/activity", tags=["activity"])
 def activity_feed(
     after: str | None = Query(None, description="Cursor from the previous response; omit for the latest rows"),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
-    background: bool = Query(False, description="Include the importance watcher's mailbox polls and classifier calls"),
+    background: bool = Query(
+        False, description="Include the important email watcher's mailbox polls and classifier calls"
+    ),
 ) -> dict[str, Any]:
     try:
         return build_feed(after=after, limit=limit, background=background)

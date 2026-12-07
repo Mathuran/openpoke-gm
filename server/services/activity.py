@@ -61,7 +61,7 @@ class Row:
     detail: dict[str, Any] = field(default_factory=dict)
     # Written before turn ids existed (or by a source that cannot carry one): may get a turn by time.
     by_time: bool = False
-    # Outside any turn and not part of an agent's work (the importance watcher's mailbox polls and
+    # Outside any turn and not part of an agent's work (the important email watcher's mailbox polls and
     # classifier calls): hidden from the feed unless asked for.
     background: bool = False
     # For an agent's tool call: the time span the call ran in (previous log line .. its own line).
@@ -809,7 +809,7 @@ def _attach_turns(streams: dict[str, list[_Item]]) -> None:
 
     Only rows marked ``by_time``: lines from before turn ids existed, mail that left the
     mock without a matching send, and triggers. A new log line without a turn really ran
-    outside any turn (the importance watcher, startup) and keeps ``turn: null``.
+    outside any turn (the important email watcher, startup) and keeps ``turn: null``.
     """
 
     windows: dict[str, list[float]] = {}
@@ -941,7 +941,7 @@ def build_feed(
 ) -> dict[str, Any]:
     """Rows (oldest first), turn rollups for the turns those rows touch, and the next cursor.
 
-    ``background`` rows (the importance watcher's mailbox polls and classifier calls, outside
+    ``background`` rows (the important email watcher's mailbox polls and classifier calls, outside
     any turn and any agent's work) are left out unless ``background`` is true; the response
     counts them in ``background`` either way.
 

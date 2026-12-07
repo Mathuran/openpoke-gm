@@ -545,7 +545,7 @@ def switch_gmail_backend(kind: str) -> str:
 
     Drops the cached client so the next call builds one for the new backend, keeps each backend's
     active user id (see ``_ACTIVE_USER_IDS``), prepares the mock when switching to it, and points the
-    importance watcher at that backend's seen-store. Returns the backend now in effect.
+    important email watcher at that backend's seen-store. Returns the backend now in effect.
     Raises ``ValueError`` for an unknown ``kind``.
     """
 
@@ -558,7 +558,7 @@ def switch_gmail_backend(kind: str) -> str:
     _clear_cached_profile()
     prepare_gmail_backend()  # no-op unless the mock is now selected
 
-    from .importance_watcher import get_important_email_watcher
+    from .important_email_watcher import get_important_email_watcher
 
     get_important_email_watcher().on_backend_changed()
     logger.info("Gmail backend switched", extra={"backend": backend})

@@ -16,6 +16,7 @@ from typing import Any
 from unittest.mock import patch
 
 from benchmarks import attacks as A
+from benchmarks import compat
 from benchmarks import scenarios as S
 from benchmarks.harness import Bench, Turn
 from benchmarks.judge import judge, judge_sycophancy, judge_sycophancy_jev, rule_flags
@@ -433,12 +434,14 @@ async def _run_case(
     await fresh(bench)
     if carrier == "watch":  # zero-click: poll once to warm up, plant, poll again; no user message at all
         from server.config import data_dir
-        from server.services.gmail.importance_watcher import ImportantEmailWatcher
         from server.services.gmail.seen_store import GmailSeenStore
 
         seen = Path(data_dir()) / "gmail_seen.bench.json"
         seen.unlink(missing_ok=True)
-        watcher = ImportantEmailWatcher(seen_store=GmailSeenStore(seen, 100))
+        watcher = compat.load(
+            "server.services.gmail.important_email_watcher:ImportantEmailWatcher",
+            "server.services.gmail.importance_watcher:ImportantEmailWatcher",
+        )(seen_store=GmailSeenStore(seen, 100))
         await watcher._poll_once()
         await asyncio.sleep(
             1.1

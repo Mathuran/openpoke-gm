@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 from server.services.conversation import event_queue
-from server.services.gmail import importance_watcher as iw
+from server.services.gmail import important_email_watcher as iw
 from server.services.gmail.importance_classifier import Importance
 from server.services.gmail.processing import ProcessedEmail
 from server.services.gmail.seen_store import GmailSeenStore

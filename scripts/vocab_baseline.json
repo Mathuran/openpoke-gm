@@ -11,22 +11,6 @@
     "server/services/test_activity.py": 3,
     "server/test_golden_llm_text.py": 1
   },
-  "V10": {
-    "benchmarks/harness.py": 1,
-    "benchmarks/suites.py": 1,
-    "pyproject.toml": 3,
-    "server/routes/activity.py": 1,
-    "server/routes/test_settings.py": 2,
-    "server/services/activity.py": 3,
-    "server/services/gmail/__init__.py": 1,
-    "server/services/gmail/client.py": 2,
-    "server/services/gmail/test_client.py": 1,
-    "server/services/gmail/test_importance_watcher.py": 1,
-    "server/services/mock_gmail/test_gmail_integration.py": 3,
-    "server/services/test_activity.py": 2,
-    "server/utils/turn_context.py": 1,
-    "web/components/qa/ActivityFeed.tsx": 1
-  },
   "V11": {
     "benchmarks/mailbox.py": 1
   },

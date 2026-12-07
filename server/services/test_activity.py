@@ -335,7 +335,7 @@ def test_watcher_trigger_and_wire_rows(env):
 
 
 def test_new_lines_outside_a_turn_keep_no_turn(env):
-    """The importance watcher and startup run outside turns: their rows are not pinned to one by time."""
+    """The important email watcher and startup run outside turns: their rows are not pinned to one by time."""
 
     from server.utils.turn_context import turn_scope
 
@@ -343,7 +343,7 @@ def test_new_lines_outside_a_turn_keep_no_turn(env):
         env.conv.record_user_message("in a turn")
         llm(env.meter, "server.agents.interaction_agent.runtime")
     env.conv.record_agent_message("Important email from Bob", source="watcher")  # same second, no turn
-    llm(env.meter, "server.services.gmail.importance_watcher")
+    llm(env.meter, "server.services.gmail.importance_classifier")
     rows = build_feed(env.sources, background=True)["rows"]
     assert {(r["actor"], r["turn"]) for r in rows} == {
         ("user", "t_busy"),
