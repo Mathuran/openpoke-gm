@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import SettingsModal, { useRuntimeSettings, useSettings } from '@/components/SettingsModal';
+import { Avatar } from '@/components/avatar/Avatar';
+import { useAgentEvents } from '@/components/avatar/useAgentEvents';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import { ChatInput } from '@/components/chat/ChatInput';
 import { ChatMessages } from '@/components/chat/ChatMessages';
@@ -41,6 +43,7 @@ const toBubbles = (payload: any): ChatBubble[] => {
 export default function Page() {
   const { settings, setSettings } = useSettings();
   const { runtime, refresh: refreshRuntime, save: saveRuntime } = useRuntimeSettings();
+  const avatar = useAgentEvents();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatBubble[]>([]);
@@ -266,6 +269,7 @@ export default function Page() {
           gmailBackend={runtime?.gmail_backend}
           panelOpen={panelOpen}
           onTogglePanel={togglePanel}
+          avatar={<Avatar state={avatar.state} caption={avatar.caption} />}
         />
 
         <div className="flex min-h-0 flex-1 gap-4">

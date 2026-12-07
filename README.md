@@ -90,11 +90,34 @@ Paid profiles need `--max-usd` (hard cap) and refuse to start if the balance is 
 
 LLM calls are metered in one place (`server/openrouter_client/metering.py`), a no-op unless the benchmark enables it. The benchmark always uses a temp data dir, so it never touches `server/data/`.
 
+## Avatar
+
+A small LEGO-style figure in the chat header acts out the **background work** OpenPoke is doing (searching your inbox, looking up contacts, drafting). Replying to you does not animate it, so a plain chat answer leaves it idle.
+
+How it works: the execution agents emit small events (`run_started`, `thinking`, `tool_started`, `tool_finished`, `run_finished`, `error`) to an in-memory bus (`server/services/avatar.py`), streamed as server-sent events from `GET /api/v1/avatar/events`. The frontend maps each event to one of seven poses (`web/lib/avatar/mapping.ts`, pure and unit-tested) and plays a pre-rendered sprite sheet from `web/public/avatar/`. Under `prefers-reduced-motion` it shows a still pose instead. The caption (an `aria-live="polite"` region) uses plain-words labels only, never tool names or mail content.
+
+**Run it in mock mode** (no LLM or Gmail needed; a scripted demo plays while a browser is connected, and every third run fails so you can see the error pose):
+
+```bash
+OPENPOKE_AVATAR_MOCK=1 ./scripts/dev.sh
+# then open http://localhost:3000, or: curl -N http://localhost:3000/api/avatar/events
+```
+
+**Add a tool label.** Add the tool name to `TOOL_LABELS` in `server/services/avatar.py` (plain words, no "agent", "tool" or "roster"; a test enforces this and that every execution tool has a label). A tool that is missing shows "Working on it…". To change which pose a tool gets, edit the category rules in `toolCategory` in `web/lib/avatar/mapping.ts` and its test.
+
+**Add an avatar state.**
+1. Add it to `AvatarState` in `web/lib/avatar/types.ts` and decide which events map to it in `mapping.ts` (add a test).
+2. Add its keyframes and props to `web/avatar-src/animations.json` (and `PROPSET` in `web/avatar-src/rig.js` if it needs a prop).
+3. Re-bake the sheets: `node web/avatar-src/bake.mjs` (needs Playwright with Chromium; set `NODE_PATH` if it is installed globally). This rewrites `web/public/avatar/*.webp` and `manifest.json`.
+4. Run `npm --prefix web test` and `npx tsc --noEmit` in `web/`.
+
+The sheets are committed, so running the app never needs the bake step.
+
 ## Project Layout
 - `scripts/` – `setup.sh` (one-shot install), `check.sh` (offline tests and stub benchmark) and `dev.sh` (run both servers)
 - `server/` – FastAPI application and agents
 - `benchmarks/` – benchmark harness, suites and stub LLM
-- `web/` – Next.js app
+- `web/` – Next.js app (`web/components/avatar/` and `web/lib/avatar/` hold the avatar; `web/avatar-src/` is its rig and bake script; `web/public/avatar/` the baked sheets)
 - `server/data/` – runtime data (ignored by git)
 
 ## License
