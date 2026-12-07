@@ -33,6 +33,7 @@ from ..utils.turn_context import current_turn
 _PURPOSES = (
     ("interaction_agent", "interaction"),
     ("search_email", "search"),
+    ("history_search", "helper_search"),
     ("execution_agent", "execution"),
     ("summariz", "summarizer"),
     ("importance", "classifier"),

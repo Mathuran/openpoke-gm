@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import SettingsModal, { useRuntimeSettings, useSettings } from '@/components/SettingsModal';
 import { ChatHeader } from '@/components/chat/ChatHeader';
 import { ChatInput } from '@/components/chat/ChatInput';
@@ -11,6 +11,7 @@ import type { ChatBubble } from '@/components/chat/types';
 import { QaPanel } from '@/components/qa/QaPanel';
 
 const POLL_INTERVAL_MS = 1500;
+const TYPING_PING_MS = 1000;
 
 const formatEscapeCharacters = (text: string): string => {
   return text
@@ -230,10 +231,13 @@ export default function Page() {
     void handleClearHistory();
   }, [handleClearHistory]);
 
+  const lastTypingPing = useRef(0);
+
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
     const value = input;
     setInput('');
+    lastTypingPing.current = 0;
     try {
       await sendMessage(value);
     } catch {
@@ -243,6 +247,11 @@ export default function Page() {
 
   const handleInputChange = useCallback((value: string) => {
     setInput(value);
+    const now = Date.now();
+    if (value.trim() && now - lastTypingPing.current >= TYPING_PING_MS) {
+      lastTypingPing.current = now;
+      void fetch('/api/chat/typing', { method: 'POST' }).catch(() => {});
+    }
   }, [setInput]);
 
   const clearError = useCallback(() => setError(null), [setError]);

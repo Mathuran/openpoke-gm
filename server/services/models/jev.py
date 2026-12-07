@@ -5,11 +5,11 @@ body:  {"model": "typesafe/jev-1.14", "state": str,
         "questions": {name: {"type": "noul"|"choice"|"score", "instructions": str, "criteria": {...}}}}
 reply: {"answers": {name: {...}}}
 
-The live reply shape was not verified in the directory session (no key reachable
-from the worktree), so the parsers below accept the documented fields and a few
-likely variants: a probability map under ``probabilities``, a boolean or
-probability under ``noul``, and a ``choice`` label. Any error, timeout or
-unparseable reply returns ``None`` and callers fall back.
+The parsers accept a probability map under ``probabilities``, a boolean or
+probability under ``noul``, and a ``choice`` label. Both question types have been
+run live (``ranker-offline-2026-12-04.md`` and ``sycophancy-haiku-2026-12-04.md``
+in ``benchmarks/reports/``). Any error, timeout or unparseable reply returns
+``None`` and callers fall back.
 """
 
 from __future__ import annotations

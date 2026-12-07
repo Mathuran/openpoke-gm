@@ -1,8 +1,9 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from ..models import ChatHistoryClearResponse, ChatHistoryResponse, ChatRequest
+from ..models import ChatHistoryClearResponse, ChatHistoryResponse, ChatMessage, ChatRequest
 from ..services import get_conversation_log, get_trigger_service, handle_chat_request
+from ..services.conversation.inbox import get_inbox
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -18,8 +19,20 @@ async def chat_send(
 @router.get("/history", response_model=ChatHistoryResponse)
 # Retrieve the conversation history from the log
 def chat_history() -> ChatHistoryResponse:
-    log = get_conversation_log()
-    return ChatHistoryResponse(messages=log.to_chat_messages())
+    messages = get_conversation_log().to_chat_messages()
+    # A message is logged when its turn starts. While the inbox holds it, show it anyway.
+    messages += [
+        ChatMessage(role="user", content=event.text)
+        for event in get_inbox().pending()
+        if event.kind == "user" and not event.recorded
+    ]
+    return ChatHistoryResponse(messages=messages)
+
+
+@router.post("/typing", status_code=204, summary="The user is writing; hold the next reply briefly")
+# Carries no text: only that keys are being pressed
+async def chat_typing() -> None:
+    get_inbox().note_typing()
 
 
 @router.delete("/history", response_model=ChatHistoryClearResponse)

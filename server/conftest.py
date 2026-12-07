@@ -7,6 +7,14 @@ import pytest
 from server.openrouter_client import metering
 
 
+@pytest.fixture(autouse=True)
+def _no_typing_wait(monkeypatch):
+    """Inboxes built in tests start turns at once; the typing wait has its own tests."""
+    monkeypatch.setenv("OPENPOKE_INBOX_USER_QUIET_SECONDS", "0")
+    # The history search calls a model; its tests turn it back on with a fake one.
+    monkeypatch.setenv("OPENPOKE_HISTORY_SEARCH", "0")
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _llm_trace_in_tmp(tmp_path_factory):
     trace_dir = tmp_path_factory.mktemp("llm-trace")

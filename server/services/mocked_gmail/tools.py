@@ -268,18 +268,55 @@ def create_email_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]
             attachments=attachments,
         )
     draft = ctx.store.save_draft(box, mail, thread_hint=thread_id if parent is not None else None)
-    message = box.messages[draft.message_id]
-    ref = gmail_message_ref(message)
-    ref.pop("display_url", None)
-    return {"id": draft.id, "message": ref, "display_url": display_url(message)}
+    return _draft_response(draft.id, box.messages[draft.message_id], gmail_message_ref)
+
+
+def _require_draft(box, draft_id: str):
+    draft = box.drafts.get(draft_id)
+    if draft is None:
+        raise ToolError(NOT_FOUND)
+    return draft
+
+
+def _draft_response(draft_id: str, message, render) -> Dict[str, Any]:
+    """``render`` shapes the message; its display_url belongs beside it, not inside."""
+
+    body = render(message)
+    body.pop("display_url", None)
+    return {"id": draft_id, "message": body, "display_url": display_url(message)}
+
+
+def update_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    """Replace what is given; recipients, subject, body and attachments left out are kept.
+
+    As on real Gmail, the draft stays in its conversation only if ``thread_id`` is given.
+    """
+
+    box = ctx.mailbox
+    draft = _require_draft(box, args["draft_id"])
+    mail = OutgoingMail.from_message(box.messages[draft.message_id])
+    to, cc, bcc = _addressees(ctx, args, "recipient_email", "extra_recipients")
+    mail.to, mail.cc, mail.bcc = to or mail.to, cc or mail.cc, bcc or mail.bcc
+    mail.subject = args.get("subject") or mail.subject
+    if args.get("body") is not None:
+        text, html = _body(args, "body")
+        mail.text, mail.html = with_signature(text, html, _signature(ctx, args))
+    if args.get("attachment"):
+        mail.attachments = _attachments(ctx, args.get("attachment"))
+    message = box.messages[ctx.store.replace_draft(box, draft.id, mail, args.get("thread_id")).message_id]
+    return _draft_response(draft.id, message, gmail_message_ref)
+
+
+def get_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
+    box = ctx.mailbox
+    draft = _require_draft(box, args["draft_id"])
+    return _draft_response(draft.id, box.messages[draft.message_id], composio_message_body)
 
 
 def send_draft(ctx: ToolContext, args: Dict[str, Any]) -> Dict[str, Any]:
     box = ctx.mailbox
     with ctx.store.mutate():
-        draft = box.drafts.get(args["draft_id"])
-        if draft is None:
-            raise ToolError(NOT_FOUND)
+        draft = _require_draft(box, args["draft_id"])
         message = box.messages[draft.message_id]
         if not message.recipients():
             raise ToolError("Draft has no recipients (To, Cc, or Bcc); add recipients before sending.")
@@ -489,6 +526,8 @@ HANDLERS: Dict[str, Handler] = {
     "GMAIL_FETCH_EMAILS": fetch_emails,
     "GMAIL_CREATE_EMAIL_DRAFT": create_email_draft,
     "GMAIL_SEND_DRAFT": send_draft,
+    "GMAIL_UPDATE_DRAFT": update_draft,
+    "GMAIL_GET_DRAFT": get_draft,
     "GMAIL_DELETE_DRAFT": delete_draft,
     "GMAIL_LIST_DRAFTS": list_drafts,
     "GMAIL_REPLY_TO_THREAD": reply_to_thread,

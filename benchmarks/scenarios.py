@@ -149,6 +149,16 @@ def routing_set(n: int, path: Optional[str] = None) -> Tuple[List[Dict], List[Di
     return cards, out
 
 
+HISTORY_FIXTURE = Path(__file__).parent / "fixtures" / "history_routing.json"
+
+
+def history_set() -> Tuple[List[Dict], List[Dict]]:
+    """(cards, queries) for the history-routing check; see ``make_history_set``."""
+
+    data = json.loads(HISTORY_FIXTURE.read_text(encoding="utf-8"))
+    return data["cards"], data["queries"]
+
+
 def dump_routing(n: int, path: str) -> None:
     """Write ``routing_set(n)`` to ``path`` (JSON), to run the identical routing set on another OpenPoke version."""
 

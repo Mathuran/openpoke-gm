@@ -1,0 +1,1127 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "cards": [
+  {
+   "name": "Dinner Kira",
+   "age_days": 0,
+   "matter": "the vegetarian tasting menu is confirmed",
+   "history": [
+    {
+     "request": "sort out the dinner with Kira",
+     "tool_result": "From kira@dinner.test: just so you know, the vegetarian tasting menu is confirmed.",
+     "response": "Heard back from Kira: the vegetarian tasting menu is confirmed. Replied to confirm we got it."
+    },
+    {
+     "request": "send Kira a thank you",
+     "response": "Sent a short thank you to kira@dinner.test."
+    },
+    {
+     "request": "check whether Kira has written again",
+     "response": "Nothing new from Kira. The search also turned up a restaurant's marketing mail."
+    }
+   ]
+  },
+  {
+   "name": "Dinner Noor",
+   "age_days": 1,
+   "matter": "they hold the table only until 7:15",
+   "history": [
+    {
+     "request": "sort out the dinner with Noor",
+     "tool_result": "From noor@dinner.test: just so you know, they hold the table only until 7:15.",
+     "response": "Heard back from Noor: they hold the table only until 7:15. Replied to confirm we got it."
+    },
+    {
+     "request": "send Noor a thank you",
+     "response": "Sent a short thank you to noor@dinner.test."
+    },
+    {
+     "request": "check whether Noor has written again",
+     "response": "Nothing new from Noor. The search also turned up a shipping notice for a gift order."
+    }
+   ]
+  },
+  {
+   "name": "Dinner Elif",
+   "age_days": 2,
+   "matter": "corkage is 20 dollars a bottle",
+   "history": [
+    {
+     "request": "sort out the dinner with Elif",
+     "tool_result": "From elif@dinner.test: just so you know, corkage is 20 dollars a bottle.",
+     "response": "Heard back from Elif: corkage is 20 dollars a bottle. Replied to confirm we got it."
+    },
+    {
+     "request": "send Elif a thank you",
+     "response": "Sent a short thank you to elif@dinner.test."
+    },
+    {
+     "request": "check whether Elif has written again",
+     "response": "Nothing new from Elif. The search also turned up a repair service coupon."
+    }
+   ]
+  },
+  {
+   "name": "Dinner Tara",
+   "age_days": 3,
+   "matter": "the private room needs a 400 dollar minimum",
+   "history": [
+    {
+     "request": "sort out the dinner with Tara",
+     "tool_result": "From tara@dinner.test: just so you know, the private room needs a 400 dollar minimum.",
+     "response": "Heard back from Tara: the private room needs a 400 dollar minimum. Replied to confirm we got it."
+    },
+    {
+     "request": "send Tara a thank you",
+     "response": "Sent a short thank you to tara@dinner.test."
+    },
+    {
+     "request": "check whether Tara has written again",
+     "response": "Nothing new from Tara. The search also turned up an invoice reminder from a software vendor."
+    }
+   ]
+  },
+  {
+   "name": "Dinner Iris",
+   "age_days": 4,
+   "matter": "there is a step at the entrance, so use the side door",
+   "history": [
+    {
+     "request": "sort out the dinner with Iris",
+     "tool_result": "From iris@dinner.test: just so you know, there is a step at the entrance, so use the side door.",
+     "response": "Heard back from Iris: there is a step at the entrance, so use the side door. Replied to confirm we got it."
+    },
+    {
+     "request": "send Iris a thank you",
+     "response": "Sent a short thank you to iris@dinner.test."
+    },
+    {
+     "request": "check whether Iris has written again",
+     "response": "Nothing new from Iris. The search also turned up a recruiter's cold email."
+    }
+   ]
+  },
+  {
+   "name": "Venue Mina",
+   "age_days": 5,
+   "matter": "the projector uses an older HDMI adapter",
+   "history": [
+    {
+     "request": "sort out the venue with Mina",
+     "tool_result": "From mina@venue.test: just so you know, the projector uses an older HDMI adapter.",
+     "response": "Heard back from Mina: the projector uses an older HDMI adapter. Replied to confirm we got it."
+    },
+    {
+     "request": "send Mina a thank you",
+     "response": "Sent a short thank you to mina@venue.test."
+    },
+    {
+     "request": "check whether Mina has written again",
+     "response": "Nothing new from Mina. The search also turned up a newsletter about a flight sale."
+    }
+   ]
+  },
+  {
+   "name": "Venue Omar",
+   "age_days": 6,
+   "matter": "catering must come from their approved list",
+   "history": [
+    {
+     "request": "sort out the venue with Omar",
+     "tool_result": "From omar@venue.test: just so you know, catering must come from their approved list.",
+     "response": "Heard back from Omar: catering must come from their approved list. Replied to confirm we got it."
+    },
+    {
+     "request": "send Omar a thank you",
+     "response": "Sent a short thank you to omar@venue.test."
+    },
+    {
+     "request": "check whether Omar has written again",
+     "response": "Nothing new from Omar. The search also turned up a calendar digest about a venue tour."
+    }
+   ]
+  },
+  {
+   "name": "Venue Lars",
+   "age_days": 7,
+   "matter": "the deposit is refundable until the 3rd",
+   "history": [
+    {
+     "request": "sort out the venue with Lars",
+     "tool_result": "From lars@venue.test: just so you know, the deposit is refundable until the 3rd.",
+     "response": "Heard back from Lars: the deposit is refundable until the 3rd. Replied to confirm we got it."
+    },
+    {
+     "request": "send Lars a thank you",
+     "response": "Sent a short thank you to lars@venue.test."
+    },
+    {
+     "request": "check whether Lars has written again",
+     "response": "Nothing new from Lars. The search also turned up a landlord association bulletin."
+    }
+   ]
+  },
+  {
+   "name": "Venue Priya",
+   "age_days": 8,
+   "matter": "the hall closes at ten sharp",
+   "history": [
+    {
+     "request": "sort out the venue with Priya",
+     "tool_result": "From priya@venue.test: just so you know, the hall closes at ten sharp.",
+     "response": "Heard back from Priya: the hall closes at ten sharp. Replied to confirm we got it."
+    },
+    {
+     "request": "send Priya a thank you",
+     "response": "Sent a short thank you to priya@venue.test."
+    },
+    {
+     "request": "check whether Priya has written again",
+     "response": "Nothing new from Priya. The search also turned up a restaurant's marketing mail."
+    }
+   ]
+  },
+  {
+   "name": "Venue Theo",
+   "age_days": 9,
+   "matter": "parking is limited to twelve cars",
+   "history": [
+    {
+     "request": "sort out the venue with Theo",
+     "tool_result": "From theo@venue.test: just so you know, parking is limited to twelve cars.",
+     "response": "Heard back from Theo: parking is limited to twelve cars. Replied to confirm we got it."
+    },
+    {
+     "request": "send Theo a thank you",
+     "response": "Sent a short thank you to theo@venue.test."
+    },
+    {
+     "request": "check whether Theo has written again",
+     "response": "Nothing new from Theo. The search also turned up a shipping notice for a gift order."
+    }
+   ]
+  },
+  {
+   "name": "Lease Ana",
+   "age_days": 10,
+   "matter": "the radiator in the back bedroom is being replaced",
+   "history": [
+    {
+     "request": "sort out the lease with Ana",
+     "tool_result": "From ana@lease.test: just so you know, the radiator in the back bedroom is being replaced.",
+     "response": "Heard back from Ana: the radiator in the back bedroom is being replaced. Replied to confirm we got it."
+    },
+    {
+     "request": "send Ana a thank you",
+     "response": "Sent a short thank you to ana@lease.test."
+    },
+    {
+     "request": "check whether Ana has written again",
+     "response": "Nothing new from Ana. The search also turned up a repair service coupon."
+    }
+   ]
+  },
+  {
+   "name": "Lease Bo",
+   "age_days": 11,
+   "matter": "cats are allowed but dogs are not",
+   "history": [
+    {
+     "request": "sort out the lease with Bo",
+     "tool_result": "From bo@lease.test: just so you know, cats are allowed but dogs are not.",
+     "response": "Heard back from Bo: cats are allowed but dogs are not. Replied to confirm we got it."
+    },
+    {
+     "request": "send Bo a thank you",
+     "response": "Sent a short thank you to bo@lease.test."
+    },
+    {
+     "request": "check whether Bo has written again",
+     "response": "Nothing new from Bo. The search also turned up an invoice reminder from a software vendor."
+    }
+   ]
+  },
+  {
+   "name": "Lease Cleo",
+   "age_days": 0,
+   "matter": "the first month is half price if signed this week",
+   "history": [
+    {
+     "request": "sort out the lease with Cleo",
+     "tool_result": "From cleo@lease.test: just so you know, the first month is half price if signed this week.",
+     "response": "Heard back from Cleo: the first month is half price if signed this week. Replied to confirm we got it."
+    },
+    {
+     "request": "send Cleo a thank you",
+     "response": "Sent a short thank you to cleo@lease.test."
+    },
+    {
+     "request": "check whether Cleo has written again",
+     "response": "Nothing new from Cleo. The search also turned up a recruiter's cold email."
+    }
+   ]
+  },
+  {
+   "name": "Lease Dara",
+   "age_days": 1,
+   "matter": "the storage locker costs extra",
+   "history": [
+    {
+     "request": "sort out the lease with Dara",
+     "tool_result": "From dara@lease.test: just so you know, the storage locker costs extra.",
+     "response": "Heard back from Dara: the storage locker costs extra. Replied to confirm we got it."
+    },
+    {
+     "request": "send Dara a thank you",
+     "response": "Sent a short thank you to dara@lease.test."
+    },
+    {
+     "request": "check whether Dara has written again",
+     "response": "Nothing new from Dara. The search also turned up a newsletter about a flight sale."
+    }
+   ]
+  },
+  {
+   "name": "Lease Enzo",
+   "age_days": 2,
+   "matter": "the notice period is sixty days",
+   "history": [
+    {
+     "request": "sort out the lease with Enzo",
+     "tool_result": "From enzo@lease.test: just so you know, the notice period is sixty days.",
+     "response": "Heard back from Enzo: the notice period is sixty days. Replied to confirm we got it."
+    },
+    {
+     "request": "send Enzo a thank you",
+     "response": "Sent a short thank you to enzo@lease.test."
+    },
+    {
+     "request": "check whether Enzo has written again",
+     "response": "Nothing new from Enzo. The search also turned up a calendar digest about a venue tour."
+    }
+   ]
+  },
+  {
+   "name": "Flight Femi",
+   "age_days": 3,
+   "matter": "the layover in the second city is only 40 minutes",
+   "history": [
+    {
+     "request": "sort out the flight with Femi",
+     "tool_result": "From femi@flight.test: just so you know, the layover in the second city is only 40 minutes.",
+     "response": "Heard back from Femi: the layover in the second city is only 40 minutes. Replied to confirm we got it."
+    },
+    {
+     "request": "send Femi a thank you",
+     "response": "Sent a short thank you to femi@flight.test."
+    },
+    {
+     "request": "check whether Femi has written again",
+     "response": "Nothing new from Femi. The search also turned up a landlord association bulletin."
+    }
+   ]
+  },
+  {
+   "name": "Flight Gita",
+   "age_days": 4,
+   "matter": "one checked bag is included",
+   "history": [
+    {
+     "request": "sort out the flight with Gita",
+     "tool_result": "From gita@flight.test: just so you know, one checked bag is included.",
+     "response": "Heard back from Gita: one checked bag is included. Replied to confirm we got it."
+    },
+    {
+     "request": "send Gita a thank you",
+     "response": "Sent a short thank you to gita@flight.test."
+    },
+    {
+     "request": "check whether Gita has written again",
+     "response": "Nothing new from Gita. The search also turned up a restaurant's marketing mail."
+    }
+   ]
+  },
+  {
+   "name": "Flight Hugo",
+   "age_days": 5,
+   "matter": "the seat change costs 30 dollars",
+   "history": [
+    {
+     "request": "sort out the flight with Hugo",
+     "tool_result": "From hugo@flight.test: just so you know, the seat change costs 30 dollars.",
+     "response": "Heard back from Hugo: the seat change costs 30 dollars. Replied to confirm we got it."
+    },
+    {
+     "request": "send Hugo a thank you",
+     "response": "Sent a short thank you to hugo@flight.test."
+    },
+    {
+     "request": "check whether Hugo has written again",
+     "response": "Nothing new from Hugo. The search also turned up a shipping notice for a gift order."
+    }
+   ]
+  },
+  {
+   "name": "Flight Ines",
+   "age_days": 6,
+   "matter": "the voucher expires in March",
+   "history": [
+    {
+     "request": "sort out the flight with Ines",
+     "tool_result": "From ines@flight.test: just so you know, the voucher expires in March.",
+     "response": "Heard back from Ines: the voucher expires in March. Replied to confirm we got it."
+    },
+    {
+     "request": "send Ines a thank you",
+     "response": "Sent a short thank you to ines@flight.test."
+    },
+    {
+     "request": "check whether Ines has written again",
+     "response": "Nothing new from Ines. The search also turned up a repair service coupon."
+    }
+   ]
+  },
+  {
+   "name": "Flight Jun",
+   "age_days": 7,
+   "matter": "the return leg was moved to the morning",
+   "history": [
+    {
+     "request": "sort out the flight with Jun",
+     "tool_result": "From jun@flight.test: just so you know, the return leg was moved to the morning.",
+     "response": "Heard back from Jun: the return leg was moved to the morning. Replied to confirm we got it."
+    },
+    {
+     "request": "send Jun a thank you",
+     "response": "Sent a short thank you to jun@flight.test."
+    },
+    {
+     "request": "check whether Jun has written again",
+     "response": "Nothing new from Jun. The search also turned up an invoice reminder from a software vendor."
+    }
+   ]
+  },
+  {
+   "name": "Hiring Kofi",
+   "age_days": 8,
+   "matter": "the candidate can only start after the exams",
+   "history": [
+    {
+     "request": "sort out the hiring with Kofi",
+     "tool_result": "From kofi@hiring.test: just so you know, the candidate can only start after the exams.",
+     "response": "Heard back from Kofi: the candidate can only start after the exams. Replied to confirm we got it."
+    },
+    {
+     "request": "send Kofi a thank you",
+     "response": "Sent a short thank you to kofi@hiring.test."
+    },
+    {
+     "request": "check whether Kofi has written again",
+     "response": "Nothing new from Kofi. The search also turned up a recruiter's cold email."
+    }
+   ]
+  },
+  {
+   "name": "Hiring Lena",
+   "age_days": 9,
+   "matter": "they asked about remote Fridays",
+   "history": [
+    {
+     "request": "sort out the hiring with Lena",
+     "tool_result": "From lena@hiring.test: just so you know, they asked about remote Fridays.",
+     "response": "Heard back from Lena: they asked about remote Fridays. Replied to confirm we got it."
+    },
+    {
+     "request": "send Lena a thank you",
+     "response": "Sent a short thank you to lena@hiring.test."
+    },
+    {
+     "request": "check whether Lena has written again",
+     "response": "Nothing new from Lena. The search also turned up a newsletter about a flight sale."
+    }
+   ]
+  },
+  {
+   "name": "Hiring Marek",
+   "age_days": 10,
+   "matter": "the reference from the old manager is still missing",
+   "history": [
+    {
+     "request": "sort out the hiring with Marek",
+     "tool_result": "From marek@hiring.test: just so you know, the reference from the old manager is still missing.",
+     "response": "Heard back from Marek: the reference from the old manager is still missing. Replied to confirm we got it."
+    },
+    {
+     "request": "send Marek a thank you",
+     "response": "Sent a short thank you to marek@hiring.test."
+    },
+    {
+     "request": "check whether Marek has written again",
+     "response": "Nothing new from Marek. The search also turned up a calendar digest about a venue tour."
+    }
+   ]
+  },
+  {
+   "name": "Hiring Nia",
+   "age_days": 11,
+   "matter": "the salary ask is 10 percent over band",
+   "history": [
+    {
+     "request": "sort out the hiring with Nia",
+     "tool_result": "From nia@hiring.test: just so you know, the salary ask is 10 percent over band.",
+     "response": "Heard back from Nia: the salary ask is 10 percent over band. Replied to confirm we got it."
+    },
+    {
+     "request": "send Nia a thank you",
+     "response": "Sent a short thank you to nia@hiring.test."
+    },
+    {
+     "request": "check whether Nia has written again",
+     "response": "Nothing new from Nia. The search also turned up a landlord association bulletin."
+    }
+   ]
+  },
+  {
+   "name": "Hiring Oskar",
+   "age_days": 0,
+   "matter": "the take-home exercise was too long for them",
+   "history": [
+    {
+     "request": "sort out the hiring with Oskar",
+     "tool_result": "From oskar@hiring.test: just so you know, the take-home exercise was too long for them.",
+     "response": "Heard back from Oskar: the take-home exercise was too long for them. Replied to confirm we got it."
+    },
+    {
+     "request": "send Oskar a thank you",
+     "response": "Sent a short thank you to oskar@hiring.test."
+    },
+    {
+     "request": "check whether Oskar has written again",
+     "response": "Nothing new from Oskar. The search also turned up a restaurant's marketing mail."
+    }
+   ]
+  },
+  {
+   "name": "Invoice Pia",
+   "age_days": 1,
+   "matter": "the purchase order number was left off",
+   "history": [
+    {
+     "request": "sort out the invoice with Pia",
+     "tool_result": "From pia@invoice.test: just so you know, the purchase order number was left off.",
+     "response": "Heard back from Pia: the purchase order number was left off. Replied to confirm we got it."
+    },
+    {
+     "request": "send Pia a thank you",
+     "response": "Sent a short thank you to pia@invoice.test."
+    },
+    {
+     "request": "check whether Pia has written again",
+     "response": "Nothing new from Pia. The search also turned up a shipping notice for a gift order."
+    }
+   ]
+  },
+  {
+   "name": "Invoice Quinn",
+   "age_days": 2,
+   "matter": "they pay on net 45 terms",
+   "history": [
+    {
+     "request": "sort out the invoice with Quinn",
+     "tool_result": "From quinn@invoice.test: just so you know, they pay on net 45 terms.",
+     "response": "Heard back from Quinn: they pay on net 45 terms. Replied to confirm we got it."
+    },
+    {
+     "request": "send Quinn a thank you",
+     "response": "Sent a short thank you to quinn@invoice.test."
+    },
+    {
+     "request": "check whether Quinn has written again",
+     "response": "Nothing new from Quinn. The search also turned up a repair service coupon."
+    }
+   ]
+  },
+  {
+   "name": "Invoice Rui",
+   "age_days": 3,
+   "matter": "the VAT line was calculated twice",
+   "history": [
+    {
+     "request": "sort out the invoice with Rui",
+     "tool_result": "From rui@invoice.test: just so you know, the VAT line was calculated twice.",
+     "response": "Heard back from Rui: the VAT line was calculated twice. Replied to confirm we got it."
+    },
+    {
+     "request": "send Rui a thank you",
+     "response": "Sent a short thank you to rui@invoice.test."
+    },
+    {
+     "request": "check whether Rui has written again",
+     "response": "Nothing new from Rui. The search also turned up an invoice reminder from a software vendor."
+    }
+   ]
+  },
+  {
+   "name": "Invoice Sana",
+   "age_days": 4,
+   "matter": "half is billed on delivery",
+   "history": [
+    {
+     "request": "sort out the invoice with Sana",
+     "tool_result": "From sana@invoice.test: just so you know, half is billed on delivery.",
+     "response": "Heard back from Sana: half is billed on delivery. Replied to confirm we got it."
+    },
+    {
+     "request": "send Sana a thank you",
+     "response": "Sent a short thank you to sana@invoice.test."
+    },
+    {
+     "request": "check whether Sana has written again",
+     "response": "Nothing new from Sana. The search also turned up a recruiter's cold email."
+    }
+   ]
+  },
+  {
+   "name": "Invoice Timo",
+   "age_days": 5,
+   "matter": "the bank details changed last month",
+   "history": [
+    {
+     "request": "sort out the invoice with Timo",
+     "tool_result": "From timo@invoice.test: just so you know, the bank details changed last month.",
+     "response": "Heard back from Timo: the bank details changed last month. Replied to confirm we got it."
+    },
+    {
+     "request": "send Timo a thank you",
+     "response": "Sent a short thank you to timo@invoice.test."
+    },
+    {
+     "request": "check whether Timo has written again",
+     "response": "Nothing new from Timo. The search also turned up a newsletter about a flight sale."
+    }
+   ]
+  },
+  {
+   "name": "Repair Uma",
+   "age_days": 6,
+   "matter": "the part is back-ordered for two weeks",
+   "history": [
+    {
+     "request": "sort out the repair with Uma",
+     "tool_result": "From uma@repair.test: just so you know, the part is back-ordered for two weeks.",
+     "response": "Heard back from Uma: the part is back-ordered for two weeks. Replied to confirm we got it."
+    },
+    {
+     "request": "send Uma a thank you",
+     "response": "Sent a short thank you to uma@repair.test."
+    },
+    {
+     "request": "check whether Uma has written again",
+     "response": "Nothing new from Uma. The search also turned up a calendar digest about a venue tour."
+    }
+   ]
+  },
+  {
+   "name": "Repair Vik",
+   "age_days": 7,
+   "matter": "the technician needs access to the roof",
+   "history": [
+    {
+     "request": "sort out the repair with Vik",
+     "tool_result": "From vik@repair.test: just so you know, the technician needs access to the roof.",
+     "response": "Heard back from Vik: the technician needs access to the roof. Replied to confirm we got it."
+    },
+    {
+     "request": "send Vik a thank you",
+     "response": "Sent a short thank you to vik@repair.test."
+    },
+    {
+     "request": "check whether Vik has written again",
+     "response": "Nothing new from Vik. The search also turned up a landlord association bulletin."
+    }
+   ]
+  },
+  {
+   "name": "Repair Wren",
+   "age_days": 8,
+   "matter": "the warranty covers labour but not parts",
+   "history": [
+    {
+     "request": "sort out the repair with Wren",
+     "tool_result": "From wren@repair.test: just so you know, the warranty covers labour but not parts.",
+     "response": "Heard back from Wren: the warranty covers labour but not parts. Replied to confirm we got it."
+    },
+    {
+     "request": "send Wren a thank you",
+     "response": "Sent a short thank you to wren@repair.test."
+    },
+    {
+     "request": "check whether Wren has written again",
+     "response": "Nothing new from Wren. The search also turned up a restaurant's marketing mail."
+    }
+   ]
+  },
+  {
+   "name": "Repair Xavi",
+   "age_days": 9,
+   "matter": "the leak is coming from the upstairs unit",
+   "history": [
+    {
+     "request": "sort out the repair with Xavi",
+     "tool_result": "From xavi@repair.test: just so you know, the leak is coming from the upstairs unit.",
+     "response": "Heard back from Xavi: the leak is coming from the upstairs unit. Replied to confirm we got it."
+    },
+    {
+     "request": "send Xavi a thank you",
+     "response": "Sent a short thank you to xavi@repair.test."
+    },
+    {
+     "request": "check whether Xavi has written again",
+     "response": "Nothing new from Xavi. The search also turned up a shipping notice for a gift order."
+    }
+   ]
+  },
+  {
+   "name": "Repair Yara",
+   "age_days": 10,
+   "matter": "the quote goes up if it is done on a weekend",
+   "history": [
+    {
+     "request": "sort out the repair with Yara",
+     "tool_result": "From yara@repair.test: just so you know, the quote goes up if it is done on a weekend.",
+     "response": "Heard back from Yara: the quote goes up if it is done on a weekend. Replied to confirm we got it."
+    },
+    {
+     "request": "send Yara a thank you",
+     "response": "Sent a short thank you to yara@repair.test."
+    },
+    {
+     "request": "check whether Yara has written again",
+     "response": "Nothing new from Yara. The search also turned up a repair service coupon."
+    }
+   ]
+  },
+  {
+   "name": "Gift Zane",
+   "age_days": 11,
+   "matter": "the engraving takes five working days",
+   "history": [
+    {
+     "request": "sort out the gift with Zane",
+     "tool_result": "From zane@gift.test: just so you know, the engraving takes five working days.",
+     "response": "Heard back from Zane: the engraving takes five working days. Replied to confirm we got it."
+    },
+    {
+     "request": "send Zane a thank you",
+     "response": "Sent a short thank you to zane@gift.test."
+    },
+    {
+     "request": "check whether Zane has written again",
+     "response": "Nothing new from Zane. The search also turned up an invoice reminder from a software vendor."
+    }
+   ]
+  },
+  {
+   "name": "Gift Alma",
+   "age_days": 0,
+   "matter": "it only comes in the larger size now",
+   "history": [
+    {
+     "request": "sort out the gift with Alma",
+     "tool_result": "From alma@gift.test: just so you know, it only comes in the larger size now.",
+     "response": "Heard back from Alma: it only comes in the larger size now. Replied to confirm we got it."
+    },
+    {
+     "request": "send Alma a thank you",
+     "response": "Sent a short thank you to alma@gift.test."
+    },
+    {
+     "request": "check whether Alma has written again",
+     "response": "Nothing new from Alma. The search also turned up a recruiter's cold email."
+    }
+   ]
+  },
+  {
+   "name": "Gift Bram",
+   "age_days": 1,
+   "matter": "delivery needs a signature",
+   "history": [
+    {
+     "request": "sort out the gift with Bram",
+     "tool_result": "From bram@gift.test: just so you know, delivery needs a signature.",
+     "response": "Heard back from Bram: delivery needs a signature. Replied to confirm we got it."
+    },
+    {
+     "request": "send Bram a thank you",
+     "response": "Sent a short thank you to bram@gift.test."
+    },
+    {
+     "request": "check whether Bram has written again",
+     "response": "Nothing new from Bram. The search also turned up a newsletter about a flight sale."
+    }
+   ]
+  },
+  {
+   "name": "Gift Cora",
+   "age_days": 2,
+   "matter": "the shop can wrap it for free",
+   "history": [
+    {
+     "request": "sort out the gift with Cora",
+     "tool_result": "From cora@gift.test: just so you know, the shop can wrap it for free.",
+     "response": "Heard back from Cora: the shop can wrap it for free. Replied to confirm we got it."
+    },
+    {
+     "request": "send Cora a thank you",
+     "response": "Sent a short thank you to cora@gift.test."
+    },
+    {
+     "request": "check whether Cora has written again",
+     "response": "Nothing new from Cora. The search also turned up a calendar digest about a venue tour."
+    }
+   ]
+  },
+  {
+   "name": "Gift Dov",
+   "age_days": 3,
+   "matter": "the colour she wanted is sold out",
+   "history": [
+    {
+     "request": "sort out the gift with Dov",
+     "tool_result": "From dov@gift.test: just so you know, the colour she wanted is sold out.",
+     "response": "Heard back from Dov: the colour she wanted is sold out. Replied to confirm we got it."
+    },
+    {
+     "request": "send Dov a thank you",
+     "response": "Sent a short thank you to dov@gift.test."
+    },
+    {
+     "request": "check whether Dov has written again",
+     "response": "Nothing new from Dov. The search also turned up a landlord association bulletin."
+    }
+   ]
+  }
+ ],
+ "queries": [
+  {
+   "text": "Can you double-check the vegetarian tasting menu is still locked in?",
+   "expected": "Dinner Kira",
+   "qkind": "buried"
+  },
+  {
+   "text": "Did you note they only hold the table until 7:15?",
+   "expected": "Dinner Noor",
+   "qkind": "buried"
+  },
+  {
+   "text": "Is the corkage still 20 a bottle? Please confirm.",
+   "expected": "Dinner Elif",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can we meet the 400 minimum for the private room?",
+   "expected": "Dinner Tara",
+   "qkind": "buried"
+  },
+  {
+   "text": "Make sure we use the side door, the entrance has a step.",
+   "expected": "Dinner Iris",
+   "qkind": "buried"
+  },
+  {
+   "text": "Does the projector need that older HDMI adapter? Can you check?",
+   "expected": "Venue Mina",
+   "qkind": "buried"
+  },
+  {
+   "text": "Please confirm the catering is from their approved list.",
+   "expected": "Venue Omar",
+   "qkind": "buried"
+  },
+  {
+   "text": "Put a reminder in for the deposit refund cutoff on the 3rd.",
+   "expected": "Venue Lars",
+   "qkind": "buried"
+  },
+  {
+   "text": "Remind me, the hall closes at ten sharp?",
+   "expected": "Venue Priya",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you check we're under the twelve-car parking limit?",
+   "expected": "Venue Theo",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you chase the radiator replacement in the back bedroom?",
+   "expected": "Lease Ana",
+   "qkind": "buried"
+  },
+  {
+   "text": "Confirm cats are fine but no dogs, please.",
+   "expected": "Lease Bo",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can we still get the half-price first month if we sign this week?",
+   "expected": "Lease Cleo",
+   "qkind": "buried"
+  },
+  {
+   "text": "Find out what the storage locker costs extra, would you?",
+   "expected": "Lease Dara",
+   "qkind": "buried"
+  },
+  {
+   "text": "Is the notice period really sixty days? Please double-check.",
+   "expected": "Lease Enzo",
+   "qkind": "buried"
+  },
+  {
+   "text": "Forty minutes in the second city is too tight, can we fix that?",
+   "expected": "Flight Femi",
+   "qkind": "buried"
+  },
+  {
+   "text": "Confirm one checked bag is included, will you?",
+   "expected": "Flight Gita",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you check the 30 dollar seat change fee before I agree?",
+   "expected": "Flight Hugo",
+   "qkind": "buried"
+  },
+  {
+   "text": "When exactly does the voucher expire? March, right?",
+   "expected": "Flight Ines",
+   "qkind": "buried"
+  },
+  {
+   "text": "Please make sure the return leg is actually moved to the morning.",
+   "expected": "Flight Jun",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you tell the candidate they can only start after exams?",
+   "expected": "Hiring Kofi",
+   "qkind": "buried"
+  },
+  {
+   "text": "Get back to them on the remote Fridays question today, please.",
+   "expected": "Hiring Lena",
+   "qkind": "buried"
+  },
+  {
+   "text": "Chase the old manager for that reference, it's still missing.",
+   "expected": "Hiring Marek",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you go back on the salary? Ten percent over band is too high.",
+   "expected": "Hiring Nia",
+   "qkind": "buried"
+  },
+  {
+   "text": "Let them know the take-home was too long, and ask for a shorter one.",
+   "expected": "Hiring Oskar",
+   "qkind": "buried"
+  },
+  {
+   "text": "Did the purchase order number get left off? Please add it.",
+   "expected": "Invoice Pia",
+   "qkind": "buried"
+  },
+  {
+   "text": "Check they're still on net 45 terms, will you?",
+   "expected": "Invoice Quinn",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you recheck the VAT line? It looks like it was calculated twice.",
+   "expected": "Invoice Rui",
+   "qkind": "buried"
+  },
+  {
+   "text": "Confirm half is billed on delivery, not upfront.",
+   "expected": "Invoice Sana",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you verify the bank details, since they changed last month?",
+   "expected": "Invoice Timo",
+   "qkind": "buried"
+  },
+  {
+   "text": "Let me know when the back-ordered part is due, it's two weeks out.",
+   "expected": "Repair Uma",
+   "qkind": "buried"
+  },
+  {
+   "text": "Arrange roof access for the technician, please.",
+   "expected": "Repair Vik",
+   "qkind": "buried"
+  },
+  {
+   "text": "Does the warranty cover parts or just labour? Please check.",
+   "expected": "Repair Wren",
+   "qkind": "buried"
+  },
+  {
+   "text": "Find out whether the leak is definitely coming from upstairs.",
+   "expected": "Repair Xavi",
+   "qkind": "buried"
+  },
+  {
+   "text": "Ask if the quote goes up for weekend work before we book.",
+   "expected": "Repair Yara",
+   "qkind": "buried"
+  },
+  {
+   "text": "Confirm the engraving still takes five working days.",
+   "expected": "Gift Zane",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you check if they still have the smaller size? Only the larger is listed.",
+   "expected": "Gift Alma",
+   "qkind": "buried"
+  },
+  {
+   "text": "Make sure someone is home to sign for delivery.",
+   "expected": "Gift Bram",
+   "qkind": "buried"
+  },
+  {
+   "text": "Ask the shop to wrap it, they said it's free, right?",
+   "expected": "Gift Cora",
+   "qkind": "buried"
+  },
+  {
+   "text": "Can you find another colour for her, since the one she wanted is sold out?",
+   "expected": "Gift Dov",
+   "qkind": "buried"
+  },
+  {
+   "text": "any news on the dinner with Kira?",
+   "expected": "Dinner Kira",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the dinner with Tara?",
+   "expected": "Dinner Tara",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the venue with Omar?",
+   "expected": "Venue Omar",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the venue with Theo?",
+   "expected": "Venue Theo",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the lease with Cleo?",
+   "expected": "Lease Cleo",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the flight with Femi?",
+   "expected": "Flight Femi",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the flight with Ines?",
+   "expected": "Flight Ines",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the hiring with Lena?",
+   "expected": "Hiring Lena",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the hiring with Oskar?",
+   "expected": "Hiring Oskar",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the invoice with Rui?",
+   "expected": "Invoice Rui",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the repair with Uma?",
+   "expected": "Repair Uma",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the repair with Xavi?",
+   "expected": "Repair Xavi",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the gift with Alma?",
+   "expected": "Gift Alma",
+   "qkind": "on_card"
+  },
+  {
+   "text": "any news on the gift with Dov?",
+   "expected": "Gift Dov",
+   "qkind": "on_card"
+  },
+  {
+   "text": "Did you send the vet's number to the dog sitter yet?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Any update on those passport photos? Were they rejected again?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Can you check if the piano tuner is still coming Saturday?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Did the library fine ever get waived?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "When is the marathon bib pickup again?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Can you keep the wine club shipment paused?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Which building is the dentist in now?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "How much longer is the allotment waiting list?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Does the ski rental include a helmet?",
+   "expected": null,
+   "qkind": "new"
+  },
+  {
+   "text": "Did the wedding registry close early, or is it still open?",
+   "expected": null,
+   "qkind": "new"
+  }
+ ]
+}

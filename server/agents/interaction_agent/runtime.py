@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from html import escape
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
 
 from . import agent as _agent
 from .agent import build_system_prompt, prepare_message_with_history
@@ -19,37 +19,19 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...services.conversation.inbox import InboundEvent
 
 _SOURCE_LABELS = {"agent": "agent", "trigger": "trigger", "watcher": "watcher", "heartbeat": "heartbeat"}
+# Shown when part of a failed turn will not be retried.
+FAILURE_NOTICE = "something went wrong on my end and i couldn't finish that. check what got done before you ask again."
 
 
-def _accepts(fn: Any, param: str) -> bool:
-    try:
-        return param in inspect.signature(fn).parameters
-    except (TypeError, ValueError):  # pragma: no cover
-        return False
-
-
-def jev_hooks_available() -> bool:
-    """True once agent.py exposes the hooks the async Jev working set needs."""
-
-    return (
-        hasattr(_agent, "working_set_inputs")
-        and _accepts(_agent.render_working_set, "ranked")
-        and _accepts(prepare_message_with_history, "active_agents")
-    )
-
-
-async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> Optional[str]:
+async def render_jev_working_set(latest_text: str, use_jev: bool = True) -> str:
     """Rank the working set with BM25 + Jev before the turn; return the rendered block.
 
     Ranking is async (Jev is a network call) while agent.py's render is sync, so
     the runtime ranks here and passes the order in. Jev returning None (error,
     timeout, ``OPENPOKE_JEV=off``) falls back to stage 1's order inside
-    ``rank_agents``. Returns None when agent.py lacks the hooks; the caller then
-    uses agent.py's own synchronous render.
+    ``rank_agents``.
     """
 
-    if not jev_hooks_available():
-        return None
     from ...services.execution.ranker import rank_agents
 
     active, query, now, pinned = _agent.working_set_inputs(latest_text)
@@ -116,6 +98,7 @@ class _LoopSummary:
     tool_names: List[str] = field(default_factory=list)
     execution_agents: Set[str] = field(default_factory=set)
     shown: Set[str] = field(default_factory=set)  # normalized texts already shown to the user this turn
+    chose_silence: bool = False  # the last tool was ``wait``, with nothing new since
 
 
 class InteractionAgentRuntime:
@@ -142,7 +125,9 @@ class InteractionAgentRuntime:
     async def handle_events(self, events: List["InboundEvent"]) -> InteractionResult:
         """Handle every event the inbox grouped into this turn, with mid-turn steering."""
 
-        steered: List["InboundEvent"] = []
+        # Each steered message, with how many tools had run when it arrived.
+        steered: List[Tuple["InboundEvent", int]] = []
+        summary = _LoopSummary()
         try:
             transcript_before = self._load_conversation_transcript()
             for event in events:
@@ -157,31 +142,20 @@ class InteractionAgentRuntime:
             except Exception as exc:  # never block a turn on ranking
                 logger.warning("jev working set failed", extra={"error": str(exc)})
                 working_set = None
-            if working_set is not None:
-                messages = prepare_message_with_history(
-                    "", transcript_before, message_type="user", active_agents=working_set
-                )
-            else:
-                messages = prepare_message_with_history("", transcript_before, message_type="user")
-            # agent.py wraps the latest text in one tag; replace that empty tag
-            # with the grouped blocks so every event keeps its own source tag.
-            content = messages[-1]["content"]
-            empty_tag = "<new_user_message>\n\n</new_user_message>"
-            if content.endswith(empty_tag):
-                content = content[: -len(empty_tag)] + grouped
-            else:  # pragma: no cover - defensive if agent.py rendering changes
-                content = f"{content}\n\n{grouped}"
-            messages[-1]["content"] = content
+            # working_set None: agent.py ranks without Jev.
+            messages = prepare_message_with_history(
+                "", transcript_before, active_agents=working_set, current_turn=grouped
+            )
 
             from ...services.conversation.inbox import drain_user_events
 
             def steer() -> List["InboundEvent"]:
                 taken = drain_user_events()
-                steered.extend(taken)
+                steered.extend((event, len(summary.tool_names)) for event in taken)
                 return taken
 
             logger.info("Processing inbox turn", extra={"events": len(events)})
-            summary = await self._run_interaction_loop(system_prompt, messages, steer=steer)
+            await self._run_interaction_loop(system_prompt, messages, steer=steer, summary=summary)
 
             final_response = self._finalize_response(summary)
             if final_response and not summary.user_messages:
@@ -194,16 +168,42 @@ class InteractionAgentRuntime:
             )
         except Exception as exc:
             logger.error("Interaction agent (inbox turn) failed", extra={"error": str(exc)})
-            if steered:
-                # User messages this turn took mid-loop were never answered:
-                # hand them back so the next turn sees them (at most once).
-                from ...services.conversation.inbox import requeue
-
-                try:
-                    await requeue(steered)
-                except Exception:  # pragma: no cover - defensive
-                    logger.error("requeue of steered messages failed")
+            await self._recover_failed_turn(events, steered, summary)
             return InteractionResult(success=False, response="", error=str(exc))
+
+    async def _recover_failed_turn(
+        self,
+        events: List["InboundEvent"],
+        steered: List[Tuple["InboundEvent", int]],
+        summary: _LoopSummary,
+    ) -> None:
+        """Retry what no tool has acted on; tell the user if anything is given up.
+
+        Replaying something a tool acted on could repeat a draft, a send or a
+        reply. So the starting events are retried only if no tool ran, and a
+        steered message only if no tool ran after it arrived.
+        """
+
+        ran = len(summary.tool_names)
+        retry = [] if ran else list(events)
+        retry += [event for event, ran_before in steered if ran_before == ran]
+        gave_up = ran > 0
+        if retry:
+            from ...services.conversation.inbox import requeue
+
+            try:
+                dropped = await requeue(retry)  # those already retried once
+                gave_up = gave_up or bool(dropped)
+            except Exception:  # pragma: no cover - defensive
+                logger.error("requeue after a failed turn failed")
+                gave_up = True
+        # A heartbeat is our own idle check: the user is not waiting on it.
+        if not gave_up or (not steered and all(e.kind == "heartbeat" for e in events)):
+            return
+        try:
+            self.conversation_log.record_reply(FAILURE_NOTICE)
+        except Exception:  # pragma: no cover - the log itself may be what failed
+            logger.error("could not tell the user about a failed turn")
 
     def _record_inbound(self, event: "InboundEvent") -> None:
         if getattr(event, "recorded", False):
@@ -293,14 +293,16 @@ class InteractionAgentRuntime:
         system_prompt: str,
         messages: List[Dict[str, Any]],
         steer: Optional[Callable[[], List["InboundEvent"]]] = None,
+        summary: Optional[_LoopSummary] = None,
     ) -> _LoopSummary:
         """Iteratively query the LLM until it issues a final response.
 
         ``steer`` is called between iterations; any user messages it returns are
         appended before the next LLM call so the user can redirect a running turn.
+        Pass ``summary`` to still see what ran if the loop raises.
         """
 
-        summary = _LoopSummary()
+        summary = summary or _LoopSummary()
 
         for iteration in range(self.MAX_TOOL_ITERATIONS):
             # Never steer into the last iteration: if the model still wants a
@@ -315,6 +317,7 @@ class InteractionAgentRuntime:
                     messages.append(
                         {"role": "user", "content": render_event_blocks(steering)}
                     )
+                    summary.chose_silence = False  # a new message may deserve a reply
                     logger.info("Steering running turn", extra={"messages": len(steering)})
             response = await self._make_llm_call(system_prompt, messages)
             assistant_message = self._extract_assistant_message(response)
@@ -339,6 +342,7 @@ class InteractionAgentRuntime:
 
             for tool_call in parsed_tool_calls:
                 summary.tool_names.append(tool_call.name)
+                summary.chose_silence = tool_call.name == "wait"
 
                 if tool_call.name == "send_message_to_agent":
                     agent_name = tool_call.arguments.get("agent_name")
@@ -605,6 +609,8 @@ class InteractionAgentRuntime:
 
         if summary.user_messages:
             return summary.user_messages[-1]
+        if summary.chose_silence:
+            return ""  # text after ``wait`` is the model narrating why it is quiet
 
         return unwrap_leaked_tool_call(summary.last_assistant_text)
 

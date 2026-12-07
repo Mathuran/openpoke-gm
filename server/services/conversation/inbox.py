@@ -5,34 +5,42 @@ alerts, heartbeat) becomes an ``InboundEvent``. One consumer task turns queued
 events into talker turns, so at most one turn runs at a time.
 
 Grouping rules:
-- User messages are never delayed: if one is pending, a turn starts at once
-  with everything pending.
-- Otherwise the consumer waits an adaptive settle window so a burst of
+- A turn does not start while the user is still writing: it waits until
+  ``user_quiet_seconds`` (default 1 s) have passed since their last message and
+  no typing signal is live (``note_typing``, which lasts ``TYPING_SECONDS``),
+  but never longer than ``max_hold_seconds`` (default 10 s). Quick follow-ups
+  then reach the talker together. ``user_quiet_seconds=0`` turns this off.
+  A message that arrives while a turn runs is not held (see steering below).
+- Without a user message pending, the consumer waits an adaptive settle window so a burst of
   results becomes one turn: it closes after ``quiet_seconds`` with no new event
   (default 0.3 s), and never stays open longer than ``settle_seconds``
   (default 1.5 s). A lone result waits about 0.3 s; a burst still groups. A user
   message arriving during the window ends it early.
 - Non-urgent events (low-urgency watcher alerts) never start a turn on their
   own; they ride along with the next turn that does start.
-- Agent results wait for sibling work: if the only things queued are
-  execution-agent results and another execution agent is still running, the
+- Agent results wait for follow-up work: if the only things queued are
+  execution-agent results and one of those agents is working again, the
   turn waits for it (at most ``agent_wait_seconds``, default 10 s) so both
   results reach the talker together. Without this, a result that queued up
   during a user turn starts one talker turn, and a request that turn made to
   the same agent finishes a second later and starts another, so the user is
-  told the same thing twice. A user message or any other event ends the wait.
+  told the same thing twice. Other agents' work is not waited for, so unrelated
+  answers go out as they are ready. A user message or any other event ends the
+  wait.
 
 Mid-turn steering: while a turn runs, ``drain_user_events()`` hands the running
 turn any user messages that arrived since it started. Only the running turn may
 drain; the consumer never sees events that were already taken.
 
-Exactly-once handling: taking a batch, setting the turn flag, and clearing it
-again all happen under one lock, and ``drain_user_events`` only runs while the
-flag is set. So every event lands in exactly one place: a turn's starting
-batch, a running turn's steering drain, or the queue for the next turn. A
-message that arrives as a turn ends stays queued and starts the next turn.
-If a turn fails after steering took user messages, the runtime hands them back
-with ``requeue`` (once) so they are not silently dropped.
+Taking events: taking a batch, setting the turn flag, and clearing it again all
+happen under one lock, and ``drain_user_events`` only runs while the flag is set.
+So every event is taken exactly once: by a turn's starting batch, by a running
+turn's steering drain, or it stays queued for the next turn.
+
+Failed turns: this is not exactly-once processing. The runtime uses ``requeue``
+to retry, once, only what no tool has acted on: the starting events if the turn
+ran no tool, and each steered message that no tool ran after. When it gives
+something up, including after a second failure, it tells the user.
 """
 
 from __future__ import annotations
@@ -63,6 +71,7 @@ class InboundEvent:
     # event is not logged twice; ``attempts`` caps requeues at one.
     recorded: bool = False
     attempts: int = 0
+    agents: tuple = ()  # for results: the execution agents that produced them
 
 
 TurnRunner = Callable[[List[InboundEvent]], Awaitable[None]]
@@ -94,13 +103,22 @@ def _default_agent_wait() -> float:
     return _env_float("OPENPOKE_INBOX_AGENT_WAIT_SECONDS", 10.0)
 
 
-def _default_executions_running() -> int:
-    """Execution agents the talker started that have not finished yet."""
+def _default_user_quiet() -> float:
+    return _env_float("OPENPOKE_INBOX_USER_QUIET_SECONDS", 1.0)
+
+
+# How long one typing signal counts for; the web app sends one a second while keys are pressed.
+TYPING_SECONDS = 2.0
+
+
+def _default_executions_running(agents: set) -> int:
+    """Runs the talker started, for these agents, that have not finished yet."""
 
     try:
         from ...agents.interaction_agent.tools import _EXECUTION_BATCH_MANAGER
 
-        return len(_EXECUTION_BATCH_MANAGER.get_pending_executions())
+        pending = _EXECUTION_BATCH_MANAGER.get_pending_executions()
+        return sum(1 for p in pending if not agents or p["agent_name"] in agents)
     except Exception:  # pragma: no cover - defensive: never block a turn on this
         return 0
 
@@ -117,8 +135,14 @@ class Inbox:
         settle_seconds: Optional[float] = None,
         quiet_seconds: Optional[float] = None,
         agent_wait_seconds: Optional[float] = None,
-        executions_running: Optional[Callable[[], int]] = None,
+        executions_running: Optional[Callable[[set], int]] = None,
+        user_quiet_seconds: Optional[float] = None,
+        max_hold_seconds: float = 10.0,
     ) -> None:
+        self.user_quiet_seconds = _default_user_quiet() if user_quiet_seconds is None else user_quiet_seconds
+        self.max_hold_seconds = max_hold_seconds
+        self._typing_until = 0.0  # event-loop time
+        self._user_quiet_until = 0.0  # event-loop time
         self._runner: TurnRunner = runner or _default_runner
         self.agent_wait_seconds = _default_agent_wait() if agent_wait_seconds is None else agent_wait_seconds
         self._executions_running = executions_running or _default_executions_running
@@ -138,6 +162,8 @@ class Inbox:
     async def submit(self, event: InboundEvent) -> None:
         if event.kind == "user":
             self.last_user_at = event.received_at
+            self._user_quiet_until = asyncio.get_running_loop().time() + self.user_quiet_seconds
+            self._typing_until = 0.0  # the message they were typing has arrived
         async with self._lock:
             self._pending.append(event)
         self._wakeup.set()
@@ -148,6 +174,11 @@ class Inbox:
             self._consumer = asyncio.get_running_loop().create_task(
                 self._consume(), name="conversation-inbox"
             )
+
+    def note_typing(self) -> None:
+        """The user is writing: hold the next turn for ``TYPING_SECONDS`` more."""
+
+        self._typing_until = asyncio.get_running_loop().time() + TYPING_SECONDS
 
     # ---- steering ------------------------------------------------------
     def drain_user_events(self) -> List[InboundEvent]:
@@ -200,19 +231,22 @@ class Inbox:
         urgent = [e for e in self._pending if e.urgent]
         return bool(urgent) and all(e.kind == "agent" for e in urgent)
 
+    def _queued_agents(self) -> set:
+        return {name for e in self._pending for name in e.agents}
+
     async def _wait_for_running_agents(self) -> None:
-        """Hold a results-only turn while sibling execution agents finish (capped)."""
+        """Hold a results-only turn while the agents whose results are queued still have work running (capped)."""
 
         if self.agent_wait_seconds <= 0 or not self._only_agent_results():
             return
         # send_message_to_agent starts each execution as a task; give tasks the
         # last turn just created one loop step to register as running.
         await asyncio.sleep(0)
-        if self._executions_running() <= 0:
+        if self._executions_running(self._queued_agents()) <= 0:
             return
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.agent_wait_seconds
-        while self._only_agent_results() and self._executions_running() > 0:
+        while self._only_agent_results() and self._executions_running(self._queued_agents()) > 0:
             remaining = deadline - loop.time()
             if remaining <= 0:
                 logger.info("inbox: agent results waited the full cap; starting the turn")
@@ -220,6 +254,23 @@ class Inbox:
             # A finishing agent submits its result in the same event-loop step
             # that clears it from the running set, so polling cannot miss it.
             await self._wait_for_change(min(_AGENT_WAIT_POLL_SECONDS, remaining))
+
+    async def _wait_for_user_to_finish(self) -> None:
+        """Hold the next turn while the user is still writing (capped)."""
+
+        if self.user_quiet_seconds <= 0:
+            return
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.max_hold_seconds
+        while True:
+            now = loop.time()
+            until = self._typing_until
+            if self._has_user():
+                until = max(until, self._user_quiet_until)
+            remaining = min(until, deadline) - now
+            if remaining <= 0:
+                return
+            await self._wait_for_change(remaining)
 
     async def _wait_for_change(self, timeout: Optional[float]) -> bool:
         """Wait for a submit; True if one arrived, False on timeout."""
@@ -254,6 +305,7 @@ class Inbox:
                         break  # quiet for a full gap: the burst is over
 
             await self._wait_for_running_agents()
+            await self._wait_for_user_to_finish()
 
             async with self._lock:
                 batch = self._pending

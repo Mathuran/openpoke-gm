@@ -1,0 +1,111 @@
+{
+  "slug": "GMAIL_GET_DRAFT",
+  "version": "20261206_00",
+  "input_schema": {
+    "type": "object",
+    "required": [
+      "draft_id"
+    ],
+    "properties": {
+      "draft_id": {
+        "type": "string"
+      },
+      "format": {
+        "type": "string",
+        "default": "full"
+      },
+      "user_id": {
+        "type": "string",
+        "default": "me"
+      }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "$defs": {
+      "DraftMessage": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "raw": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "messageText": {
+            "type": "string"
+          },
+          "messageTimestamp": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "preview": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "labelIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attachmentList": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "GetDraftResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "message"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/$defs/DraftMessage"
+          },
+          "display_url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "required": [
+      "data",
+      "successful"
+    ],
+    "properties": {
+      "data": {
+        "$ref": "#/$defs/GetDraftResponse"
+      },
+      "error": {
+        "type": "string"
+      },
+      "successful": {
+        "type": "boolean"
+      }
+    }
+  }
+}

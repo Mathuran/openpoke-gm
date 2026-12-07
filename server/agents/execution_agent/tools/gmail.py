@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from html import escape
 from typing import Any, Callable, Dict, List, Optional
 
 from server.services.execution import get_execution_agent_logs
 from server.services.gmail import execute_gmail_tool, get_active_gmail_user_id
+from server.services.gmail.processing import find_part_text
 
 _GMAIL_AGENT_NAME = "gmail-execution-agent"
 
@@ -89,7 +91,7 @@ _SCHEMAS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "gmail_forward_email",
-            "description": "Forward an existing Gmail message with optional additional context.",
+            "description": "FORWARDS an existing Gmail message, sending it immediately. Only when told the user has confirmed sending.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -115,7 +117,7 @@ _SCHEMAS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "gmail_reply_to_thread",
-            "description": "Send a reply within an existing Gmail thread via Composio.",
+            "description": "SENDS a reply in an existing Gmail thread immediately. Only when told the user has confirmed sending. To prepare a reply for review, use gmail_create_draft with the thread_id.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -162,6 +164,27 @@ _SCHEMAS: List[Dict[str, Any]] = [
                     },
                 },
                 "required": ["thread_id", "recipient_email", "message_body"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "gmail_update_draft",
+            "description": "Edit an existing Gmail draft in place. Give only what changes; everything left out is kept.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "draft_id": {"type": "string", "description": "Identifier of the draft to edit."},
+                    "recipient_email": {"type": "string", "description": "New primary recipient."},
+                    "subject": {"type": "string", "description": "New subject."},
+                    "body": {"type": "string", "description": "New full body text."},
+                    "cc": {"type": "array", "items": {"type": "string"}, "description": "New CC list."},
+                    "bcc": {"type": "array", "items": {"type": "string"}, "description": "New BCC list."},
+                    "is_html": {"type": "boolean", "description": "Set true if the body is HTML."},
+                },
+                "required": ["draft_id"],
                 "additionalProperties": False,
             },
         },
@@ -368,6 +391,63 @@ def gmail_create_draft(
     return _execute("GMAIL_CREATE_EMAIL_DRAFT", composio_user_id, arguments)
 
 
+def _quoted_original(message: Dict[str, Any]) -> str:
+    """The quoted earlier mail under a reply draft, as HTML; empty if there is none."""
+
+    html = find_part_text(message.get("payload"), "text/html") or message.get("messageText") or ""
+    marker = html.find('class="gmail_quote')
+    if marker < 0:
+        return ""
+    return html[html.rfind("<div", 0, marker):].replace("</body>", "").replace("</html>", "").strip()
+
+
+# Edit an existing Gmail draft in place via Composio
+def gmail_update_draft(
+    draft_id: str,
+    recipient_email: Optional[str] = None,
+    subject: Optional[str] = None,
+    body: Optional[str] = None,
+    cc: Optional[List[str]] = None,
+    bcc: Optional[List[str]] = None,
+    is_html: Optional[bool] = None,
+) -> Dict[str, Any]:
+    arguments: Dict[str, Any] = {
+        "draft_id": draft_id,
+        "recipient_email": recipient_email,
+        "subject": subject,
+        "body": body,
+        "cc": cc,
+        "bcc": bcc,
+        "is_html": is_html,
+    }
+    composio_user_id = get_active_gmail_user_id()
+    if not composio_user_id:
+        return {"error": "Gmail not connected. Please connect Gmail in settings first."}
+
+    # Gmail moves an edited reply out of its conversation, and drops the quoted
+    # original with the old body, unless the edit carries both over.
+    current = _execute("GMAIL_GET_DRAFT", composio_user_id, {"draft_id": draft_id})
+    message = (current.get("data") or {}).get("message")
+    if current.get("successful") is False or not message:
+        return {"successful": False, "error": f"Could not read the draft, so nothing was changed. {current.get('error') or ''}".strip()}
+    thread_id = message.get("threadId")
+    if thread_id and thread_id != (message.get("messageId") or message.get("id")):  # a reply
+        arguments["thread_id"] = thread_id
+        quote = _quoted_original(message)
+        if body is not None and quote and "gmail_quote" not in body:
+            text = body if is_html else escape(body, quote=False).replace("\n", "<br>")
+            arguments["body"], arguments["is_html"] = f"{text}<br><br>{quote}", True
+    result = _execute("GMAIL_UPDATE_DRAFT", composio_user_id, arguments)
+    if result.get("successful") is not False:
+        # The service answers with ids only; without this the model lists every draft to see what it saved.
+        result["saved"] = {
+            "to": recipient_email or message.get("to"),
+            "subject": subject or message.get("subject"),
+            **({"body": body} if body is not None else {}),
+        }
+    return result
+
+
 # Send a previously created Gmail draft using Composio
 def gmail_execute_draft(
     draft_id: str,
@@ -517,6 +597,7 @@ def build_registry(agent_name: str) -> Dict[str, Callable[..., Any]]:  # noqa: A
     return {
         "gmail_create_draft": gmail_create_draft,
         "gmail_execute_draft": gmail_execute_draft,
+        "gmail_update_draft": gmail_update_draft,
         "gmail_delete_draft": gmail_delete_draft,
         "gmail_forward_email": gmail_forward_email,
         "gmail_reply_to_thread": gmail_reply_to_thread,
@@ -532,6 +613,7 @@ __all__ = [
     "get_schemas",
     "gmail_create_draft",
     "gmail_execute_draft",
+    "gmail_update_draft",
     "gmail_delete_draft",
     "gmail_forward_email",
     "gmail_reply_to_thread",

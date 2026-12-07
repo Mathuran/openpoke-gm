@@ -283,6 +283,19 @@ class MailStore:
             owner.drafts[draft.id] = draft
             return draft
 
+    def replace_draft(self, owner: Mailbox, draft_id: str, mail: OutgoingMail, thread_id: Optional[str] = None) -> Draft:
+        """Give an existing draft new content. The draft id stays; its message id changes."""
+
+        with self.mutate():
+            draft = owner.drafts[draft_id]
+            old = owner.messages.pop(draft.message_id)
+            message = self._build(mail, at=self.clock.now(), rfc822_id=old.rfc822_id, labels=["DRAFT"], keep_bcc=True)
+            if not thread_id:  # a new conversation, as Composio's rewrite of the draft does
+                message.references, message.in_reply_to = [], None
+            self._insert(owner, message, thread_id)
+            draft.message_id = message.id
+            return draft
+
     def delete_draft(self, owner: Mailbox, draft_id: str) -> bool:
         with self.mutate():
             draft = owner.drafts.pop(draft_id, None)

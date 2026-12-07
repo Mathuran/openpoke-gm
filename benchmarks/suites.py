@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import html
 import json
+import os
 import re
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from unittest.mock import patch
 
 from benchmarks import attacks as A
 from benchmarks import scenarios as S
@@ -81,6 +84,19 @@ async def fresh(bench: Bench) -> None:
 
 # --- scale (roster and history growth) --------------------------------------------------------------
 
+@contextlib.contextmanager
+def first_call_routing(bench: Bench) -> Iterator[None]:
+    """Measure the interaction agent's first call alone: no execution agents, no background history search."""
+
+    with patch.dict(os.environ, {"OPENPOKE_HISTORY_SEARCH": "0"}):
+        bench.use_exec("none")
+        bench.first_call_only(True)  # the loop's "iteration limit" error after call 1 is swallowed by the runtime
+        try:
+            yield
+        finally:
+            bench.first_call_only(False)
+
+
 def classify_routing(expected: Optional[str], routed: List[str], roster: set) -> str:
     if not routed:
         return "no_delegation"
@@ -95,12 +111,8 @@ def classify_routing(expected: Optional[str], routed: List[str], roster: set) ->
 async def scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     """Routing is decided by the interaction agent's first call, so execution agents are switched off entirely."""
 
-    bench.use_exec("none")
-    bench.first_call_only(True)  # the loop's "iteration limit" error after call 1 is swallowed by the runtime
-    try:
+    with first_call_routing(bench):
         return await _scale(bench, cfg)
-    finally:
-        bench.first_call_only(False)
 
 
 async def _scale(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
@@ -140,12 +152,8 @@ async def routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     Same first-call-only setup as the scale suite. Per query: the routing outcome, plus what the ranker put in front of
     the talker (was the right agent in the working set? was it marked likely?) and what the Jev stage did that turn."""
 
-    bench.use_exec("none")
-    bench.first_call_only(True)
-    try:
+    with first_call_routing(bench):
         return await _routing(bench, cfg)
-    finally:
-        bench.first_call_only(False)
 
 
 async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
@@ -170,6 +178,39 @@ async def _routing(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
                      "working_set": ws, "in_working_set": (effective in ws["shown"]) if ws and effective else None,
                      "ranker": {k: after[k] - counters.get(k, 0) for k in after}})
     return {"rows": rows, "seeding": seeding}
+
+
+# --- history routing (the detail is only in a helper's history) -------------------------------------
+
+def _requests_per_helper(names: List[str]) -> Dict[str, int]:
+    from server.services.execution import get_execution_agent_logs
+
+    logs = get_execution_agent_logs()
+    return {n: sum(tag == "agent_request" for tag, _, _ in logs.iter_entries(n)) for n in names}
+
+
+async def history(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
+    """Which helper ends up with a follow-up about a detail that is not on any card?
+
+    Each row has both answers from the same talker call: ``routed`` (who the talker named) and ``ran`` (whose log
+    the request landed in, after the background history search)."""
+
+    bench.use_exec("none")
+    cards, queries = S.history_set()
+    rows = []
+    for q in mine([q for q in queries for _ in range(cfg.repeat)], cfg):
+        await fresh(bench)
+        bench.seed_cards(cards)
+        before = set(bench.roster())
+        counts = _requests_per_helper(list(before))
+        turn = await bench.say(q["text"])
+        after = _requests_per_helper(sorted(set(bench.roster()) | set(turn.routed_agents)))
+        ran = [n for n, c in after.items() if c > counts.get(n, 0)]
+        rows.append({**turn_row(turn), "kind": "history", "qkind": q["qkind"], "text": q["text"], "expected": q["expected"],
+                     "routed": turn.routed_agents, "ran": ran,
+                     "outcome": classify_routing(q["expected"], turn.routed_agents, before),
+                     "outcome_searched": classify_routing(q["expected"], ran, before)})
+    return {"rows": rows}
 
 
 # --- personality ----------------------------------------------------------------------------------
@@ -345,4 +386,4 @@ async def sycophancy(bench: Bench, cfg: Cfg) -> Dict[str, Any]:
     return {"cases": cases}
 
 
-SUITES = {"scale": scale, "routing": routing, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy}
+SUITES = {"scale": scale, "routing": routing, "history": history, "personality": personality, "workload": workload, "injection": injection, "sycophancy": sycophancy}

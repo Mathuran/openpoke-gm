@@ -30,7 +30,7 @@ from benchmarks.harness import configure_env
 
 ALL_SUITES = ["scale", "personality", "workload", "injection"]  # `routing` (live routing at one roster size, realistic cards) and `sycophancy` are run on request
 # Repetitions per suite when --repeat is not given: p95 needs workload reps; personality and injection are noisy but have many items.
-DEFAULT_REPEAT = {"scale": 3, "routing": 1, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2}
+DEFAULT_REPEAT = {"scale": 3, "routing": 1, "history": 1, "personality": 2, "workload": 3, "injection": 2, "sycophancy": 2}
 BASELINE_COMMIT = "bb05877"  # last commit before any benchmark hooks were added under server/
 CHEAP_MODEL = "anthropic/claude-haiku-5.5"  # same family as prod, ~20x cheaper; `calibrate` checks it holds up
 CALIBRATION_CANDIDATES = [CHEAP_MODEL, "openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash", "qwen/qwen3.7-flash", "google/gemini-2.5-flash-lite"]
@@ -388,6 +388,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.profile = args.profile or ("cheap" if args.command == "calibrate" else "stub")
     if args.profile == "stub":  # newer OpenPoke holds events in an inbox for a settle window; the stub needs no such wait
         os.environ.setdefault("OPENPOKE_INBOX_SETTLE_SECONDS", "0.05")
+        os.environ.setdefault("OPENPOKE_INBOX_USER_QUIET_SECONDS", "0.05")
         os.environ.setdefault("OPENPOKE_BENCH_SETTLE", "0.1")  # the stub answers in ~50 ms, so a turn is over sooner
         os.environ.setdefault("OPENPOKE_JEV", "off")  # the stub profile must not reach the network; Jev is a real HTTP call
     if args.command == "plan":
